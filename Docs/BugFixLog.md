@@ -79,7 +79,7 @@ Resolution:
 
 ## B-006
 
-Status: Investigating
+Status: Fixed
 
 ## B-007
 
