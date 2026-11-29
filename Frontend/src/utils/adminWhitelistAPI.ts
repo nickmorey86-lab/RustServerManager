@@ -8,7 +8,7 @@ type adminWhitelistAPI = {
 type CombinedAdminWhitelist = {
     admin: {
         entries: {
-            steamID: number;
+            steamID: string;
             username: string;
         }[];
     };
@@ -18,7 +18,7 @@ type CombinedAdminWhitelist = {
         kickReason: string;
 
         entries: {
-            steamID: number;
+            steamID: string;
             username: string;
         }[];
     };

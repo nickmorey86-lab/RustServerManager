@@ -4,7 +4,7 @@ import {
     loadAntiCheatSettings,
     saveAntiCheatSettings
 } from "../../../../../../../utils/antiCheatSettingsAPI";
-import { ModalError } from "../../../../../../../components/ModalError/ModalError";
+import { ModalError } from "../../../../../../../components/modalError/modalError";
 
 
 

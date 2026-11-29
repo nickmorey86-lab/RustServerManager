@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { AntiChatSpamRule } from "./antiChatSpamRules/ruleTypes";
 import { AntiChatSpamRules } from "./antiChatSpamRules/antiChatSpamRules";
 import { loadAntiChatSpamRules, saveAntiChatSpamRule } from "../../../../../../../utils/rulesAPI";
-import { ModalError } from "../../../../../../../components/ModalError/ModalError";
+import { ModalError } from "../../../../../../../components/modalError/modalError";
 
 
 export function ChatRules() {

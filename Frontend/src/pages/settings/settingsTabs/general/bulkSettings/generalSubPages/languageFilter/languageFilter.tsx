@@ -4,7 +4,7 @@ import {
     loadLanguageFilterSettings,
     saveLanguageFilterSettings
 } from "../../../../../../../utils/languageFilterAPI";
-import { ModalError } from "../../../../../../../components/ModalError/ModalError";
+import { ModalError } from "../../../../../../../components/modalError/modalError";
 
 interface LanguageFilterSettings {
 

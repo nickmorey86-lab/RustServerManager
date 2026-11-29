@@ -5,31 +5,32 @@ import {
     saveCombinedAdminWhitelist
 } from "../../../../utils/adminWhitelistAPI";
 import { useEffect, useRef, useState } from "react";
-import { ModalError } from "../../../../components/ModalError/ModalError";
+import { ModalError } from "../../../../components/modalError/modalError";
+import { EditUserModal } from "../../../../components/adminWhitelistModal/adminWhitelistModal";
 
 
 
 // Blueprint for a single Admin table row
 export interface AdminItem {
     id: string;
-    steamID: number;
+    steamID: string;
     username: string;
 }
 
 // Blueprint for a single Whitelist table row
 export interface WhitelistItem {
     id: string;
-    steamID: number;
+    steamID: string;
     username: string;
 }
 
 export interface SavedAdminEntry {
-    steamID: number;
+    steamID: string;
     username: string;
 }
 
 export interface SavedWhitelistEntry {
-    steamID: number;
+    steamID: string;
     username: string;
 }
 
@@ -83,6 +84,8 @@ export function AdminWhitelist() {
     const [adminWarning, setAdminWarning] = useState<string | null>(null);
     const [whitelistWarning, setWhitelistWarning] = useState<string | null>(null);
 
+    const [editingAdmin, setEditingAdmin] = useState<AdminItem | null>(null);
+
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
     const [adminTableRows, setAdminTableRows] = useState<AdminItem[]>([]);
@@ -119,7 +122,7 @@ export function AdminWhitelist() {
                 setAdminTableRows(
                     (loaded.admin?.entries ?? []).map(entry => ({
                         id: crypto.randomUUID(),
-                        steamID: entry.steamID,
+                        steamID: entry.steamID ?? "",
                         username: entry.username ?? "",
                     }))
 
@@ -147,15 +150,15 @@ export function AdminWhitelist() {
             return;
         }
 
-        const steamIdNum = Number(trimmed);
+        const steamID = trimmed;
 
-        if (!steamIdNum || steamIdNum <= 0) {
+        if (!steamID || steamID === "0") {
             setSaveError("Admin Steam ID cannot be 0.");
             setSuccessMessage(null);
             return;
         }
         if (
-            adminTableRows.some(row => row.steamID === steamIdNum)) {
+            adminTableRows.some(row => row.steamID === steamID)) {
             setAdminWarning("Steam ID already exists in the admin list.");
             return;
         }
@@ -171,7 +174,7 @@ export function AdminWhitelist() {
 
         const newRow: AdminItem = {
             id: crypto.randomUUID(),
-            steamID: steamIdNum,
+            steamID: steamID,
             username: adminusernameInput.username.trim(),
         };
         setAdminWarning(null);
@@ -190,8 +193,8 @@ export function AdminWhitelist() {
             return;
         }
 
-        const steamIdNum = Number(trimmed);
-        if (!steamIdNum || steamIdNum <= 0) {
+        const steamID = trimmed;
+        if (!steamID || steamID === "0") {
             setSaveError("Whitelist Steam ID cannot be 0.");
             setSuccessMessage(null);
             return;
@@ -206,14 +209,14 @@ export function AdminWhitelist() {
             return;
         }
         if (
-            whitelistTableRows.some(row => row.steamID === steamIdNum)) {
+            whitelistTableRows.some(row => row.steamID === steamID)) {
             setWhitelistWarning("Steam ID already exists in the whitelist.");
             return;
         }
 
         const newRow: WhitelistItem = {
             id: crypto.randomUUID(),
-            steamID: steamIdNum,
+            steamID: steamID,
             username: whitelistusernameInput.username.trim(),
         };
 
@@ -229,6 +232,66 @@ export function AdminWhitelist() {
         });
     };
 
+    const editAdminUser = (id: string) => {
+
+        const row =
+            adminTableRows.find(
+                row => row.id === id
+            );
+
+        if (!row) {
+            return;
+        }
+
+        setEditingAdmin(row);
+    };
+
+    const saveEditedAdmin = async (
+    steamID: string,
+    username: string
+) => {
+
+    if (!editingAdmin) {
+        return;
+    }
+
+    const updatedRows =
+        adminTableRows.map(row =>
+            row.id === editingAdmin.id
+                ? {
+                    ...row,
+                    steamID,
+                    username,
+                }
+                : row
+        );
+
+    setAdminTableRows(updatedRows);
+
+    await saveCombinedAdminWhitelist({
+        admin: {
+            entries: updatedRows.map(row => ({
+                steamID: row.steamID,
+                username: row.username,
+            })),
+        },
+
+        whitelist: {
+            enable: settings.whitelist.enable,
+
+            kickReason:
+                settings.whitelist.kickReason,
+
+            entries:
+                whitelistTableRows.map(row => ({
+                    steamID: row.steamID,
+                    username: row.username,
+                })),
+        },
+    });
+
+    setEditingAdmin(null);
+};
 
     const removeAdminFromTable = async (idToRemove: string) => {
         const updatedRows =
@@ -384,6 +447,17 @@ export function AdminWhitelist() {
                     primaryLabel="OK"
                 />
             )}
+            {editingAdmin && (
+                <EditUserModal
+                    title="Edit Admin"
+                    steamID={editingAdmin.steamID}
+                    username={editingAdmin.username}
+                    onClose={() =>
+                        setEditingAdmin(null)
+                    }
+                    onSave={saveEditedAdmin}
+                />
+            )}
             <section className="adminwhitelist-section">
                 <div className="adminwhitelist-section-header">Add/Remove Admins</div>
                 <div className="adminwhitelist-field">
@@ -392,7 +466,6 @@ export function AdminWhitelist() {
                         <input
                             ref={newAdminIdInputRef}
                             type="text"
-                            inputMode="numeric"
                             value={adminInput.steamID}
                             onChange={(e) => setAdminInput((prev) => ({ ...prev, steamID: e.target.value, }))} />
 
@@ -401,7 +474,6 @@ export function AdminWhitelist() {
                         <label>User Name:</label>
                         <input
                             ref={newAdminusernameInputRef}
-
                             type="text"
                             value={adminusernameInput.username}
                             onChange={(e) => setAdminusernameInput((prev) => ({ ...prev, username: e.target.value }))} />
@@ -509,6 +581,7 @@ export function AdminWhitelist() {
                                 <tr>
                                     <th style={{ padding: "8px" }}>Steam ID</th>
                                     <th style={{ padding: "8px" }}>User Name</th>
+                                    <th style={{ padding: "8px" }}>Edit</th>
                                     <th style={{ padding: "8px" }}>Remove</th>
                                 </tr>
                             </thead>
@@ -517,14 +590,13 @@ export function AdminWhitelist() {
                                     <tr key={row.id}>
                                         <td style={{ padding: "8px" }}>{row.steamID}</td>
                                         <td style={{ padding: "8px" }}>{row.username}</td>
-                                        <td style={{ padding: "8px" }}>
-                                            <button className="btn-del" type="button" onClick={() => removeAdminFromTable(row.id)}>Delete</button>
-                                        </td>
+                                        <td style={{ padding: "8px" }}><button className="btn-primary" type="button" onClick={() => editAdminUser(row.id)}>Edit</button></td>
+                                        <td style={{ padding: "8px" }}><button className="btn-del" type="button" onClick={() => removeAdminFromTable(row.id)}>Delete</button></td>
                                     </tr>
                                 ))}
                                 {adminTableRows.length === 0 && (
                                     <tr>
-                                        <td colSpan={3} style={{ padding: "12px", textAlign: "center", color: "#888" }}>
+                                        <td colSpan={4} style={{ padding: "12px", textAlign: "center", color: "#888" }}>
                                             No admin users added.
                                         </td>
                                     </tr>

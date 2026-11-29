@@ -1,0 +1,61 @@
+.edit-user-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.65);
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    z-index: 5000;
+}
+
+.edit-user-modal {
+    background: var(--panelBg);
+    border: 1px solid var(--panelBorder);
+    border-radius: 8px;
+
+    padding: 20px;
+
+    min-width: 400px;
+
+    box-shadow: 0 8px 20px var(--shadow);
+}
+
+.edit-user-field {
+    display: flex;
+    flex-direction: column;
+
+    margin-bottom: 12px;
+}
+
+.edit-user-field label {
+    margin-bottom: 4px;
+    color: var(--textMuted);
+}
+
+.edit-user-field input {
+    background: var(--panelBg);
+    border: 1px solid var(--panelBorder);
+    color: var(--text);
+
+    padding: 8px;
+    border-radius: 4px;
+}
+
+.edit-user-buttons {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+}
+
+.edit-user-error {
+    margin-bottom: 10px;
+
+    padding: 8px;
+
+    background: var(--dangerBg);
+    color: var(--dangerText);
+
+    border-radius: 4px;
+}

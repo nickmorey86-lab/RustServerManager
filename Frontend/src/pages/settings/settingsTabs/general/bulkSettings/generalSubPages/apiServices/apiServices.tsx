@@ -6,7 +6,7 @@ import "./apiServices.css";
 import { useEffect, useState } from "react";
 import { loadApiServicesSettings, saveApiServicesSettings } from "../../../../../../../utils/apiServicesAPI";
 import { browseMapFile } from "../../../../../../../utils/apiServicesBrowseAPI";
-import { ModalError } from "../../../../../../../components/ModalError/ModalError";
+import { ModalError } from "../../../../../../../components/modalError/modalError";
 
 /* -------------------------------------------------------
    TYPES (local for now, later we can share with backend)

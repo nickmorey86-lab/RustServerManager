@@ -4,7 +4,7 @@ import {
     saveServerMessages
 } from "../../../../utils/serverMessagesAPI";
 import { useEffect, useState } from "react";
-import { ModalError } from "../../../../components/ModalError/ModalError";
+import { ModalError } from "../../../../components/modalError/modalError";
 
 
 
