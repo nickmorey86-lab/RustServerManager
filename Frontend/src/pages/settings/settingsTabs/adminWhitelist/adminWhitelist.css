@@ -55,8 +55,7 @@
 }
 
 .adminwhitelist-field input,
-.adminwhitelist-field select,
-.adminwhitelist-textarea {
+.adminwhitelist-field select {
     background-color: var(--panelBg);
     border: 1px solid var(--panelBorder);
     border-radius: 4px;
@@ -65,16 +64,8 @@
     font-size: 0.9rem;
 }
 
-.adminwhitelist-textarea {
-    min-height: 120px;
-    resize: vertical;
-    line-height: 1.35;
-    width: 100%;
-}
-
 .adminwhitelist-field input:focus,
-.adminwhitelist-field select:focus,
-.adminwhitelist-textarea:focus {
+.adminwhitelist-field select:focus {
     outline: none;
     border-color: var(--accent);
 }
@@ -97,17 +88,6 @@
     width: 100%
 }
 
-.adminwhitelist-inline-numb {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.adminwhitelist-inline-numb input {
-    max-width: 45px;
-
-}
-
 
 
 .adminwhitelist-inline button {
@@ -119,7 +99,6 @@
 
 }
 
-.adminwhitelist-footer,
 .adminwhitelist-footer .adminwhitelist-inline {
     display: flex;
     flex-direction: row;
@@ -138,31 +117,16 @@
     margin-left: auto;
 }
 
-
-.adminwhitelist-settings .btn-secondary {
-    background-color: var(--secondaryBg);
-    color: var(--secondaryText);
-    border-radius: 4px;
-    border: 1px solid var(--panelBorder);
-    position: relative;
-    overflow: hidden;
-}
-
-.adminwhitelist-settings .btn-alt {
-    background-color: var(--secondaryBg);
-    color: var(--secondaryText);
-    border-radius: 4px;
-    border: 1px solid var(--panelBorder);
-    position: relative;
-    overflow: hidden;
-    font-family: var(--font);
-}
-
 .adminwhitelist-settings .btn-del {
     background-color: var(--dangerBg) !important;
     color: var(--dangerText) !important;
     border: 1px solid var(--panelBorder);
     font-family: var(--font);
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 
@@ -250,27 +214,6 @@
     padding: 10px 0 0 0;
 }
 
-.rule-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: 16px;
-    padding-top: 8px
-}
-
-
-.adminwhitelist-section-body.rule-body {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-
-.adminwhitelist-summary-list {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-}
-
-
 .adminwhitelist-summary-list ul {
     list-style: none;
     padding: 0;
@@ -279,4 +222,13 @@
 
 .adminwhitelist-summary-list li {
     list-style: none;
+}
+.validation-warning {
+    margin-top: 6px;
+    padding: 8px 12px;
+    border-radius: 4px;
+    background: var(--dangerBg);
+    border: 1px solid var(--panelBorder);
+    color: var(--dangerText);
+    font-size: 0.9rem;
 }

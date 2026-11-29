@@ -1,8 +1,28 @@
 {
-  "newAdminID": 0,
-  "addRemoveAdmin": "",
-  "enable": true,
-  "steamID": 0,
-  "addRemoveList": "",
-  "kickReason": "test"
+  "admin": {
+    "entries": [
+      {
+        "steamID": 12345678901234568,
+        "userName": "BauerComplex"
+      },
+      {
+        "steamID": 98765432103216540,
+        "userName": "MelodicGenius"
+      }
+    ]
+  },
+  "whitelist": {
+    "enable": true,
+    "kickReason": "test",
+    "entries": [
+      {
+        "steamID": 12345678901234568,
+        "userName": "BauerComplex"
+      },
+      {
+        "steamID": 98765432101234560,
+        "userName": "MelodicGenius"
+      }
+    ]
+  }
 }

@@ -627,43 +627,67 @@ import_electron.ipcMain.handle("apiServices:save", async (_event, settings) => {
 });
 import_electron.ipcMain.handle("CombinedAdminWhitelist:load", () => {
   try {
-    if (!import_fs.default.existsSync(userCombinedAdminWhitelistPath)) return null;
+    if (!import_fs.default.existsSync(userCombinedAdminWhitelistPath)) {
+      return {
+        admin: {
+          entries: []
+        },
+        whitelist: {
+          enable: true,
+          kickReason: "",
+          entries: []
+        }
+      };
+    }
     const raw = import_fs.default.readFileSync(userCombinedAdminWhitelistPath, "utf8");
     const parsed = JSON.parse(raw);
     return {
-      newAdminID: typeof parsed.newAdminID === "number" ? parsed.newAdminID : 0,
-      addRemoveAdmin: typeof parsed.addRemoveAdmin === "string" ? parsed.addRemoveAdmin : "",
-      enable: !!parsed.enable,
-      steamID: typeof parsed.steamID === "number" ? parsed.steamID : 0,
-      addRemoveList: typeof parsed.addRemoveList === "string" ? parsed.addRemoveList : "",
-      kickReason: typeof parsed.kickReason === "string" ? parsed.kickReason : ""
+      admin: {
+        entries: Array.isArray(parsed.admin?.entries) ? parsed.admin.entries : []
+      },
+      whitelist: {
+        enable: typeof parsed.whitelist?.enable === "boolean" ? parsed.whitelist.enable : true,
+        kickReason: typeof parsed.whitelist?.kickReason === "string" ? parsed.whitelist.kickReason : "",
+        entries: Array.isArray(parsed.whitelist?.entries) ? parsed.whitelist.entries : []
+      }
     };
   } catch (err) {
     console.error("Failed to load CombinedAdminWhitelist settings:", err);
     return null;
   }
 });
-import_electron.ipcMain.handle("CombinedAdminWhitelist:save", async (_event, settings) => {
-  try {
-    const errors = [];
-    if (errors.length) {
-      return { success: false, error: "Missing values found:\n" + errors.join("\n") };
+import_electron.ipcMain.handle(
+  "CombinedAdminWhitelist:save",
+  async (_event, settings) => {
+    try {
+      const safe = {
+        admin: {
+          entries: Array.isArray(settings.admin?.entries) ? settings.admin.entries : []
+        },
+        whitelist: {
+          enable: !!settings.whitelist?.enable,
+          kickReason: typeof settings.whitelist?.kickReason === "string" ? settings.whitelist.kickReason : "",
+          entries: Array.isArray(settings.whitelist?.entries) ? settings.whitelist.entries : []
+        }
+      };
+      import_fs.default.writeFileSync(
+        userCombinedAdminWhitelistPath,
+        JSON.stringify(safe, null, 2),
+        "utf8"
+      );
+      return { success: true };
+    } catch (err) {
+      console.error(
+        "Failed to save CombinedAdminWhitelist settings:",
+        err
+      );
+      return {
+        success: false,
+        error: String(err)
+      };
     }
-    const safe = {
-      newAdminID: typeof settings.newAdminID === "number" ? settings.newAdminID : 0,
-      addRemoveAdmin: typeof settings.addRemoveAdmin === "string" ? settings.addRemoveAdmin : "",
-      enable: !!settings.enable,
-      steamID: typeof settings.steamID === "number" ? settings.steamID : 0,
-      addRemoveList: typeof settings.addRemoveList === "string" ? settings.addRemoveList : "",
-      kickReason: typeof settings.kickReason === "string" ? settings.kickReason : ""
-    };
-    import_fs.default.writeFileSync(userCombinedAdminWhitelistPath, JSON.stringify(safe, null, 2), "utf8");
-    return { success: true };
-  } catch (err) {
-    console.error("Failed to save CombinedAdminWhitelist settings:", err);
-    return { success: false, error: String(err) };
   }
-});
+);
 import_electron.ipcMain.handle("serverMessages:load", () => {
   try {
     if (!import_fs.default.existsSync(userserverMessagesPath)) {

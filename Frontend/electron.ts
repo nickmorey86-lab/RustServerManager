@@ -803,59 +803,118 @@ ipcMain.handle("apiServices:save", async (_event, settings: unknown) => {
 // IPC: AdminWhitelist (single consolidated JSON)
 // -------------------------------------------------------
 type CombinedAdminWhitelist = {
-  newAdminID: number;
-  addRemoveAdmin: string;
-  enable: boolean;
-  steamID: number;
-  addRemoveList: string;
-  kickReason: string;
+  admin: {
+    entries: {
+      steamID: number;
+      username: string;
+    }[];
+  };
+
+  whitelist: {
+    enable: boolean;
+    kickReason: string;
+
+    entries: {
+      steamID: number;
+      username: string;
+    }[];
+  };
 };
 
 ipcMain.handle("CombinedAdminWhitelist:load", () => {
   try {
-    if (!fs.existsSync(userCombinedAdminWhitelistPath)) return null;
+    if (!fs.existsSync(userCombinedAdminWhitelistPath)) {
+      return {
+        admin: {
+          entries: [],
+        },
+
+        whitelist: {
+          enable: true,
+          kickReason: "",
+          entries: [],
+        },
+      } satisfies CombinedAdminWhitelist;
+    }
+
     const raw = fs.readFileSync(userCombinedAdminWhitelistPath, "utf8");
-    const parsed = JSON.parse(raw) as Partial<CombinedAdminWhitelist>;
+    const parsed = JSON.parse(raw);
 
     return {
-      newAdminID: typeof parsed.newAdminID === "number" ? parsed.newAdminID : 0,
-      addRemoveAdmin: typeof parsed.addRemoveAdmin === "string" ? parsed.addRemoveAdmin : "",
-      enable: !!parsed.enable,
-      steamID: typeof parsed.steamID === "number" ? parsed.steamID : 0,
-      addRemoveList: typeof parsed.addRemoveList === "string" ? parsed.addRemoveList : "",
-      kickReason: typeof parsed.kickReason === "string" ? parsed.kickReason : "",
-    } satisfies CombinedAdminWhitelist;
+  admin: {
+    entries: Array.isArray(parsed.admin?.entries)
+      ? parsed.admin.entries
+      : [],
+  },
+
+  whitelist: {
+    enable:
+      typeof parsed.whitelist?.enable === "boolean"
+        ? parsed.whitelist.enable
+        : true,
+
+    kickReason:
+      typeof parsed.whitelist?.kickReason === "string"
+        ? parsed.whitelist.kickReason
+        : "",
+
+    entries: Array.isArray(parsed.whitelist?.entries)
+      ? parsed.whitelist.entries
+      : [],
+  },
+} satisfies CombinedAdminWhitelist;
   } catch (err) {
     console.error("Failed to load CombinedAdminWhitelist settings:", err);
     return null;
   }
 });
 
-ipcMain.handle("CombinedAdminWhitelist:save", async (_event, settings: CombinedAdminWhitelist) => {
-  try {
-    const errors: string[] = [];
+ipcMain.handle(
+  "CombinedAdminWhitelist:save",
+  async (_event, settings: CombinedAdminWhitelist) => {
+    try {
 
+      const safe: CombinedAdminWhitelist = {
+  admin: {
+    entries: Array.isArray(settings.admin?.entries)
+      ? settings.admin.entries
+      : [],
+  },
 
-    if (errors.length) {
-      return { success: false, error: "Missing values found:\n" + errors.join("\n") };
+  whitelist: {
+    enable: !!settings.whitelist?.enable,
+
+    kickReason:
+      typeof settings.whitelist?.kickReason === "string"
+        ? settings.whitelist.kickReason
+        : "",
+
+    entries: Array.isArray(settings.whitelist?.entries)
+      ? settings.whitelist.entries
+      : [],
+  },
+};
+      fs.writeFileSync(
+        userCombinedAdminWhitelistPath,
+        JSON.stringify(safe, null, 2),
+        "utf8"
+      );
+
+      return { success: true };
+
+    } catch (err) {
+      console.error(
+        "Failed to save CombinedAdminWhitelist settings:",
+        err
+      );
+
+      return {
+        success: false,
+        error: String(err),
+      };
     }
-
-    const safe: CombinedAdminWhitelist = {
-      newAdminID: typeof settings.newAdminID === "number" ? settings.newAdminID : 0,
-      addRemoveAdmin: typeof settings.addRemoveAdmin === "string" ? settings.addRemoveAdmin : "",
-      enable: !!settings.enable,
-      steamID: typeof settings.steamID === "number" ? settings.steamID : 0,
-      addRemoveList: typeof settings.addRemoveList === "string" ? settings.addRemoveList : "",
-      kickReason: typeof settings.kickReason === "string" ? settings.kickReason : "",
-    };
-
-    fs.writeFileSync(userCombinedAdminWhitelistPath, JSON.stringify(safe, null, 2), "utf8");
-    return { success: true };
-  } catch (err) {
-    console.error("Failed to save CombinedAdminWhitelist settings:", err);
-    return { success: false, error: String(err) };
   }
-});
+);
 
 // -------------------------------------------------------
 // IPC: Server Messages

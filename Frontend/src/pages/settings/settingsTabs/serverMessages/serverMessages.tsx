@@ -204,6 +204,7 @@ export function ServerMessages() {
                                     <th style={{ padding: "8px" }}>Enabled</th>
                                     <th style={{ padding: "8px" }}>Message</th>
                                     <th style={{ padding: "8px" }}>Every (mins)</th>
+                                    <th style={{ padding: "8px" }}>Remove</th>
                                 </tr>
                             </thead>
                             <tbody>

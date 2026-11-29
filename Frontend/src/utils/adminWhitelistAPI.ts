@@ -6,12 +6,22 @@ type adminWhitelistAPI = {
 };
 
 type CombinedAdminWhitelist = {
-    newAdminID: number;
-    addRemoveAdmin: string;
-    enable: boolean;
-    steamID: number;
-    addRemoveList: string;
-    kickReason: string;
+    admin: {
+        entries: {
+            steamID: number;
+            username: string;
+        }[];
+    };
+
+    whitelist: {
+        enable: boolean;
+        kickReason: string;
+
+        entries: {
+            steamID: number;
+            username: string;
+        }[];
+    };
 };
 
 declare global {
@@ -35,16 +45,19 @@ function getCombinedAdminWhitelistBridge() {
 export async function loadCombinedAdminWhitelist(): Promise<CombinedAdminWhitelist> {
     const bridge = getCombinedAdminWhitelistBridge();
     const loaded = await bridge.load();
-    return (
-        loaded ?? {
-            newAdminID: 0,
-            addRemoveAdmin: "",
-            enable: true,
-            steamID: 0,
-            addRemoveList: "",
-            kickReason: "",
-        }
-    );
+  return (
+   loaded ?? {
+    admin: {
+        entries: [],
+    },
+
+    whitelist: {
+        enable: true,
+        kickReason: "",
+        entries: [],
+    }
+}
+);
 }
 export async function saveCombinedAdminWhitelist(settings: CombinedAdminWhitelist) {
     const bridge = getCombinedAdminWhitelistBridge();
