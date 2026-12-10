@@ -10,8 +10,8 @@
 - [x] Fix ThemeBuilder.tsx errors
 - [x] Fix Theme Builder lock-up bug
 - [ ] Audit settings persistence
-- [ ] Fix Server Message persistence
-- [ ] Fix URL Theme support
+- [x] Fix Server Message persistence
+- [x] Fix URL Theme support
 
 ### Future
 

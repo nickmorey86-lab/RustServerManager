@@ -1,0 +1,76 @@
+.btn-primary,
+.btn-secondary,
+.btn-del {
+    position: relative;
+    overflow: hidden;
+    z-index: 0;
+    padding: 6px 10px;
+    border-radius: 4px;
+    border: 1px solid var(--panelBorder);
+    cursor: pointer;
+    font-family: var(--font);
+    font-size: 0.85rem;
+}
+
+.btn-primary {
+    background: var(--primaryBg);
+    color: var(--primaryText);
+}
+
+.btn-secondary {
+    background: var(--secondaryBg);
+    color: var(--secondaryText);
+}
+
+.btn-del {
+    background: var(--dangerBg);
+    color: var(--dangerText);
+}
+
+.btn-primary::before,
+.btn-secondary::before,
+.btn-del::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 50%;
+    background: var(--buttonGloss);
+    opacity: 0.9;
+    pointer-events: none;
+    transition:
+        opacity 0.18s ease,
+        transform 0.18s ease;
+}
+
+.btn-primary:hover::before,
+.btn-secondary:hover::before,
+.btn-del:hover::before {
+    opacity: 1;
+    transform: translateY(0.5px);
+}
+
+.btn-primary:disabled,
+.btn-secondary:disabled,
+.btn-del:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.btn-primary:hover,
+.btn-secondary:hover,
+.btn-del:hover
+ {
+    opacity: 1;
+    transform: translateY(-1px);
+    background: var(--addThemeHover);
+    color: var(--text)
+}
+
+.btn-primary > *,
+.btn-secondary > *,
+.btn-del > * {
+    position: relative;
+    z-index: 2;
+}

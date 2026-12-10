@@ -1,0 +1,63 @@
+/*.rsm-main-tab-wrapper {
+    width: 100%;
+    transition: opacity 0.4s ease, transform 0.8s ease;
+    opacity: 1;
+    transform: translateX(0);
+}*/
+.rsm-main-tab-wrapper {
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    /*border: 5px solid lime;*/
+}
+
+.rsm-main-tab-wrapper.tab-exit {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    z-index: 2;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateX(-100%);
+}
+
+.rsm-main-tab-wrapper.tab-enter {
+    position: relative;
+    z-index: 1;
+}
+
+.rsm-main-tab-wrapper.tab-enter.animating {
+    opacity: 0;
+    transform: translateX(100%);
+}
+
+.tab-wrapper {
+    width: 100%;
+    transition: opacity 0.4s ease, transform 0.4s ease;
+    opacity: 1;
+    transform: translateX(0);
+}
+
+.tab-wrapper.tab-exit {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateX(100%);
+}
+
+.tab-wrapper.tab-enter {
+    position: relative;
+    z-index: 2;
+}
+
+.tab-wrapper.tab-enter.animating {
+    opacity: 0;
+    transform: translateX(-100%);
+}

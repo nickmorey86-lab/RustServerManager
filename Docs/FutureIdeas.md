@@ -20,3 +20,26 @@
 
 - Currently when editing, validation is just 1: ID must be 17 digits, 2: username feild must not be empty
 - nice to have: exclude row being edited from validation when saving amendments.
+  
+## FID-004
+
+### Scaling issue poss in settings or settingsTabs file
+
+- when not in full screen tables in admin whitelist hand over the edge of the background panel
+  
+## FID-005
+
+### Map hosting
+
+- local stored map hosting
+- http server map hosting
+
+## FID-006
+
+### Mobile app
+
+- basic interface
+- monitor chat
+- monitor players
+- admin skills like ban
+- server controls (stop/start/restart)

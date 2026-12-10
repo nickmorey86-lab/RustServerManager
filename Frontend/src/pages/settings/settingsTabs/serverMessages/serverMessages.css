@@ -119,14 +119,6 @@
 
 }
 
-.servermessages-footer,
-.servermessages-footer .servermessages-inline {
-    display: flex;
-    flex-direction: row;
-    justify-content: flex-start;
-}
-
-
 .servermessages-settings .btn-primary {
     background-color: var(--primaryBg);
     color: var(--primaryText);
@@ -165,6 +157,16 @@
     font-family: var(--font);
 }
 
+.servermessages-footer,
+.servermessages-footer .servermessages-inline {
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-start;
+}
+
+.servermessages-footer {
+    padding: 10px 0 0 0;
+}
 
 .servermessages-help-text {
     font-size: 0.8rem;
@@ -244,10 +246,6 @@
 .servermessages-settings .secondary-btn>* .btn-alt>* .btn-del>* {
     position: relative;
     z-index: 2;
-}
-
-.servermessages-footer {
-    padding: 10px 0 0 0;
 }
 
 .rule-list {

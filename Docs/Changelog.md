@@ -69,3 +69,17 @@
 - final error showing in themeContex needs resolving
 - still needs design principles peer review
   
+## 2026-11-29
+
+### Resolution to Admin/Whitelist
+
+- save persistence resolved for whitelist and admin lists
+- Basic validation added
+- updates to themeTypes
+
+## CHG20261129-Notes
+
+- future validation for admin/whitelist added to ideas list (FID-003)
+- desing principles applied across some settings pages
+- themeCards needs design principles applying as incorrect
+  

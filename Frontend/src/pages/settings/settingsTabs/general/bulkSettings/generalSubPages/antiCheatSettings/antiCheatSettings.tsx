@@ -4,7 +4,7 @@ import {
     loadAntiCheatSettings,
     saveAntiCheatSettings
 } from "../../../../../../../utils/antiCheatSettingsAPI";
-import { ModalError } from "../../../../../../../components/modalError/modalError";
+import { ModalError } from "../../../../../../../components/notificationsModal/errorModal";
 
 
 
@@ -92,7 +92,7 @@ export function AntiCheatSettings() {
             <section className="anticheat-section">
                 <div className="anticheat-header">Anti-Cheat Settings</div>
 
-                <div className="anticheat-section-body">
+                <div className="anticheat-section-grid">
                     <div className="anticheat-field">
                         <div className="anticheat-inline">
                             <label>Auto kick players with no steam ID</label>

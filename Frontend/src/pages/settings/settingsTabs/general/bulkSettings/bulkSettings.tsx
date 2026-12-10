@@ -41,8 +41,8 @@ export function BulkSettings() {
         }
     };
     return (
-        <div className="general-tab">
-            <div className="general-tabs-sidebar">
+        <div className="rsm-general-tab">
+            <div className="rsm-general-tabs-sidebar">
                 <button
                     className={activeTab === "apiServices" ? "tab-active" : ""}
                     onClick={() => handleTabChange("apiServices")}
@@ -74,7 +74,7 @@ export function BulkSettings() {
                 </button>
             </div>
 
-            <div className="general-tabs-content">
+            <div className="rsm-general-tabs-content">
                 {isAnimating && prevTab && (
                     <div className="tab-wrapper tab-exit">
                         {renderTabContent(prevTab)}

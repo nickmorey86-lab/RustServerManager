@@ -81,6 +81,14 @@ Resolution:
 
 Status: Fixed
 
+- Added username support
+- Added admin edit modal
+- Converted SteamIDs to strings
+- Fixed SteamID precision issue
+- Added validation improvements
+- Added duplicate warnings
+- Added persistence support
+
 ## B-007
 
 Status: Open

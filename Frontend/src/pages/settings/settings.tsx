@@ -11,8 +11,8 @@ import { SettingsTabs } from "./settingsTabs/settingsTabs";
 
 export function Settings() {
   return (
-    <div className="settings-page">
-      <div className="settings-container">
+    <div className="rsm-main-page">
+      <div className="rsm-main-container">
         <SettingsTabs />
       </div>
     </div>

@@ -5,7 +5,7 @@ import {
     saveCombinedAdminWhitelist
 } from "../../../../utils/adminWhitelistAPI";
 import { useEffect, useRef, useState } from "react";
-import { ModalError } from "../../../../components/modalError/modalError";
+import { ModalError } from "../../../../components/notificationsModal/errorModal";
 import { EditUserModal } from "../../../../components/adminWhitelistModal/adminWhitelistModal";
 
 
@@ -85,6 +85,7 @@ export function AdminWhitelist() {
     const [whitelistWarning, setWhitelistWarning] = useState<string | null>(null);
 
     const [editingAdmin, setEditingAdmin] = useState<AdminItem | null>(null);
+    const [editingWhitelist, setEditingWhitelist] = useState<WhitelistItem | null>(null);
 
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
@@ -246,52 +247,113 @@ export function AdminWhitelist() {
         setEditingAdmin(row);
     };
 
+    const editWhitelistUser = (id: string) => {
+
+        const row =
+            whitelistTableRows.find(
+                row => row.id === id
+            );
+
+        if (!row) {
+            return;
+        }
+
+        setEditingWhitelist(row);
+    };
+
     const saveEditedAdmin = async (
-    steamID: string,
-    username: string
-) => {
+        steamID: string,
+        username: string
+    ) => {
 
-    if (!editingAdmin) {
-        return;
-    }
+        if (!editingAdmin) {
+            return;
+        }
 
-    const updatedRows =
-        adminTableRows.map(row =>
-            row.id === editingAdmin.id
-                ? {
-                    ...row,
-                    steamID,
-                    username,
-                }
-                : row
-        );
+        const updatedRows =
+            adminTableRows.map(row =>
+                row.id === editingAdmin.id
+                    ? {
+                        ...row,
+                        steamID,
+                        username,
+                    }
+                    : row
+            );
 
-    setAdminTableRows(updatedRows);
+        setAdminTableRows(updatedRows);
 
-    await saveCombinedAdminWhitelist({
-        admin: {
-            entries: updatedRows.map(row => ({
-                steamID: row.steamID,
-                username: row.username,
-            })),
-        },
-
-        whitelist: {
-            enable: settings.whitelist.enable,
-
-            kickReason:
-                settings.whitelist.kickReason,
-
-            entries:
-                whitelistTableRows.map(row => ({
+        await saveCombinedAdminWhitelist({
+            admin: {
+                entries: updatedRows.map(row => ({
                     steamID: row.steamID,
                     username: row.username,
                 })),
-        },
-    });
+            },
 
-    setEditingAdmin(null);
-};
+            whitelist: {
+                enable: settings.whitelist.enable,
+
+                kickReason:
+                    settings.whitelist.kickReason,
+
+                entries:
+                    whitelistTableRows.map(row => ({
+                        steamID: row.steamID,
+                        username: row.username,
+                    })),
+            },
+        });
+
+        setEditingAdmin(null);
+    };
+
+    const saveEditedWhitelist = async (
+        steamID: string,
+        username: string
+    ) => {
+
+        if (!editingWhitelist) {
+            return;
+        }
+
+        const updatedRows =
+            whitelistTableRows.map(row =>
+                row.id === editingWhitelist.id
+                    ? {
+                        ...row,
+                        steamID,
+                        username,
+                    }
+                    : row
+            );
+
+        setWhitelistTableRows(updatedRows);
+
+        await saveCombinedAdminWhitelist({
+            admin: {
+                entries: adminTableRows.map(row => ({
+                    steamID: row.steamID,
+                    username: row.username,
+                })),
+            },
+
+            whitelist: {
+                enable: settings.whitelist.enable,
+
+                kickReason:
+                    settings.whitelist.kickReason,
+
+                entries:
+                    updatedRows.map(row => ({
+                        steamID: row.steamID,
+                        username: row.username,
+                    })),
+            },
+        });
+
+        setEditingWhitelist(null);
+    };
 
     const removeAdminFromTable = async (idToRemove: string) => {
         const updatedRows =
@@ -458,6 +520,21 @@ export function AdminWhitelist() {
                     onSave={saveEditedAdmin}
                 />
             )}
+            {editingWhitelist && (
+                <EditUserModal
+                    title="Edit Whitelist User"
+
+                    steamID={editingWhitelist.steamID}
+
+                    username={editingWhitelist.username}
+
+                    onClose={() =>
+                        setEditingWhitelist(null)
+                    }
+
+                    onSave={saveEditedWhitelist}
+                />
+            )}
             <section className="adminwhitelist-section">
                 <div className="adminwhitelist-section-header">Add/Remove Admins</div>
                 <div className="adminwhitelist-field">
@@ -613,6 +690,7 @@ export function AdminWhitelist() {
                                 <tr>
                                     <th style={{ padding: "8px" }}>Steam ID</th>
                                     <th style={{ padding: "8px" }}>User Name</th>
+                                    <th style={{ padding: "8px" }}>Edit</th>
                                     <th style={{ padding: "8px" }}>Remove</th>
                                 </tr>
                             </thead>
@@ -621,14 +699,14 @@ export function AdminWhitelist() {
                                     <tr key={row.id}>
                                         <td style={{ padding: "8px" }}>{row.steamID}</td>
                                         <td style={{ padding: "8px" }}>{row.username}</td>
-                                        <td style={{ padding: "8px" }}>
-                                            <button className="btn-del" type="button" onClick={() => removeWhitelistFromTable(row.id)}>Delete</button>
+                                        <td style={{ padding: "8px" }}><button className="btn-primary" type="button" onClick={() => editWhitelistUser(row.id)}>Edit</button></td>
+                                        <td style={{ padding: "8px" }}><button className="btn-del" type="button" onClick={() => removeWhitelistFromTable(row.id)}>Delete</button>
                                         </td>
                                     </tr>
                                 ))}
                                 {whitelistTableRows.length === 0 && (
                                     <tr>
-                                        <td colSpan={3} style={{ padding: "12px", textAlign: "center", color: "#888" }}>
+                                        <td colSpan={4} style={{ padding: "12px", textAlign: "center", color: "#888" }}>
 
                                             No players added to whitelist.
                                         </td>

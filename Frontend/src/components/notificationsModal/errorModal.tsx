@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import "./modalError.css";
+import "./notificationsModal.css";
 
 export function ModalError(props: {
     title?: string;
@@ -19,7 +19,7 @@ export function ModalError(props: {
 
     return (
         <div
-            className="modal-backdrop"
+            className="rsm-modal-backdrop"
             style={{
                 position: "fixed",
                 inset: 0,
@@ -36,7 +36,7 @@ export function ModalError(props: {
             aria-modal="true"
         >
             <div
-                className="modal"
+                className="rsm-modal"
                 style={{
                     background: "var(--colorPanelBg, #1a1a1a)",
                     border: "1px solid var(--colorPanelBorder, rgba(255,255,255,0.15))",
@@ -46,17 +46,17 @@ export function ModalError(props: {
                     boxShadow: "0 10px 30px rgba(0,0,0,0.4)"
                 }}
             >
-                <div className="modal-error-header">
+                <div className="rsm-modal-header">
                     <h3>{title}</h3>
-                    <button className="modal-error-close" onClick={onClose} type="button">
+                    <button className="rsm-modal-close" onClick={onClose} type="button">
                         ✕
                     </button>
                 </div>
 
-                <div className="modal-error-body">{message}</div>
+                <div className="rsm-modal-body">{message}</div>
 
-                <div className="modal-error-footer">
-                    <button className="primary-btn" onClick={onClose} type="button">
+                <div className="rsm-modal-footer">
+                    <button className="btn-primary" onClick={onClose} type="button">
                         {primaryLabel}
                     </button>
                 </div>

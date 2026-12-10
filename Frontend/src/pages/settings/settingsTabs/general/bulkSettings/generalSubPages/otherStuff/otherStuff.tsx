@@ -61,11 +61,10 @@ export function OtherStuff() {
         <div className="otherstuff-settings">
             <section className="otherstuff-section">
                 <div className="otherstuff-section-header">
-                    Other Stuff
+                    Ping and Invalid Character Settings
                 </div>
 
                 <div className="otherstuff-section-grid">
-                    {/* High Ping Subsection */}
                     <div className="otherstuff-field">
                         <div className="otherstuff-section-subtitle">High ping</div>
 
@@ -102,7 +101,6 @@ export function OtherStuff() {
                         </div>
                     </div>
 
-                    {/* Invalid Character Subsection */}
                     <div className="otherstuff-field">
                         <div className="otherstuff-section-subtitle">Invalid characters in name</div>
                         <div className="otherstuff-inline">
@@ -121,10 +119,10 @@ export function OtherStuff() {
                 </div>
             </section>
 
-
-
-            {/* Chat Regex Section */}
             <section className="otherstuff-section">
+                <div className="otherstuff-section-header">
+                    Chat settings
+                </div>
 
                 <div className="otherstuff-field">
                     <div className="otherstuff-section-subtitle">Chat regex</div>
@@ -154,10 +152,13 @@ export function OtherStuff() {
 
 
             <section className="otherstuff-section">
+                <div className="otherstuff-section-header">
+                    Wipe response settings
+                </div>
                 <div className="otherstuff-field">
-                    <div className="otherstuff-section-subtitle">Wipe Information</div>
+                    <div className="otherstuff-section-subtitle">Auto response to 'when is wipe?'</div>
                     <div className="otherstuff-inline">
-                        <label>Auto response to 'when is wipe?'</label>
+                        <label>enable</label>
                         <input
                             type="checkbox"
                             checked={settings.whenWipe}

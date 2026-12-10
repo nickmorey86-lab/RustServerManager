@@ -5,11 +5,6 @@ type ApiServicesSettings = {
         codeflingKey: string;
         umodLoggedIn: boolean;
     };
-    mapServer: {
-        listenIp: string;
-        port: string;
-        mapFile: string;
-    };
     rsmApi: {
         enabled: boolean;
         listenIp: string;
@@ -41,7 +36,6 @@ export async function loadApiServicesSettings(): Promise<ApiServicesSettings> {
     return (
         loaded ?? {
             api: { steamKey: "", rustMapsKey: "", codeflingKey: "", umodLoggedIn: false },
-            mapServer: { listenIp: "0.0.0.0", port: "8080", mapFile: "" },
             rsmApi: {
                 enabled: false,
                 listenIp: "0.0.0.0",

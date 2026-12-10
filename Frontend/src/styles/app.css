@@ -6,23 +6,17 @@
   --font-body: var(--active-body-font);
 }
 
-/* Ensure body and headings use the active variables */
-body {
-  font-family: var(--active-body-font, system-ui, sans-serif);
+#root {
+  height: 100%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: #242424;
 }
-h1, h2, h3, .title {
-  font-family: var(--active-title-font, inherit);
-}
-
-/* main content background uses appBackground */
-.main-content {
-  background: var(--appBackground);
-}
-
-
-/* -------------------------------------------------------
-   APP LAYOUT
-------------------------------------------------------- */
 
 .app-root {
   display: flex;
@@ -41,11 +35,6 @@ h1, h2, h3, .title {
   animation: themeGradientShift 18s ease infinite;
 }
 
-
-/* -------------------------------------------------------
-   PAGE VISIBILITY HELPERS
-------------------------------------------------------- */
-
 .page-visible {
   display: block;
 }
@@ -54,63 +43,26 @@ h1, h2, h3, .title {
   display: none;
 }
 
-*:focus {
-  outline: none !important;
-  box-shadow: none !important;
-}
-
-*:focus-visible {
-  outline: none;
-  box-shadow: 0 0 8px var(--card-glow);
-}
-
-/* -------------------------------------------------------
-   gradient preview helper
-------------------------------------------------------- */
-[class*="gs-"] {
-  --gradient-start: #000000;
-  /* fallback */
-}
-
-[class*="ge-"] {
-  --gradient-end: #000000;
-  /* fallback */
-}
-
-@keyframes themeGradientShift {
-  0% {
-    background-position: 0% 50%;
-  }
-
-  50% {
-    background-position: 100% 50%;
-  }
-
-  100% {
-    background-position: 0% 50%;
-  }
-}
-
-/* -------------------------------------------------------
-   page transitions
-------------------------------------------------------- */
-
-.page-wrapper {
+/*.page-wrapper {
   width: 100%;
   height: auto;
   min-height: 100%;
   animation: slideIn 0.25s ease;
+}*/
+.page-wrapper {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  animation: slideIn 0.25s ease;
+ /* border: 4px solid red;*/
 }
 
+[class*="gs-"] {
+  --gradient-start: #000000;
+}
 
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateX(-20px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
+[class*="ge-"] {
+  --gradient-end: #000000;
 }

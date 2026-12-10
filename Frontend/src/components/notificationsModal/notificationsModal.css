@@ -1,0 +1,58 @@
+.rsm-modal-backdrop {
+    position: fixed;
+    inset: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background: rgba(0,0,0,0.55);
+
+    z-index: 9999;
+}
+
+.rsm-modal {
+    background: var(--panelBg);
+    border: 1px solid var(--panelBorder);
+
+    border-radius: 12px;
+    padding: 16px;
+
+    width: min(520px, calc(100vw - 32px));
+
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+}
+
+.rsm-modal-header {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: center;
+}
+
+.rsm-modal-header h3 {
+    margin: 0;
+}
+
+.rsm-modal-close {
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: inherit;
+    border-radius: 8px;
+    padding: 6px 10px;
+    cursor: pointer;
+}
+
+.rsm-modal-body {
+    margin-top: 12px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: inherit;
+    color: var(--colorText, #fff);
+}
+
+.rsm-modal-footer {
+    margin-top: 14px;
+    display: flex;
+    justify-content: flex-end;
+}

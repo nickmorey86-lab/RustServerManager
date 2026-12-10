@@ -14,6 +14,15 @@
   "whitelist": {
     "enable": true,
     "kickReason": "test",
-    "entries": []
+    "entries": [
+      {
+        "steamID": "12345678912345671",
+        "username": "BauerComplex_edit"
+      },
+      {
+        "steamID": "12345678912345674",
+        "username": "MelodicGenius_edit"
+      }
+    ]
   }
 }

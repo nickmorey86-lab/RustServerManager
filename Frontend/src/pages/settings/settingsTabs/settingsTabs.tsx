@@ -32,8 +32,8 @@ export function SettingsTabs() {
   };
 
   return (
-    <div className="settings-tabs">
-      <div className="settings-tabs-sidebar">
+    <div className="rsm-main-tabs">
+      <div className="rsm-main-tabs-sidebar">
         <button
           className={activeTab === "general" ? "tab-active" : ""}
           onClick={() => handleTabChange("general")}
@@ -63,8 +63,8 @@ export function SettingsTabs() {
         </button>
       </div>
 
-      <div className="settings-tabs-content">
-        <div className={`tab-wrapper ${isAnimating ? "tab-exit" : "tab-enter"}`}>
+      <div className="rsm-main-content">
+        <div className={`rsm-main-tab-wrapper ${isAnimating ? "tab-exit" : "tab-enter"}`}>
           {displayedTab === "general" && <GeneralSettings />}
           {displayedTab === "serverMessages" && <ServerMessages />}
           {displayedTab === "adminwhitelist" && <AdminWhitelist />}

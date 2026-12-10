@@ -1,5 +1,4 @@
-import { useState, useEffect } from "react";
-import "./styles/app.css";
+import { useState, useEffect } from "react"; 
 import { Sidebar } from "./components/sidebar/sidebar";
 import { ServerList } from "./pages/serverinfo/serverList/serverList";
 import { ServerDetails } from "./pages/serverinfo/serverDetails/serverDetails";

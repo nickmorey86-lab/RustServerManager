@@ -35,8 +35,7 @@
     color: var(--textMuted);
 }
 
-/* Simple grid for fields */
-.anticheat-section-body {
+.anticheat-section-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 12px 24px;
@@ -92,14 +91,6 @@
     cursor: pointer;
 }
 
-.anticheat-footer,
-.anticheat-footer .anticheat-inline {
-    display: flex;
-    flex-direction: row;
-    justify-content: flex-start;
-}
-
-
 .anticheat-settings .btn-primary {
     background-color: var(--primaryBg);
     color: var(--primaryText);
@@ -138,34 +129,6 @@
     font-family: var(--font);
 }
 
-
-.anticheat-help-text {
-    font-size: 0.8rem;
-    color: var(--textMuted);
-}
-
-.anticheat-scroll {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    position: relative;
-}
-
-/* Scrollbar styling */
-.anticheat-scroll::-webkit-scrollbar {
-    width: 8px;
-}
-
-.anticheat-scroll::-webkit-scrollbar-thumb {
-    background: var(--panelBorder);
-    border-radius: 4px;
-}
-
-.anticheat-scroll::-webkit-scrollbar-thumb:hover {
-    background: var(--accent);
-}
-
-/* Button gloss overlay scoped to LanguageFilter page only */
 .anticheat-settings button,
 .anticheat-settings .btn-primary,
 .anticheat-settings .btn-secondary,
@@ -209,7 +172,6 @@
     transform: translateY(0.5px);
 }
 
-/* Ensure button content appears above the gloss */
 .anticheat-settings button>*,
 .anticheat-settings .btn-primary>*,
 .anticheat-settings .btn-secondary>*,
@@ -219,6 +181,38 @@
     z-index: 2;
 }
 
+
+.anticheat-footer .anticheat-inline {
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-start;
+}
 .anticheat-footer {
     padding: 10px 0 0 0;
+}
+
+.anticheat-help-text {
+    font-size: 0.8rem;
+    color: var(--textMuted);
+}
+
+.anticheat-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    position: relative;
+}
+
+/* Scrollbar styling */
+.anticheat-scroll::-webkit-scrollbar {
+    width: 8px;
+}
+
+.anticheat-scroll::-webkit-scrollbar-thumb {
+    background: var(--panelBorder);
+    border-radius: 4px;
+}
+
+.anticheat-scroll::-webkit-scrollbar-thumb:hover {
+    background: var(--accent);
 }

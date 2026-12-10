@@ -7,7 +7,6 @@
     min-height: 0;
 }
 
-/* Section wrapper */
 .adminwhitelist-section {
     background-color: var(--panelBg);
     border: 1px solid var(--panelBorder);
@@ -55,7 +54,8 @@
 }
 
 .adminwhitelist-field input,
-.adminwhitelist-field select {
+.adminwhitelist-field select,
+.adminwhitelist-textarea {
     background-color: var(--panelBg);
     border: 1px solid var(--panelBorder);
     border-radius: 4px;
@@ -88,8 +88,6 @@
     width: 100%
 }
 
-
-
 .adminwhitelist-inline button {
     padding: 6px 10px;
     border-radius: 4px;
@@ -98,13 +96,6 @@
     cursor: pointer;
 
 }
-
-.adminwhitelist-footer .adminwhitelist-inline {
-    display: flex;
-    flex-direction: row;
-    justify-content: flex-start;
-}
-
 
 .adminwhitelist-settings .btn-primary {
     background-color: var(--primaryBg);
@@ -129,34 +120,6 @@ button:disabled {
     cursor: not-allowed;
 }
 
-
-.adminwhitelist-help-text {
-    font-size: 0.8rem;
-    color: var(--textMuted);
-}
-
-.adminwhitelist-scroll {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    position: relative;
-}
-
-/* Scrollbar styling */
-.adminwhitelist-scroll::-webkit-scrollbar {
-    width: 8px;
-}
-
-.adminwhitelist-scroll::-webkit-scrollbar-thumb {
-    background: var(--panelBorder);
-    border-radius: 4px;
-}
-
-.adminwhitelist-scroll::-webkit-scrollbar-thumb:hover {
-    background: var(--accent);
-}
-
-/* Button gloss overlay scoped to LanguageFilter page only */
 .adminwhitelist-settings button,
 .adminwhitelist-settings .btn-primary,
 .adminwhitelist-settings .btn-secondary,
@@ -200,7 +163,6 @@ button:disabled {
     transform: translateY(0.5px);
 }
 
-/* Ensure button content appears above the gloss */
 .adminwhitelist-settings button>*,
 .adminwhitelist-settings .btn-primary>*,
 .adminwhitelist-settings .btn-secondary>*,
@@ -210,8 +172,39 @@ button:disabled {
     z-index: 2;
 }
 
+.adminwhitelist-footer .adminwhitelist-inline {
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-start;
+}
+
 .adminwhitelist-footer {
     padding: 10px 0 0 0;
+}
+
+.adminwhitelist-help-text {
+    font-size: 0.8rem;
+    color: var(--textMuted);
+}
+
+.adminwhitelist-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    position: relative;
+}
+
+.adminwhitelist-scroll::-webkit-scrollbar {
+    width: 8px;
+}
+
+.adminwhitelist-scroll::-webkit-scrollbar-thumb {
+    background: var(--panelBorder);
+    border-radius: 4px;
+}
+
+.adminwhitelist-scroll::-webkit-scrollbar-thumb:hover {
+    background: var(--accent);
 }
 
 .adminwhitelist-summary-list ul {
@@ -223,6 +216,7 @@ button:disabled {
 .adminwhitelist-summary-list li {
     list-style: none;
 }
+
 .validation-warning {
     margin-top: 6px;
     padding: 8px 12px;

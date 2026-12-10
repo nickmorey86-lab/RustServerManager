@@ -1,0 +1,57 @@
+
+.rsm-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 5px;
+}
+
+.rsm-field label {
+    font-size: 0.85rem;
+    color: var(--textMuted);
+}
+
+.rsm-inline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.rsm-inline-left {
+    display: flex;
+    align-items: left;
+    gap: 8px;
+}
+
+.rsm-inline-stretch {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.rsm-inline-stretch input {
+    width: 100%;
+}
+
+.rsm-field input,
+.rsm-field select,
+.rsm-textarea {
+    background-color: var(--panelBg);
+    border: 1px solid var(--panelBorder);
+    border-radius: 4px;
+    padding: 6px 8px;
+    color: var(--text);
+    font-size: 0.9rem;
+}
+
+.rsm-field input:focus,
+.rsm-field select:focus,
+.rsm-textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.rsm-help-text {
+    font-size: 0.8rem;
+    color: var(--textMuted);
+}
