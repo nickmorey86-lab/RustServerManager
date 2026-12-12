@@ -43,12 +43,6 @@
   display: none;
 }
 
-/*.page-wrapper {
-  width: 100%;
-  height: auto;
-  min-height: 100%;
-  animation: slideIn 0.25s ease;
-}*/
 .page-wrapper {
   width: 100%;
   flex: 1;

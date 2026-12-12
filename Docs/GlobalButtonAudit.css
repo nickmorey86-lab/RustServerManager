@@ -1,0 +1,223 @@
+this was all found in navigationBars css, please ignore the fact its all commented out, this was some testing i was doing to figure out what was wrong to tell you about it
+
+/*.rsm-main-tabs-sidebar button {
+    background: transparent;
+    border: none;
+    padding: 8px 14px;
+    margin-left: 2px;
+    color: var(--textMuted);
+    cursor: pointer;
+    font-size: 14px;
+    border-radius: 6px;
+    transition: background 0.15s ease, color 0.15s ease;
+    font-family: var(--font);
+    border-bottom: 1px solid var(--panelShadow);
+     white-space: nowrap;
+
+}
+
+.rsm-main-tabs-sidebar button.active::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 3px;
+    height: 100%;
+    background: var(--panelShadow);
+    border-radius: 0 4px 4px 0;
+    opacity: 0.9;
+}
+
+.rsm-main-tabs-sidebar button:hover {
+    background: var(--sidebarHover);
+    color: var(--text);
+    transform: translateY(-2px);
+    box-shadow: 1px 5px 10px var(--panelShadow);
+    border: 1px solid var(--panelBorder);
+}
+
+.rsm-main-tabs-sidebar button.tab-active {
+    background: var(--sidebarActive);
+    color: var(--text);
+    border-left: 3px solid var(--accent);
+    padding-left: calc(1rem - 3px);
+}*/
+
+/*.rsm-inner-tabs-sidebar button {
+    background: transparent;
+    border: none;
+    padding: 8px 14px;
+    color: var(--textMuted);
+    cursor: pointer;
+    font-size: 14px;
+    border-radius: 6px;
+    transition: background 0.15s ease, color 0.15s ease;
+    font-family: var(--font);
+    border-bottom: 1px solid var(--panelShadow);
+    margin-left: 1px;
+}
+
+.rsm-inner-tabs-sidebar button.active :before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 3px;
+    height: 100%;
+    background: var(--accent);
+    border-radius: 0 4px 4px 0;
+    opacity: 0.9;
+}
+
+
+.rsm-inner-tabs-sidebar button:hover {
+    background: var(--sidebarHover);
+    color: var(--text);
+    transform: translateY(-2px);
+    box-shadow: 5px 5px 5px var(--panelShadow);
+    border: 1px solid var(--panelBorder);
+}
+
+
+
+.rsm-inner-tabs-sidebar button.tab-active {
+    background: var(--sidebarActive);
+    color: var(--text);
+    border-left: 3px solid var(--accent);
+    padding-left: calc(1rem - 3px);
+}*/
+
+/*.rsm-general-tabs-sidebar button {
+    background: transparent;
+    border: none;
+    padding: 8px 14px;
+    color: var(--textMuted);
+    cursor: pointer;
+    font-size: 14px;
+    border-radius: 6px;
+    transition: background 0.15s ease, color 0.15s ease;
+    font-family: var(--font);
+    border-bottom: 1px solid var(--panelShadow);
+    margin-left: 1px;
+}
+
+.rsm-general-tabs-sidebar button.active::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 3px;
+    height: 100%;
+    background: var(--accent);
+    border-radius: 0 4px 4px 0;
+    opacity: 0.9;
+}
+
+
+.rsm-general-tabs-sidebar button:hover {
+    background: var(--sidebarHover);
+    color: var(--text);
+    transform: translateY(-2px);
+    box-shadow: 1px 5px 10px var(--panelShadow);
+    border: 1px solid var(--panelBorder);
+}
+
+.rsm-general-tabs-sidebar button.tab-active {
+    background: var(--sidebarActive);
+    color: var(--text);
+    border-left: 3px solid var(--accent);
+    padding-left: calc(1rem - 3px);
+}
+
+.rsm-general-tabs-sidebar button {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}*/
+
+/*.rsm-general-tabs-sidebar .tab-active:hover {
+    background: rgba(255, 255, 255, 0.12);
+    transform: translateY(-2px);
+}
+
+.rsm-general-tabs-sidebar button:hover {
+    background: rgba(255, 255, 255, 0.05);
+}*/
+
+this was all found in buttons css file
+
+.btn-primary,
+.btn-secondary,
+.btn-del {
+    position: relative;
+    overflow: hidden;
+    z-index: 0;
+    padding: 6px 10px;
+    border-radius: 4px;
+    border: 1px solid var(--panelBorder);
+    cursor: pointer;
+    font-family: var(--font);
+    font-size: 0.85rem;
+}
+
+.btn-primary {
+    background: var(--primaryBg);
+    color: var(--primaryText);
+}
+
+.btn-secondary {
+    background: var(--secondaryBg);
+    color: var(--secondaryText);
+}
+
+.btn-del {
+    background: var(--dangerBg);
+    color: var(--dangerText);
+}
+
+.btn-primary::before,
+.btn-secondary::before,
+.btn-del::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 50%;
+    background: var(--buttonGloss);
+    opacity: 0.9;
+    pointer-events: none;
+    transition:
+        opacity 0.18s ease,
+        transform 0.18s ease;
+}
+
+.btn-primary:hover::before,
+.btn-secondary:hover::before,
+.btn-del:hover::before {
+    opacity: 1;
+    transform: translateY(0.5px);
+}
+
+.btn-primary:disabled,
+.btn-secondary:disabled,
+.btn-del:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.btn-primary:hover,
+.btn-secondary:hover,
+.btn-del:hover
+ {
+    opacity: 1;
+    transform: translateY(-1px);
+    background: var(--addThemeHover);
+    color: var(--text)
+}
+
+.btn-primary > *,
+.btn-secondary > *,
+.btn-del > * {
+    position: relative;
+    z-index: 2;
+}
+

@@ -194,37 +194,6 @@
     z-index: 0;
 }
 
-.general-settings button::before,
-.general-settings .btn-primary::before,
-.general-settings .btn-secondary::before,
-.general-settings .primary-btn::before,
-.general-settings .secondary-btn::before,
-.general-settings .btn-alt::before,
-.general-settings .btn-del::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 0;
-    height: 50%;
-    background: linear-gradient(to bottom, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.02));
-    pointer-events: none;
-    z-index: 1;
-    transition: opacity .18s ease, transform .18s ease;
-    opacity: 0.9;
-}
-
-.general-settings button:hover::before,
-.general-settings .btn-primary:hover::before,
-.general-settings .btn-secondary:hover::before,
-.general-settings .primary-btn:hover::before,
-.general-settings .secondary-btn:hover::before,
-.general-settings .btn-alt:hover::before,
-.general-settings .btn-del:hover::before {
-    opacity: 1;
-    transform: translateY(0.5px);
-}
-
 /* Ensure button content appears above the gloss */
 .general-settings button>*,
 .general-settings .btn-primary>*,

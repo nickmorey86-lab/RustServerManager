@@ -199,37 +199,6 @@
     z-index: 0;
 }
 
-.langfil-settings button::before,
-.langfil-settings .btn-primary::before,
-.langfil-settings .btn-secondary::before,
-.langfil-settings .primary-btn::before,
-.langfil-settings .secondary-btn::before,
-.langfil-settings .btn-alt::before,
-.langfil-settings .btn-del::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 0;
-    height: 50%;
-    background: linear-gradient(to bottom, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.02));
-    pointer-events: none;
-    z-index: 1;
-    transition: opacity .18s ease, transform .18s ease;
-    opacity: 0.9;
-}
-
-.langfil-settings button:hover::before,
-.langfil-settings .btn-primary:hover::before,
-.langfil-settings .btn-secondary:hover::before,
-.langfil-settings .primary-btn:hover::before,
-.langfil-settings .secondary-btn:hover::before,
-.langfil-settings .btn-alt:hover::before,
-.langfil-settings .btn-del:hover::before {
-    opacity: 1;
-    transform: translateY(0.5px);
-}
-
 /* Ensure button content appears above the gloss */
 .langfil-settings button>*,
 .langfil-settings .btn-primary>*,

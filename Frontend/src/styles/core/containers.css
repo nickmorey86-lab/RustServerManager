@@ -9,14 +9,6 @@
     /*border: 4px solid blue;*/
 }
 
-/*.rsm-general-page {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    min-height: 0;
-    border: 5px solid orange;
-}*/
-
 .rsm-general-page {
     display: flex;
     flex-direction: column;
@@ -42,16 +34,6 @@
    /* border: 5px solid white;*/
 }
 
-/*.rsm-main-content {
-    padding: 24px;
-    overflow: visible;
-    overflow-y: auto;
-    color: var(--background);D
-    flex: 1;
-    min-height: 0;
-    position: relative;
-    border: 4px solid yellow;
-}*/
 .rsm-main-content {
     position: relative;
     padding: 24px;
@@ -72,50 +54,44 @@
     gap: 16px;
 }
 
-/*.rsm-general-tabs-content {
-    position: relative;
-    flex: 1;
-    min-height: 0;
-    overflow-y: hidden;
-    overflow-x: hidden;
-    padding-right: 8px;
-}*/
 .rsm-general-tabs-content {
     position: relative;
+    border-radius: 4px;
     flex: 1;
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
     padding-right: 8px;
 }
-/*.rsm-main-content::before,
-.rsm-main-content::after {
+
+.rsm-general-tabs-content::before,
+.rsm-general-tabs-content::after {
     content: "";
     position: sticky;
+    border-radius: 6px;
     left: 0;
     right: 0;
-    height: 64px;
+    display: block;
+    height: 40px;
     pointer-events: none;
-    z-index: 10;
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-}*/
-.rsm-main-content::before,
-.rsm-main-content::after {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
+    z-index: 20;
+    opacity: 1;
 }
 
-.rsm-main-content::before {
+.rsm-general-tabs-content::before {
     top: 0;
-    background: linear-gradient(to bottom, rgba(255, 255, 255, 0) 0%, rgba(0, 0, 0, 0.12) 100%);
+    margin-bottom: -40px;
+    background: linear-gradient(to bottom, var(--appBackground) 0%, var(--text) 100%)
+    transparent
+
 }
 
-.rsm-main-content::after {
+.rsm-general-tabs-content::after {
     bottom: 0;
-    background: linear-gradient(to top, rgba(255, 255, 255, 0) 0%, rgba(0, 0, 0, 0.12) 100%);
+    margin-top: -40px;
+    background: linear-gradient(to top, rgba(255, 255, 255, 0) 0%, rgba(0, 0, 0, 0.12) 100%,
+        transparent
+    );
 }
 
 .rsm-inner-page {

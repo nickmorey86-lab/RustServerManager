@@ -44,30 +44,31 @@ export function BulkSettings() {
         <div className="rsm-general-tab">
             <div className="rsm-general-tabs-sidebar">
                 <button
-                    className={activeTab === "apiServices" ? "tab-active" : ""}
+                    className={`btn btn-tab ${activeTab === "apiServices" ? "tab-active" : ""}`}
                     onClick={() => handleTabChange("apiServices")}
                 >
                     API Services
                 </button>
                 <button
-                    className={activeTab === "chatRules" ? "tab-active" : ""}
+                    className={`btn btn-tab ${activeTab === "charRules" ? "tab-active" : ""}`}
                     onClick={() => handleTabChange("chatRules")}
                 >
                     Chat Rules
                 </button>
-                <button className={activeTab === "languageFilter" ? "tab-active" : ""}
+                <button 
+                    className={`btn btn-tab ${activeTab === "languageFilter" ? "tab-active" : ""}`}
                     onClick={() => handleTabChange("languageFilter")}>
                     Language Filter
 
                 </button>
                 <button
-                    className={activeTab === "antiCheatSettings" ? "tab-active" : ""}
+                    className={`btn btn-tab ${activeTab === "antiCheatSettings" ? "tab-active" : ""}`}
                     onClick={() => handleTabChange("antiCheatSettings")}
                 >
                     Anti-Cheat Settings
                 </button>
                 <button
-                    className={activeTab === "otherStuff" ? "tab-active" : ""}
+                    className={`btn btn-tab ${activeTab === "otherStuff" ? "tab-active" : ""}`}
                     onClick={() => handleTabChange("otherStuff")}
                 >
                     Other Stuff

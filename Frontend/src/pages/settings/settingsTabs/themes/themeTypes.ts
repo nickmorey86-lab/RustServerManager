@@ -29,6 +29,14 @@ export interface ThemeColors {
   addThemeHover: string;
 
   accent: string;
+
+  glossLightTop: string;
+  glossLightBottom: string;
+
+  glossLight: string;
+  glossMedium: string;
+  glossDark: string;
+  blockFade: string;
 }
 
 export interface ThemeIcons {

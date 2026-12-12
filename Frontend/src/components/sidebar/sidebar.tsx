@@ -82,7 +82,7 @@ export function Sidebar({
       <nav className="sidebar-nav">
         <button
           type="button"
-          className={activePage === "dashboard" ? "active" : ""}
+          className={`btn btn-nav ${activePage === "dashboard" ? "active" : ""}`}
           onClick={() => onNavigate("dashboard")}
         >
           <div className="sidebar-item-inner">
@@ -100,7 +100,7 @@ export function Sidebar({
 
         <button
           type="button"
-          className={activePage === "servers" ? "active" : ""}
+          className={`btn btn-nav ${activePage === "servers" ? "active" : ""}`}
           onClick={() => onNavigate("servers")}
         >
           <div className="sidebar-item-inner">
@@ -117,7 +117,7 @@ export function Sidebar({
 
         <button
           type="button"
-          className={activePage === "players" ? "active" : ""}
+          className={`btn btn-nav ${activePage === "players" ? "active" : ""}`}
           onClick={() => onNavigate("players")}
         >
           <div className="sidebar-item-inner">
@@ -134,7 +134,7 @@ export function Sidebar({
 
         <button
           type="button"
-          className={activePage === "carbon" ? "active" : ""}
+          className={`btn btn-nav ${activePage === "carbon" ? "active" : ""}`}
           onClick={() => onNavigate("carbon")}
         >
           <div className="sidebar-item-inner">
@@ -152,7 +152,7 @@ export function Sidebar({
 
         <button
           type="button"
-          className={activePage === "oxide" ? "active" : ""}
+          className={`btn btn-nav ${activePage === "oxide" ? "active" : ""}`}
           onClick={() => onNavigate("oxide")}
         >
           <div className="sidebar-item-inner">
@@ -169,7 +169,7 @@ export function Sidebar({
 
         <button
           type="button"
-          className={activePage === "serverinstaller" ? "active" : ""}
+          className={`btn btn-nav ${activePage === "serverinstaller" ? "active" : ""}`}
           onClick={() => onNavigate("serverinstaller")}
         >
           <div className="sidebar-item-inner">
@@ -186,7 +186,7 @@ export function Sidebar({
 
         <button
           type="button"
-          className={activePage === "pluginmanager" ? "active" : ""}
+          className={`btn btn-nav ${activePage === "pluginmanager" ? "active" : ""}`}
           onClick={() => onNavigate("pluginmanager")}
         >
           <div className="sidebar-item-inner">
@@ -203,7 +203,7 @@ export function Sidebar({
 
         <button
           type="button"
-          className={activePage === "console" ? "active" : ""}
+          className={`btn btn-nav ${activePage === "console" ? "active" : ""}`}
           onClick={() => onNavigate("console")}
         >
           <div className="sidebar-item-inner">
@@ -220,7 +220,7 @@ export function Sidebar({
 
         <button
           type="button"
-          className={activePage === "settings" ? "active" : ""}
+          className={`btn btn-nav ${activePage === "settings" ? "active" : ""}`}
           onClick={() => onNavigate("settings")}
         >
           <div className="sidebar-item-inner">
@@ -236,7 +236,7 @@ export function Sidebar({
         </button>
       </nav>
 
-      <button type="button" className="collapse-btn" onClick={onToggleCollapse}>
+      <button type="button" className="btn-collapse" onClick={onToggleCollapse}>
         <span>→</span>
       </button>
     </aside>

@@ -1,15 +1,14 @@
-.btn-primary,
-.btn-secondary,
-.btn-del {
+.btn {
     position: relative;
     overflow: hidden;
     z-index: 0;
     padding: 6px 10px;
-    border-radius: 4px;
-    border: 1px solid var(--panelBorder);
+    border-radius: 6px;
+    border: 1px solid var(--sidebarBg);
     cursor: pointer;
     font-family: var(--font);
     font-size: 0.85rem;
+    transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
 }
 
 .btn-primary {
@@ -27,50 +26,120 @@
     color: var(--dangerText);
 }
 
-.btn-primary::before,
-.btn-secondary::before,
-.btn-del::before {
+.btn-nav {
+    background: var(--sidebarBg);
+    border: none;
+    color: var(--textMuted);
+    border-bottom: 1px solid var(--panelShadow);
+    width: 95%;
+    align-self: center;
+    min-height: 40px;
+    white-space: nowrap;
+}
+
+.btn-tab {
+    background: var(--sidebarBg);
+    border: none;
+    color: var(--textMuted);
+    border-bottom: 1px solid var(--panelShadow);
+    width: auto;
+    align-self: center;
+    min-height: 40px;
+    white-space: nowrap;
+}
+
+.btn-collapse {
+    background: var(--sidebarBg);
+    color: var(--textMuted);
+    position: relative;
+    bottom: 20px;
+    overflow: hidden;
+    padding: 8px;
+    border-radius: 6px;
+    border: 1px solid var(--sidebarBg);
+    border-bottom: 1px solid var(--panelShadow);
+    cursor: pointer;
+    font-size: 1.2rem;
+    transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
+}
+
+.btn::before,
+.btn-collapse::before {
     content: "";
     position: absolute;
     top: 0;
     left: 0;
     right: 0;
     height: 50%;
-    background: var(--buttonGloss);
+    background: var(--glossLight);
     opacity: 0.9;
     pointer-events: none;
-    transition:
-        opacity 0.18s ease,
-        transform 0.18s ease;
+    transition: opacity 0.18s ease, transform 0.18s ease;
 }
 
-.btn-primary:hover::before,
-.btn-secondary:hover::before,
-.btn-del:hover::before {
+.btn:hover::before {
     opacity: 1;
     transform: translateY(0.5px);
 }
 
-.btn-primary:disabled,
-.btn-secondary:disabled,
-.btn-del:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
+.btn.tab-active,
+.btn.active {
+    background: var(--sidebarActive);
+    color: var(--text);
+    opacity: 0.9;
 }
 
-.btn-primary:hover,
-.btn-secondary:hover,
-.btn-del:hover
- {
+.btn.active::after,
+.btn.tab-active::after {
+    content: "";
+    position: absolute;
+    left: -1px;
+    top: 0;
+    bottom: 0;
+    width: 8px;
+    border-left: 2px solid var(--accent);
+    border-top-left-radius: 6px;
+    border-bottom-left-radius: 6px;
+    filter: drop-shadow(0 0 2px var(--text));
     opacity: 1;
-    transform: translateY(-1px);
-    background: var(--addThemeHover);
-    color: var(--text)
+    pointer-events: none;
 }
 
-.btn-primary > *,
-.btn-secondary > *,
-.btn-del > * {
-    position: relative;
-    z-index: 2;
+.btn:hover {
+    transform: translateY(-2px);
+    background: var(--sidebarHover);
+    color: var(--text);
+    border: 1px solid var(--panelBorder);
+}
+
+.btn-nav:hover {
+    box-shadow: 5px 5px 5px var(--panelShadow);
+
+}
+
+.btn-tab:hover {
+    box-shadow: 3px 3px 3px var(--panelShadow);
+}
+
+.btn-collapse:hover {
+    background: var(--panelShadow);
+    transform: translateY(-5px);
+    box-shadow: 3px 3px 3px var(--panelShadow);
+}
+
+.btn-collapse:focus {
+    outline: none;
+}
+
+.btn-collapse span {
+    display: inline-block;
+    transition: transform 250ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.sidebar.collapsed .btn-collapse span {
+    transform: rotate(0deg) scale(1);
+}
+
+.sidebar:not(.collapsed) .btn-collapse span {
+    transform: rotate(-180deg) scale(1.05);
 }

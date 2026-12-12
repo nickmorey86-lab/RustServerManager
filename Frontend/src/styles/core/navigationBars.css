@@ -1,76 +1,17 @@
 .rsm-main-tabs-sidebar {
     display: flex;
     gap: 4px;
-    border-bottom: 1px solid var(--panelBorder);
-    border-radius: 6px;
     padding: 6px 2px;
     background: var(--sidebarBg);
     position: relative;
     z-index: 40;
-}
-
-.rsm-main-tabs-sidebar :after {
-    content: "";
-    display: block;
-    width: 95%;
-    height: 1px;
-    background: var(--panelBorder);
-    margin: 5px auto;
-    transition: opacity 200ms ease, transform 200ms ease;
-}
-
-.rsm-main-tabs-sidebar button {
-    background: transparent;
-    border: none;
-    padding: 8px 14px;
-    margin-left: 2px;
-    color: var(--textMuted);
-    cursor: pointer;
-    font-size: 14px;
-    border-radius: 6px;
-    transition: background 0.15s ease, color 0.15s ease;
-    font-family: var(--font);
-    border-bottom: 1px solid var(--panelShadow);
-     white-space: nowrap;
 
 }
 
-.rsm-main-tabs-sidebar button.active::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 3px;
-    height: 100%;
-    background: var(--panelShadow);
-    border-radius: 0 4px 4px 0;
-    opacity: 0.9;
-}
-
-.rsm-main-tabs-sidebar button:hover {
-    background: var(--sidebarHover);
-    color: var(--text);
-    transform: translateY(-2px);
-    box-shadow: 1px 5px 10px var(--panelShadow);
-    border: 1px solid var(--panelBorder);
-}
-
-.rsm-main-tabs-sidebar button.tab-active {
-    background: var(--sidebarActive);
-    color: var(--text);
-    border-left: 3px solid var(--accent);
-    padding-left: calc(1rem - 3px);
-}
-
-.rsm-main-tabs-sidebar .tab-active:hover {
-    background: var(--sidebarHover);
-    transform: translateY(-2px);
-}
-
-.rsm-inner-tabs-sidebar {
+.rsm-general-tabs-sidebar {
     display: flex;
-    gap: 8px;
-    border-bottom: 1px solid var(--panelBorder);
+    gap: 4px;
+    padding: 6px 2px;
     margin-bottom: 8px;
     background: var(--sidebarBg);
     border-radius: 8px;
@@ -78,144 +19,12 @@
     z-index: 20;
 }
 
-.rsm-inner-tabs-sidebar :after {
-    content: "";
-    display: block;
-    width: 95%;
-    height: 1px;
-    background: var(--accent);
-    margin: 5px auto;
-    transition: opacity 200ms ease, transform 200ms ease;
-}
-.rsm-tabs-sidebar .tab-active:hover {
-    background: var(--sidebarHover);
-    transform: translateY(-2px);
-} /* remove and use main hover?*/
-
-.rsm-inner-tabs-sidebar button {
-    background: transparent;
-    border: none;
-    padding: 8px 14px;
-    color: var(--textMuted);
-    cursor: pointer;
-    font-size: 14px;
-    border-radius: 6px;
-    transition: background 0.15s ease, color 0.15s ease;
-    font-family: var(--font);
-    border-bottom: 1px solid var(--panelShadow);
-    margin-left: 1px;
-}
-
-.rsm-inner-tabs-sidebar button.active :before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 3px;
-    height: 100%;
-    background: var(--accent);
-    border-radius: 0 4px 4px 0;
-    opacity: 0.9;
-}
-
-
-.rsm-inner-tabs-sidebar button:hover {
-    background: var(--sidebarHover);
-    color: var(--text);
-    transform: translateY(-2px);
-    box-shadow: 5px 5px 5px var(--panelShadow);
-    border: 1px solid var(--panelBorder);
-}
-
-
-
-.rsm-inner-tabs-sidebar button.tab-active {
-    background: var(--sidebarActive);
-    color: var(--text);
-    border-left: 3px solid var(--accent);
-    padding-left: calc(1rem - 3px);
-}
-
-.rsm-general-tabs-sidebar {
+.rsm-inner-tabs-sidebar {
     display: flex;
     gap: 8px;
-    border-bottom: 1px solid var(--panelBorder);
-    padding: 6px 2px;
-    margin-top: 0.5px;
     margin-bottom: 8px;
     background: var(--sidebarBg);
     border-radius: 8px;
     position: relative;
-    z-index: 40;
-}
-
-.rsm-general-tabs-sidebar :after {
-    content: "";
-    display: block;
-    width: 95%;
-    height: 1px;
-    background: rgba(255, 255, 255, 0.15);
-    margin: 5px auto;
-    transition: opacity 200ms ease, transform 200ms ease;
-}
-
-.rsm-general-tabs-sidebar button {
-    background: transparent;
-    border: none;
-    padding: 8px 14px;
-    color: var(--textMuted);
-    cursor: pointer;
-    font-size: 14px;
-    border-radius: 6px;
-    transition: background 0.15s ease, color 0.15s ease;
-    font-family: var(--font);
-    border-bottom: 1px solid var(--panelShadow);
-    margin-left: 1px;
-}
-
-.rsm-general-tabs-sidebar button.active::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 3px;
-    height: 100%;
-    background: var(--accent);
-    border-radius: 0 4px 4px 0;
-    opacity: 0.9;
-}
-
-
-.rsm-general-tabs-sidebar button:hover {
-    background: var(--sidebarHover);
-    color: var(--text);
-    transform: translateY(-2px);
-    box-shadow: 1px 5px 10px var(--panelShadow);
-    border: 1px solid var(--panelBorder);
-}
-
-.rsm-general-tabs-sidebar button.tab-active {
-    background: var(--sidebarActive);
-    color: var(--text);
-    border-left: 3px solid var(--accent);
-    padding-left: calc(1rem - 3px);
-}
-
-.rsm-general-tabs-sidebar button {
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.rsm-general-tabs-sidebar .tab-active {
-    background: rgba(255, 255, 255, 0.08);
-    border-left: 3px solid var(--accent);
-    padding-left: calc(1rem - 3px);
-}
-
-.rsm-general-tabs-sidebar .tab-active:hover {
-    background: rgba(255, 255, 255, 0.12);
-    transform: translateY(-2px);
-}
-
-.rsm-general-tabs-sidebar button:hover {
-    background: rgba(255, 255, 255, 0.05);
+    z-index: 20;
 }

@@ -114,6 +114,18 @@ function applyThemeToDocument(theme: ThemeDefinition) {
     safeSetCssVar("--shadow", colors.shadow ?? "");
     safeSetCssVar("--addThemeHover", colors.addThemeHover ?? "");
 
+
+    safeSetCssVar("--glossLightTop", colors.glossLightTop ?? "");
+    safeSetCssVar("--glossLightBottom", colors.glossLightBottom ?? "");
+
+    safeSetCssVar("--glossLight", colors.glossLight ?? "");
+    safeSetCssVar("--glossMedium", colors.glossMedium ?? "");
+    safeSetCssVar("--glossDark", colors.glossDark ?? "");
+    safeSetCssVar("--blockFade", colors.blockFade ?? "");
+
+    console.log("Raw Theme", theme);
+console.log("Raw Theme Colours", theme.colors);
+
     // card glow: try to produce a translucent version of accent if not provided
     try {
       const accent = colors.accent ?? "";
@@ -165,6 +177,15 @@ function applyThemeToDocument(theme: ThemeDefinition) {
       safeSetCssVar("--appHeader", colors.panelBg ?? "");
       safeSetCssVar("--headerBg", colors.panelBg ?? "");
       safeSetCssVar("--headerText", colors.text ?? "");
+
+
+      safeSetCssVar("--glossLightTop", colors.glossLightTop ?? "");
+      safeSetCssVar("--glossLightBottom", colors.glossLightBottom ?? "");
+
+      safeSetCssVar("--glossLight", colors.glossLight ?? "");
+      safeSetCssVar("--glossMedium", colors.glossMedium ?? "");
+      safeSetCssVar("--glossDark", colors.glossDark ?? "");
+      safeSetCssVar("--blockFade", colors.blockFade ?? "");
 
       // Glow / shadow
       safeSetCssVar("--cardGlow", (colors.accent ? `${colors.accent}55` : ""));
@@ -259,6 +280,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       console.warn("applyThemeToDocument failed:", e);
     }
 
+    
+
     try {
       if (window.themeAPI?.saveThemeId && theme?.id) {
         // prefer IPC if available
@@ -270,6 +293,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       console.warn("Failed to persist active theme id:", e);
     }
+    
   };
 
   // Load all themes on mount and restore saved active theme id (with fallback)

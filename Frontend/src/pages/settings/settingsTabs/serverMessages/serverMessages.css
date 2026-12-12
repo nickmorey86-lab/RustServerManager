@@ -207,37 +207,6 @@
     z-index: 0;
 }
 
-.servermessages-settings button::before,
-.servermessages-settings .btn-primary::before,
-.servermessages-settings .btn-secondary::before,
-.servermessages-settings .primary-btn::before,
-.servermessages-settings .secondary-btn::before,
-.servermessages-settings .btn-alt::before,
-.servermessages-settings .btn-del::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 0;
-    height: 50%;
-    background: linear-gradient(to bottom, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.02));
-    pointer-events: none;
-    z-index: 1;
-    transition: opacity .18s ease, transform .18s ease;
-    opacity: 0.9;
-}
-
-.servermessages-settings button:hover::before,
-.servermessages-settings .btn-primary:hover::before,
-.servermessages-settings .btn-secondary:hover::before,
-.servermessages-settings .primary-btn:hover::before,
-.servermessages-settings .secondary-btn:hover::before,
-.servermessages-settings .btn-alt:hover::before,
-.servermessages-settings .btn-del:hover::before {
-    opacity: 1;
-    transform: translateY(0.5px);
-}
-
 /* Ensure button content appears above the gloss */
 .servermessages-settings button>*,
 .servermessages-settings .btn-primary>*,

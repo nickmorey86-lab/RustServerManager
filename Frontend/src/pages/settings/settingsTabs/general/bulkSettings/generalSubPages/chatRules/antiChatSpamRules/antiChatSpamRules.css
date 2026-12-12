@@ -166,7 +166,7 @@
 /* -------------------------------------------------------
    Button gloss overlay applied globally to prominent buttons
    ------------------------------------------------------- */
-button,
+/*button,*/
 .btn-primary,
 .btn-secondary,
 .primary-btn,
@@ -176,7 +176,7 @@ button,
     z-index: 0;
 }
 
-button::before,
+/*button::before,*/
 .btn-primary::before,
 .btn-secondary::before,
 .primary-btn::before,
@@ -194,7 +194,7 @@ button::before,
     opacity: 0.9;
 }
 
-button:hover::before,
+/*button:hover::before,*/
 .btn-primary:hover::before,
 .btn-secondary:hover::before,
 .primary-btn:hover::before,
@@ -204,7 +204,7 @@ button:hover::before,
 }
 
 /* Ensure button content appears above the gloss */
-button>*,
+/*button>*,*/
 .btn-primary>*,
 .btn-secondary>*,
 .primary-btn>*,

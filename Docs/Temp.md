@@ -34,7 +34,7 @@
 
 ### Global Styles
 
-- Create global CSS file
+- Create global CSS files
 - Move reusable styles into global CSS
 - Leave page-specific styles in local CSS files
   

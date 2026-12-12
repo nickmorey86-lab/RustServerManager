@@ -95,7 +95,15 @@ export const emptyTheme: ThemeDefinition = {
 
     shadow: "rgba(0,0,0,0.4)",
     addThemeHover: "#22c55e33",
-    accent: "#22c55e"
+    accent: "#22c55e",
+
+    glossLightTop: "rgba(255, 255, 255, 0.18)",
+    glossLightBottom: "rgba(255, 255, 255, 0.02)",
+
+    glossLight: "linear-gradient(to bottom, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.02) 100%)",
+    glossMedium: "linear-gradient(to bottom, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.05))",
+    glossDark: "linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(0, 0, 0, 0.25))",
+    blockFade: "linear-gradient( to bottom, #020617 0%, #020617 55%, rgba(2, 6, 23, 0) 100%)"
   },
 
   // Assets (nullable)
