@@ -37,6 +37,9 @@ export interface ThemeColors {
   glossMedium: string;
   glossDark: string;
   blockFade: string;
+  blur: string;
+  success: string;
+  warning: string;
 }
 
 export interface ThemeIcons {

@@ -1,17 +1,9 @@
-/* -------------------------------------------------------
-   IMPORTS
-------------------------------------------------------- */
-
 import { useState } from "react";
 import "./settingsTabs.css";
 import { GeneralSettings } from "./general/generalSettings";
 import { Themes } from "./themes/themes";
 import { ServerMessages } from "./serverMessages/serverMessages";
 import { AdminWhitelist } from "./adminWhitelist/adminWhitelist";
-
-/* -------------------------------------------------------
-   COMPONENT
-------------------------------------------------------- */
 
 export function SettingsTabs() {
   const [activeTab, setActiveTab] = useState("general");

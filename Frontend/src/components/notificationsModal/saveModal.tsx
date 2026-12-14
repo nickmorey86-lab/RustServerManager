@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import "./modalSave.css";
+import "./notificationsModal.css";
 
 export function ModalSave(props: {
     title?: string;
@@ -13,50 +13,30 @@ export function ModalSave(props: {
         title = "Save",
         message,
         onClose,
-        zIndex = 9999,
         primaryLabel = "OK"
     } = props;
 
     return (
         <div
-            className="modal-backdrop"
-            style={{
-                position: "fixed",
-                inset: 0,
-                background: "rgba(0,0,0,0.55)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                zIndex
-            }}
+            className="rsm-modal-backdrop"
             onMouseDown={(e) => {
                 if (e.target === e.currentTarget) onClose();
             }}
             role="dialog"
             aria-modal="true"
         >
-            <div
-                className="modal"
-                style={{
-                    background: "var(--colorPanelBg, #1a1a1a)",
-                    border: "1px solid var(--colorPanelBorder, rgba(255,255,255,0.15))",
-                    borderRadius: 12,
-                    padding: 16,
-                    width: "min(520px, calc(100vw - 32px))",
-                    boxShadow: "0 10px 30px rgba(0,0,0,0.4)"
-                }}
-            >
-                <div className="modal-save-header">
+            <div className="rsm-modal">
+                <div className="rsm-modal-header">
                     <h3>{title}</h3>
-                    <button className="modal-save-close" onClick={onClose} type="button">
+                    <button className="btn btn-secondary" onClick={onClose} type="button">
                         ✕
                     </button>
                 </div>
 
-                <div className="modal-save-body">{message}</div>
+                <div className="rsm-save-body">{message}</div>
 
-                <div className="modal-save-footer">
-                    <button className="primary-btn" onClick={onClose} type="button">
+                <div className="rsm-modal-footer">
+                    <button className="btn btn-primary" onClick={onClose} type="button">
                         {primaryLabel}
                     </button>
                 </div>

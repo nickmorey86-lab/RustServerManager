@@ -1,21 +1,21 @@
 {
   "api": {
-    "steamKey": "test_edit",
-    "rustMapsKey": "test_edit",
-    "codeflingKey": "test_edit",
+    "steamKey": "",
+    "rustMapsKey": "test_edit_2",
+    "codeflingKey": "test_edit_2",
     "umodLoggedIn": false
   },
   "rsmApi": {
     "enabled": true,
     "listenIp": "1.1.1.1",
     "port": "5678",
-    "apiKey": "test_edit",
+    "apiKey": "test_edit_2",
     "tlsEnabled": true,
-    "certFile": "test_edit",
-    "keyFile": "test_edit"
+    "certFile": "test_edit_2",
+    "keyFile": "test_edit_2"
   },
   "manager": {
     "trayEnabled": true,
-    "trayTitle": "Rust Server Manager_edit"
+    "trayTitle": "Rust Server Manager_edit_2"
   }
 }

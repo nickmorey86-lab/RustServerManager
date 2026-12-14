@@ -236,7 +236,7 @@ export function Sidebar({
         </button>
       </nav>
 
-      <button type="button" className="btn-collapse" onClick={onToggleCollapse}>
+      <button type="button" className="btn btn-collapse" onClick={onToggleCollapse}>
         <span>→</span>
       </button>
     </aside>

@@ -5,7 +5,7 @@
 .theme-builder-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.45);
+    background: var(--blur);
     -webkit-backdrop-filter: blur(14px);
     backdrop-filter: blur(14px);
     display: flex;

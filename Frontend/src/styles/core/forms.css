@@ -6,6 +6,12 @@
     margin-top: 5px;
 }
 
+.rsm-field-grid{
+    display: flex;
+    gap: 8px;
+    margin-top: 5px;
+}
+
 .rsm-field label {
     font-size: 0.85rem;
     color: var(--textMuted);
@@ -26,6 +32,13 @@
 .rsm-inline-stretch {
     display: flex;
     align-items: center;
+    gap: 8px;
+}
+
+.rsm-inline-num{
+    display:flex;
+    flex-direction: column;
+    max-width: 60px;
     gap: 8px;
 }
 

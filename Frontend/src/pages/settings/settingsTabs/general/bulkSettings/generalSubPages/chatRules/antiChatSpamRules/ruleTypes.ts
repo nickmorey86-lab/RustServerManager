@@ -7,4 +7,5 @@ export interface AntiChatSpamRule {
     MaxViolationsBeforeAction: string;
     Action: "Warn" | "Mute" | "Kick" | "Ban";
     Message: string;
+    fileName?: string;
 }

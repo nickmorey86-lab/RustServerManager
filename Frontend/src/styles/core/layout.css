@@ -1,3 +1,14 @@
+.rsm-overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--blur);
+    backdrop-filter: blur(14px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 9999;
+}
+
 .rsm-page {
     display: flex;
     flex-direction: column;
@@ -41,7 +52,7 @@
     border-radius: 8px;
     padding: 10px 15px;
     margin-bottom: 8px;
-    box-shadow: 0 4px 8px var(--shadow);
+    box-shadow: 0px 3px 5px 0 var(--shadow);
 }
 
 .rsm-section-header {
@@ -49,6 +60,7 @@
     align-items: center;
     justify-content: space-between;
     margin-bottom: 12px;
+    color: var(--text);
 }
 
 .rsm-section-title {
@@ -74,12 +86,44 @@
     font-size: 0.70rem;
 }
 
-.rsm-section-footer {
-    padding-top: 10px;
-}
-
 .rsm-section-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 12px 24px;
+}
+
+.rsm-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 4px;
+    padding: 6px 6px;
+    border-radius: 8px;
+    background: var(--sidebarBg);
+    border: 1px solid var(--panelBorder);
+    box-shadow: 0px 3px 5px 0 var(--shadow);
+    z-index: 40;
+}
+
+.rsm-topper {
+    display: flex;
+    justify-content: flex-end;
+    gap: 4px;
+    border-radius: 8px;
+
+}
+
+.rsm-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.rsm-list ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.rsm-list li {
+    list-style: none;
 }

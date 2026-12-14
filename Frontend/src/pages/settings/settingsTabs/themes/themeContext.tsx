@@ -122,6 +122,8 @@ function applyThemeToDocument(theme: ThemeDefinition) {
     safeSetCssVar("--glossMedium", colors.glossMedium ?? "");
     safeSetCssVar("--glossDark", colors.glossDark ?? "");
     safeSetCssVar("--blockFade", colors.blockFade ?? "");
+    safeSetCssVar("--blur", colors.blur ?? "");
+    safeSetCssVar("--success", colors.success ?? "");
 
     console.log("Raw Theme", theme);
 console.log("Raw Theme Colours", theme.colors);
@@ -186,6 +188,9 @@ console.log("Raw Theme Colours", theme.colors);
       safeSetCssVar("--glossMedium", colors.glossMedium ?? "");
       safeSetCssVar("--glossDark", colors.glossDark ?? "");
       safeSetCssVar("--blockFade", colors.blockFade ?? "");
+      safeSetCssVar("--blur", colors.blur ?? "");
+      safeSetCssVar("--success", colors.success ?? "");
+      safeSetCssVar("--warning", colors.warning ?? "");
 
       // Glow / shadow
       safeSetCssVar("--cardGlow", (colors.accent ? `${colors.accent}55` : ""));

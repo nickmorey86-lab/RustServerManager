@@ -37,12 +37,14 @@
     "statusOffline": "#ef4444",
     "shadow": "rgba(255, 200, 200, 0.10)",
     "addThemeHover": "#b81b1b",
-        "glossLightTop": "rgba(255, 255, 255, 0.18)",
+    "glossLightTop": "rgba(255, 255, 255, 0.18)",
     "glossLightBottom": "rgba(255, 255, 255, 0.18)",
-
     "glossLight": "linear-gradient(to bottom, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.02) 100%)",
     "glossMedium": "linear-gradient(to bottom, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.05))",
     "glossDark": "linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(0, 0, 0, 0.25))",
-    "blockFade": "linear-gradient( to bottom, #020617 0%, #020617 55%, rgba(2, 6, 23, 0) 100%)"
+    "blockFade": "linear-gradient( to bottom, #020617 0%, #020617 55%, rgba(2, 6, 23, 0) 100%)",
+    "blur": "rgba(0, 0, 0, 0.45)",
+    "success": "rgba(39, 180, 39, 0.45)",
+     "warning": "rgba(214, 138, 23, 0.77)"
   }
 }

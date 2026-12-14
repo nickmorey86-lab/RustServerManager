@@ -9,10 +9,3 @@
     grid-template-columns: 2fr;
     gap: 16px 24px;
 }
-
-.inner-grid-extend {
-    display: grid;
-    grid-template-columns: 2fr 2fr;
-    gap: 16px 24px;
-}
-

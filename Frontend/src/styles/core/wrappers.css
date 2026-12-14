@@ -3,7 +3,10 @@
     flex: 1;
     min-height: 0;
     display: flex;
+    opacity: 1;
     flex-direction: column;
+    transition: opacity 0.4s ease, transform 0.4s ease;
+    transform: translate(0);
     /*border: 5px solid lime;*/
 }
 
@@ -20,7 +23,7 @@
 
 .rsm-main-tab-wrapper.tab-enter {
     position: relative;
-    z-index: 1;
+    z-index: 2;
 }
 
 .rsm-main-tab-wrapper.tab-enter.animating {

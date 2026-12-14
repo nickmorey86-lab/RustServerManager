@@ -14,13 +14,23 @@ interface LanguageFilterSettings {
     numWarnings: number;
 }
 
-export function LanguageFilter() {
+interface LanguageFilterProps {
+    showError: (message: string) => void;
+    showSave: (message: string) => void;
+}
+
+export function LanguageFilter({
+    showError,
+    showSave
+}: LanguageFilterProps) {
     const [settings, setSettings] = useState<LanguageFilterSettings>({
         enable: true,
         wordList: [],
         kickReason: "",
         numWarnings: 0
     });
+
+
 
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const closeError = () => setErrorMessage(null);
@@ -53,8 +63,7 @@ export function LanguageFilter() {
     const parseWordListFromText = (text: string) => {
         return text
             .split(/\r?\n/g)
-            .map((l) => l.trim())
-            .filter(Boolean);
+            .filter((l) => l.trim().length > 0);
     };
 
     const handleSave = () => {
@@ -68,9 +77,8 @@ export function LanguageFilter() {
         }
 
         if (missing.length > 0) {
-            setErrorMessage(
-                `Cannot save language filter settings:\n- ${missing.join("\n- ")}`
-            );
+            showError(
+                `Cannot save: missing required fields:\n- ${missing.join("\n- ")}`);
             return;
         }
 
@@ -78,105 +86,95 @@ export function LanguageFilter() {
             const res = await saveLanguageFilterSettings(settings);
 
             if (res?.success) {
-                setErrorMessage(null);
+                showSave("Langauage Filter settings were saved successfully")
                 return;
             }
-
-            console.error("Failed to save language filter settings:", res?.error);
 
             const errorText =
                 typeof res?.error === "string" && res.error.trim().length > 0
                     ? res.error
                     : "Failed to save language filter settings";
 
-            setErrorMessage(errorText);
+            console.error("Failed to save languageFilter settings:", res?.error);
+            showError(errorText);
         })();
     };
 
     return (
-        <div className="langfil-settings">
-            {errorMessage && (
-                <ModalError message={errorMessage} onClose={closeError} />
-            )}
-
-            <section className="langfil-section">
-                <div className="langfil-section-header">
+        <div className="rsm-settings">
+            <section className="rsm-section">
+                <div className="rsm-section-header">
                     Language Filter
                 </div>
 
-
-                <div className="langfil-field">
-
-                    <div className="langfil-inline">
-                        <label>Enabled</label>
+                <div className="rsm-field">
+                    <div className="rsm-inline">
                         <input
                             type="checkbox"
                             checked={settings.enable}
                             onChange={(e) => update({ enable: e.target.checked })}
                         />
+                        <label>Enable</label>
+
                     </div>
                 </div>
-
-
-
-
-                <div className="langfil-field">
-                    <label>Word List (one per line)</label>
-                    <textarea
-                        className="langfil-textarea"
-                        value={wordListText}
-                        onChange={(e) =>
-                            update({ wordList: parseWordListFromText(e.target.value) })
-                        }
-                        placeholder="badword1\nbadword2"
-                        disabled={!settings.enable}
-                    />
-                    <div className="langfil-help-text">
-                        Add words/phrases that should trigger the language filter.
-                    </div>
-                </div>
-            </section>
-            <section className="langfil-section">
-
-                {/* kickReason + numWarnings together */}
-                <div className="langfil-section-grid" style={{ marginTop: 12 }}>
-                    <div className="langfil-field">
-                        <label>Kick Reason</label>
-                        <div className="langfil-inline-text">
-                            <input
-                                type="text"
-                                value={settings.kickReason}
-                                onChange={(e) => update({ kickReason: e.target.value })}
-                                placeholder="Reason shown when the player is kicked"
-                                disabled={!settings.enable}
-                            />
+                {settings.enable && (
+                    <div className="rsm-field">
+                        <label>Word List (Comma separated list.)</label>
+                        <textarea
+                            className="rsm-textarea"
+                            value={wordListText}
+                            onChange={(e) =>
+                                update({ wordList: parseWordListFromText(e.target.value) })
+                            }
+                            placeholder="badword1\nbadword2"
+                            disabled={!settings.enable}
+                        />
+                        <div className="rsm-help-text">
+                            Add words/phrases that should trigger the language filter.
                         </div>
                     </div>
-
-                    <div className="langfil-field">
-                        <label>Number of Warnings:</label>
-
-                        <div className="langfil-inline-numb">
-                            <input
-                                type="number"
-                                value={settings.numWarnings}
-                                onChange={(e) => {
-                                    const raw = e.target.value;
-                                    const n = raw === "" ? 0 : Number(raw);
-                                    update({ numWarnings: n });
-                                }}
-
-                                disabled={!settings.enable}
-                            />
-                        </div>
-                    </div>
-                </div>
+                )}
             </section>
+            {settings.enable && (
+                <section className="rsm-section">
+                    <div className="lang-grid">
+                        <div className="rsm-field">
+                            <label>Kick Reason</label>
+                            <div className="rsm-field">
+                                <input
+                                    type="text"
+                                    value={settings.kickReason}
+                                    onChange={(e) => update({ kickReason: e.target.value })}
+                                    placeholder="Reason shown when the player is kicked"
+                                    disabled={!settings.enable}
+                                />
+                            </div>
+                        </div>
 
-            <section className="langfil-section">
+                        <div className="rsm-field">
+                            <label>Number of Warnings:</label>
+                            
+                            <div className="rsm-inline-num">
+                                <input
+                                    type="number"
+                                    value={settings.numWarnings}
+                                    onChange={(e) => {
+                                        const raw = e.target.value;
+                                        const n = raw === "" ? 0 : Number(raw);
+                                        update({ numWarnings: n });
+                                    }}
+                                    disabled={!settings.enable}
+                                />
+                            </div>
+                    </div>
+                    </div>
+                </section>
+            )}
 
-                <div className="langfil-inline" style={{ justifyContent: "flex-start" }}>
-                    <button className="btn-primary" onClick={handleSave}>
+            <section className="rsm-footer">
+                <div className="rsm-inline">
+                    <button className="btn btn-primary" onClick={handleSave}>
                         Save
                     </button>
                 </div>

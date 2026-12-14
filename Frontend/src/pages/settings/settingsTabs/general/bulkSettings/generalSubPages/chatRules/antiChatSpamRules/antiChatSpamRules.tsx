@@ -2,7 +2,7 @@ import "./antiChatSpamRules.css";
 import { AntiChatSpamRule } from "./ruleTypes";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-
+import { ModalError } from "../../../../../../../../components/notificationsModal/errorModal";
 
 interface Props {
     initialRule: AntiChatSpamRule | null;
@@ -32,6 +32,7 @@ export function AntiChatSpamRules({ initialRule, onSave, onClose }: Props) {
         setRule(initialRule);
     }, [initialRule]);
 
+    const [validationError, setValidationError] = useState<string | null>(null);
 
 
     const update = (updates: Partial<AntiChatSpamRule>) => {
@@ -52,121 +53,153 @@ export function AntiChatSpamRules({ initialRule, onSave, onClose }: Props) {
         return missing;
     };
 
-    const isFormValid = () => getMissingFields().length === 0;
-
-
     return createPortal(
-        <div className="modal-overlay">
+        <div className="rsm-overlay">
 
-            <div className="modal-section">
-                <div className="modal-section-header">
-                    {initialRule ? "Edit Rule" : "Add Rule"}
-                </div>
+            {validationError && (
+                <ModalError
+                    message={validationError}
+                    onClose={() => setValidationError(null)}
+                    zIndex={10001}
+                />
+            )}
+            <div className="acsr-settings">
+                <section className="rsm-section">
+                    <div className="rsm-section-header">
+                        {initialRule ? "Edit Rule" : "Add Rule"}
+                    </div>
 
-                <div className="modal-section-body modal-grid">
+                    <div className="rsm-section-grid">
+                        <div className="rsm-field">
 
-                    <div className="modal-field">
-                        <label>Enabled</label>
-                        <div className="modal-inline">
-                            <input
-                                type="checkbox"
-                                checked={rule.enabled}
-                                onChange={(e) => update({ enabled: e.target.checked })}
-                                placeholder="yes"
-                            />
+                            <div className="rsm-inline">
+                                <label>
+                                    <input
+                                        type="checkbox"
+                                        checked={rule.enabled}
+                                        onChange={(e) => update({ enabled: e.target.checked })}
+                                        placeholder="yes"
+                                    />{" "}
+                                    Enable
+                                </label>
+
+                            </div>
+
+                            <div className="rsm-inline">
+                                <label>Rule Name</label>
+                            </div>
+                            <div className="rsm-field">
+                                <input
+                                    type="text"
+                                    value={rule.ruleName}
+                                    onChange={(e) => update({ ruleName: e.target.value })}
+                                    placeholder="Enter a rule name"
+                                />
+                            </div>
+                            <div className="ascr-grid">
+
+                                <div className="rsm-inline">
+                                    <label>Check the amount of messages sent by a player in last X minutes</label>
+                                </div>
+                                <div className="rsm-inline-num">
+                                    <input
+                                        type="number"
+                                        value={rule.AmountLastMins}
+                                        onChange={(e) => update({ AmountLastMins: e.target.value })}
+                                    />
+                                </div>
+
+
+
+                                <div className="rsm-inline">
+                                    <label>Chat violation if rate exceeds X messages/min</label>
+                                </div>
+                                <div className="rsm-inline-num">
+                                    <input
+                                        type="number"
+                                        value={rule.ViolationRateExceeds}
+                                        onChange={(e) => update({ ViolationRateExceeds: e.target.value })}
+                                    />
+                                </div>
+
+
+
+
+                                <div className="rsm-inline">
+                                    <label>Violation if same message sent more than X times</label>
+                                </div>
+                                <div className="rsm-inline-num">
+                                    <input
+                                        type="number"
+                                        value={rule.SameMessageMoreThan}
+                                        onChange={(e) => update({ SameMessageMoreThan: e.target.value })}
+                                    />
+                                </div>
+
+                                <div className="rsm-inline">
+                                    <label>Max violations before action</label>
+                                </div>
+                                <div className="rsm-inline-num">
+                                    <input
+                                        type="number"
+                                        value={rule.MaxViolationsBeforeAction}
+                                        onChange={(e) => update({ MaxViolationsBeforeAction: e.target.value })}
+                                    />
+                                </div>
+
+                            </div>
                         </div>
 
-                        <label>Rule Name</label>
-                        <div className="modal-inline">
-                            <input
-                                type="text"
-                                value={rule.ruleName}
-                                onChange={(e) => update({ ruleName: e.target.value })}
-                                placeholder="Enter a rule name"
-                            />
-                        </div>
+                        <div className="rsm-field">
 
+                            <label>Action</label>
+                            <div className="rsm-field">
+                                <select
+                                    value={rule.Action}
+                                    onChange={(e) =>
+                                        update({
+                                            Action: e.target.value as AntiChatSpamRule["Action"]
+                                        })
+                                    }
+                                >
+                                    <option value="Warn">Warn</option>
+                                    <option value="Mute">Mute</option>
+                                    <option value="Kick">Kick</option>
+                                    <option value="Ban">Ban</option>
 
-
-                        <label>Check the amount of messages sent by a player in last X minutes</label>
-                        <div className="modal-inline">
-                            <input
-                                type="number"
-                                value={rule.AmountLastMins}
-                                onChange={(e) => update({ AmountLastMins: e.target.value })}
-                            />
-                        </div>
-
-                        <label>Chat violation if rate exceeds X messages/min</label>
-                        <div className="modal-inline">
-                            <input
-                                type="number"
-                                value={rule.ViolationRateExceeds}
-                                onChange={(e) => update({ ViolationRateExceeds: e.target.value })}
-                            />
+                                </select>
+                            </div>
+                            <label>Message to player</label>
+                            <div className="rsm-field">
+                                <input
+                                    type="text"
+                                    value={rule.Message}
+                                    onChange={(e) => update({ Message: e.target.value })}
+                                />
+                            </div>
                         </div>
                     </div>
-                    <div className="modal-field">
 
-                        <label>Violation if same message sent more than X times</label>
-                        <div className="modal-inline">
-                            <input
-                                type="number"
-                                value={rule.SameMessageMoreThan}
-                                onChange={(e) => update({ SameMessageMoreThan: e.target.value })}
-                            />
-                        </div>
-
-                        <label>Max violations before action</label>
-                        <div className="modal-inline">
-                            <input
-                                type="number"
-                                value={rule.MaxViolationsBeforeAction}
-                                onChange={(e) => update({ MaxViolationsBeforeAction: e.target.value })}
-                            />
-                        </div>
-
-                        <label>Action</label>
-                        <div className="modal-inline">
-                            <select
-                                value={rule.Action}
-                                onChange={(e) => update({ Action: e.target.value as any })}
-                            >
-                                <option value="Warn">Warn</option>
-                                <option value="Mute">Mute</option>
-                                <option value="Kick">Kick</option>
-                                <option value="Ban">Ban</option>
-
-                            </select>
-                        </div>
-                        <label>Message to player</label>
-                        <div className="modal-inline">
-                            <input
-                                type="text"
-                                value={rule.Message}
-                                onChange={(e) => update({ Message: e.target.value })}
-                            />
-                        </div>
-                    </div>
-                </div>
-                <div className="modal-footer">
+                </section>
+                <div className="rsm-footer">
                     <button
-                        className="btn-primary"
+                        className="btn btn-primary"
                         onClick={() => {
                             const missing = getMissingFields();
                             if (missing.length > 0) {
-                                alert(`Cannot save rule. Missing required fields:\n- ${missing.join("\n- ")}`);
+                                setValidationError(
+                                    `Cannot save rule. Missing required fields:\n- ${missing.join("\n- ")}`
+                                );
                                 return;
                             }
                             onSave(rule);
                         }}
-                    /* keep disabled behavior off so click always validates and shows prompt */
-                    // disabled={!isFormValid()}
+
 
                     >
                         Save Rule
                     </button>
-                    <button className="btn-secondary" onClick={onClose}>Cancel</button>
+                    <button className="btn btn-secondary" onClick={onClose}>Cancel</button>
                 </div>
 
 
