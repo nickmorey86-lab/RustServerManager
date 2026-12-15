@@ -841,28 +841,28 @@ ipcMain.handle("CombinedAdminWhitelist:load", () => {
     const parsed = JSON.parse(raw);
 
     return {
-  admin: {
-    entries: Array.isArray(parsed.admin?.entries)
-      ? parsed.admin.entries
-      : [],
-  },
+      admin: {
+        entries: Array.isArray(parsed.admin?.entries)
+          ? parsed.admin.entries
+          : [],
+      },
 
-  whitelist: {
-    enable:
-      typeof parsed.whitelist?.enable === "boolean"
-        ? parsed.whitelist.enable
-        : true,
+      whitelist: {
+        enable:
+          typeof parsed.whitelist?.enable === "boolean"
+            ? parsed.whitelist.enable
+            : true,
 
-    kickReason:
-      typeof parsed.whitelist?.kickReason === "string"
-        ? parsed.whitelist.kickReason
-        : "",
+        kickReason:
+          typeof parsed.whitelist?.kickReason === "string"
+            ? parsed.whitelist.kickReason
+            : "",
 
-    entries: Array.isArray(parsed.whitelist?.entries)
-      ? parsed.whitelist.entries
-      : [],
-  },
-} satisfies CombinedAdminWhitelist;
+        entries: Array.isArray(parsed.whitelist?.entries)
+          ? parsed.whitelist.entries
+          : [],
+      },
+    } satisfies CombinedAdminWhitelist;
   } catch (err) {
     console.error("Failed to load CombinedAdminWhitelist settings:", err);
     return null;
@@ -875,25 +875,25 @@ ipcMain.handle(
     try {
 
       const safe: CombinedAdminWhitelist = {
-  admin: {
-    entries: Array.isArray(settings.admin?.entries)
-      ? settings.admin.entries
-      : [],
-  },
+        admin: {
+          entries: Array.isArray(settings.admin?.entries)
+            ? settings.admin.entries
+            : [],
+        },
 
-  whitelist: {
-    enable: !!settings.whitelist?.enable,
+        whitelist: {
+          enable: !!settings.whitelist?.enable,
 
-    kickReason:
-      typeof settings.whitelist?.kickReason === "string"
-        ? settings.whitelist.kickReason
-        : "",
+          kickReason:
+            typeof settings.whitelist?.kickReason === "string"
+              ? settings.whitelist.kickReason
+              : "",
 
-    entries: Array.isArray(settings.whitelist?.entries)
-      ? settings.whitelist.entries
-      : [],
-  },
-};
+          entries: Array.isArray(settings.whitelist?.entries)
+            ? settings.whitelist.entries
+            : [],
+        },
+      };
       fs.writeFileSync(
         userCombinedAdminWhitelistPath,
         JSON.stringify(safe, null, 2),
@@ -920,6 +920,7 @@ ipcMain.handle(
 // IPC: Server Messages
 // -------------------------------------------------------
 type ServerMessage = {
+  messageName: string;
   id: string;
   enable: boolean;
   sayWhat: string;
@@ -944,6 +945,11 @@ ipcMain.handle("serverMessages:load", () => {
       : [parsed];
 
     return messages.map((message): ServerMessage => ({
+      messageName:
+        typeof message.messageName === "string"
+          ? message.messageName
+          : "",
+          
       id:
         typeof message.id === "string"
           ? message.id
@@ -984,6 +990,11 @@ ipcMain.handle("serverMessages:save", async (_event, settings: ServerMessage[]) 
     }
 
     const safe = settings.map(message => ({
+      messageName:
+        typeof message.messageName === "string"
+          ? message.messageName
+          : "",
+
       id: typeof message.id === "string"
         ? message.id
         : crypto.randomUUID(),

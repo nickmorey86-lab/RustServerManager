@@ -23,7 +23,7 @@ export function EditMessageModal({ initialMessage, onSave, onClose, }: MessageMo
     );
 
     useEffect(() => {
-        if (initialMessage) return;
+        if (!initialMessage) return;
         setMessage(initialMessage);
     }, [initialMessage]);
 
@@ -38,36 +38,14 @@ export function EditMessageModal({ initialMessage, onSave, onClose, }: MessageMo
         const missing: string[] = [];
 
 
-        if (!Message.enable) {
+        if (Message.enable) {
             if (!Message.messageName.trim()) missing.push("Message name");
-            if (!Message.sayWhat) missing.push("Server message to add");
-            if (!Message.everyMins) missing.push("Frequency of message in minutes");
+            if (!Message.sayWhat.trim()) missing.push("Server message to add");
+            if (Message.everyMins <= 0) missing.push("Frequency of message in minutes");
         }
 
         return missing;
     };
-
-    /*const handleSave = () => {
-
-        if (enable) {
-            setError(
-                "Steam ID must be exactly 17 digits."
-            );
-            return;
-        }
-
-        if (!editedUserName.trim()) {
-            setError(
-                "Username cannot be empty."
-            );
-            return;
-        }
-
-        onSave(
-            editedSteamID.trim(),
-            editedUserName.trim()
-        );
-    };*/
 
     return createPortal(
         <div className="rsm-overlay">
@@ -85,59 +63,48 @@ export function EditMessageModal({ initialMessage, onSave, onClose, }: MessageMo
                         {initialMessage ? "Edit Message" : "Add Message"}
                     </div>
 
-                    <div className="rsm-section-grid">
+                    <div className="server-grid">
                         <div className="rsm-field">
 
-                            <div className="rsm-inline">
-                                <label>
-                                    <input
-                                        type="text"
-                                        value={Message.messageName}
-                                        onChange={(e) => update({ messageName: e.target.value })}
-                                    />
-                                    Message Name
-                                </label>
-
-                            </div>
-
-                            <div className="rsm-inline">
-                                <label>Enable</label>
-                            </div>
+                            <label>Message Name</label>
                             <div className="rsm-field">
+                                <input
+                                    type="text"
+                                    value={Message.messageName}
+                                    onChange={(e) => update({ messageName: e.target.value })}
+                                />
+                            </div>
+
+                            <div className="rsm-inline">
                                 <input
                                     type="checkbox"
                                     checked={Message.enable}
-                                    onChange={(e) => update({ enable: e.target.checked })}
-                                    placeholder="Yes"
+                                    onChange={(e) =>
+                                        update({ enable: e.target.checked })
+                                    }
+                                />
+                                <label>Enable</label>
+                            </div>
+
+                            <label>Server message to add</label>
+                            <div className="rsm-field">
+                                <input
+                                    type="text"
+                                    value={Message.sayWhat}
+                                    onChange={(e) => update({ sayWhat: e.target.value })}
                                 />
                             </div>
-                            <div className="server-grid">
 
-                                <div className="rsm-inline">
-                                    <label>Server message to add</label>
-                                </div>
-                                <div className="rsm-inline">
-                                    <input
-                                        type="text"
-                                        value={Message.sayWhat}
-                                        onChange={(e) => update({ sayWhat: e.target.value })}
-                                    />
-                                </div>
-
-
-
-                                <div className="rsm-inline">
-                                    <label>Frequency of message (in minutes)</label>
-                                </div>
-                                <div className="rsm-inline-num">
-                                    <input
-                                        type="number"
-                                        value={Message.everyMins}
-                                        onChange={(e) => update({ everyMins: Number(e.target.value) })} />
-                                </div>
+                                <label>Frequency of message (in minutes)</label>
+                            <div className="rsm-inline-num">
+                                <input
+                                    type="number"
+                                    value={Message.everyMins}
+                                    onChange={(e) => update({ everyMins: Number(e.target.value) })} />
                             </div>
+
                         </div>
-                        </div>
+                    </div>
                 </section>
                 <div className="rsm-footer">
                     <button

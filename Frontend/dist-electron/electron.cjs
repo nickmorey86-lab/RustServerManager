@@ -700,6 +700,7 @@ import_electron.ipcMain.handle("serverMessages:load", () => {
     const parsed = JSON.parse(raw);
     const messages = Array.isArray(parsed) ? parsed : [parsed];
     return messages.map((message) => ({
+      messageName: typeof message.messageName === "string" ? message.messageName : "",
       id: typeof message.id === "string" ? message.id : import_crypto.default.randomUUID(),
       enable: !!message.enable,
       sayWhat: typeof message.sayWhat === "string" ? message.sayWhat : "",
@@ -724,6 +725,7 @@ import_electron.ipcMain.handle("serverMessages:save", async (_event, settings) =
       return { success: false, error: "Missing values found:\n" + errors.join("\n") };
     }
     const safe = settings.map((message) => ({
+      messageName: typeof message.messageName === "string" ? message.messageName : "",
       id: typeof message.id === "string" ? message.id : import_crypto.default.randomUUID(),
       enable: !!message.enable,
       sayWhat: typeof message.sayWhat === "string" ? message.sayWhat : "",

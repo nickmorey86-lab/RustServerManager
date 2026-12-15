@@ -25,8 +25,6 @@ export function AntiChatSpamRules({ initialRule, onSave, onClose }: Props) {
         }
     );
 
-    // Keep local form in sync if the parent changes which rule is being edited
-    // (important so validations/missing prompts behave correctly)
     useEffect(() => {
         if (!initialRule) return;
         setRule(initialRule);

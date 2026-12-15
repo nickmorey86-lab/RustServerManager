@@ -99,14 +99,14 @@ export function EditUserModal({
                 <div className="edit-user-buttons">
 
                     <button
-                        className="btn-primary"
+                        className="btn btn-primary"
                         onClick={handleSave}
                     >
                         Save Changes
                     </button>
 
                     <button
-                        className="btn-del"
+                        className="btn btn-del"
                         onClick={onClose}
                     >
                         Cancel

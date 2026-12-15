@@ -8,6 +8,7 @@ type ServerMessagesAPI = {
 };
 
 export type ServerMessage = {
+    messageName: string;
     id: string;
     enable: boolean;
     sayWhat: string;

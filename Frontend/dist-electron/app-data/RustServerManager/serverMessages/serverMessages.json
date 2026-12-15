@@ -1,8 +1,9 @@
 [
   {
-    "id": "b0be2374-3af3-48f3-be63-1651e49949ed",
+    "messageName": "Welcome Message",
+    "id": "60b9e976-0d6a-44e5-a9ca-7fd3919d155a",
     "enable": true,
-    "sayWhat": "test",
-    "everyMins": 6
+    "sayWhat": "Welcome to my rust server, please use /info for commands and other useful information. don't forget to join the discord. ",
+    "everyMins": 5
   }
 ]

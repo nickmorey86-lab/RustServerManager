@@ -1,6 +1,37 @@
-.servermessages-textarea {
-    min-height: 120px;
-    resize: vertical;
-    line-height: 1.35;
+.rsm-table {
     width: 100%;
+    border-collapse: collapse;
+    margin-top: 12px;
+}
+
+.rsm-table th {
+    text-align: left;
+    padding: 12px;
+    color: var(--text);
+    border-bottom: 1px solid var(--panelBorder);
+    font-weight: 600;
+}
+
+.rsm-table td {
+    padding: 12px;
+    vertical-align: middle;
+    text-align: left;
+    border-bottom: 1px solid var(--panelBorder);
+}
+
+.rsm-table td.cent {
+    padding: 12px;
+    vertical-align: middle;
+    text-align: center;
+    border-bottom: 1px solid var(--panelBorder);
+}
+
+.rsm-table tbody tr:hover {
+    background: var(--sidebarHover);
+}
+
+.rsm-table th:last-child,
+.rsm-table td:last-child {
+    width: 1%;
+    white-space: nowrap;
 }
