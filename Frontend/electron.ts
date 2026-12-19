@@ -21,8 +21,11 @@ const userApiServicesPath = path.join(userApiServicesDirBase, "apiServices.json"
 const userserverMessagesDir = path.join(consolidatedDataRoot, "serverMessages");
 const userserverMessagesPath = path.join(userserverMessagesDir, "serverMessages.json");
 
-const userCombinedAdminWhitelistDir = path.join(consolidatedDataRoot, "adminWhitelist");
-const userCombinedAdminWhitelistPath = path.join(userCombinedAdminWhitelistDir, "AdminWhitelist.json");
+const userAdminUserDir = path.join(consolidatedDataRoot, "Admin");
+const userAdminUserPath = path.join(userAdminUserDir, "admin.json");
+
+const userWhitelistUserDir = path.join(consolidatedDataRoot, "Whitelist");
+const userWhitelistUserPath = path.join(userWhitelistUserDir, "whitelist.json");
 
 const userRulesDir = path.join(consolidatedDataRoot, "rules");
 
@@ -45,7 +48,8 @@ for (const dir of [
   userThemesDir,
   userApiServicesDirBase,
   userserverMessagesDir,
-  userCombinedAdminWhitelistDir,
+  userAdminUserDir,
+  userWhitelistUserDir,
   userRulesDir,
   userLanguageFilterDir,
   userAntiCheatDir,
@@ -163,20 +167,17 @@ function ensureThemeFolderComplete(sourceThemeFolder: string, destThemeFolder: s
       continue;
     }
 
-    // If it's a directory, copy folder contents (we want to "repair", so overwrite is acceptable)
     if (fs.existsSync(destPath)) {
-      // overwrite files inside to repair missing/corrupt
       copyFolder(srcPath, destPath);
     } else {
       copyFolder(srcPath, destPath);
     }
   }
 
-  // Finally, ensure marker for nested theme asset existence
-  // (no-op; marker is handled elsewhere)
+
 }
 
-// Copy built-in theme folders into user theme storage (repair mode).
+
 if (fs.existsSync(sourceThemesDir)) {
   for (const folder of fs.readdirSync(sourceThemesDir)) {
     const src = path.join(sourceThemesDir, folder);
@@ -800,121 +801,134 @@ ipcMain.handle("apiServices:save", async (_event, settings: unknown) => {
 });
 
 // -------------------------------------------------------
-// IPC: AdminWhitelist (single consolidated JSON)
+// IPC: Admin / Whitelist
 // -------------------------------------------------------
-type CombinedAdminWhitelist = {
-  admin: {
-    entries: {
-      steamID: string;
-      username: string;
-    }[];
-  };
 
-  whitelist: {
-    enable: boolean;
-    kickReason: string;
 
-    entries: {
-      steamID: string;
-      username: string;
-    }[];
-  };
-};
+// -------------------------------------------------------
+// Admin: Load
+// -------------------------------------------------------
 
-ipcMain.handle("CombinedAdminWhitelist:load", () => {
+ipcMain.handle("AdminUser:load", () => {
   try {
-    if (!fs.existsSync(userCombinedAdminWhitelistPath)) {
-      return {
-        admin: {
-          entries: [],
-        },
-
-        whitelist: {
-          enable: true,
-          kickReason: "",
-          entries: [],
-        },
-      } satisfies CombinedAdminWhitelist;
+    if (!fs.existsSync(userAdminUserPath)) {
+      return null;
     }
 
-    const raw = fs.readFileSync(userCombinedAdminWhitelistPath, "utf8");
-    const parsed = JSON.parse(raw);
+    const raw = fs.readFileSync(
+      userAdminUserPath,
+      "utf8"
+    );
 
-    return {
-      admin: {
-        entries: Array.isArray(parsed.admin?.entries)
-          ? parsed.admin.entries
-          : [],
-      },
+    return JSON.parse(raw);
 
-      whitelist: {
-        enable:
-          typeof parsed.whitelist?.enable === "boolean"
-            ? parsed.whitelist.enable
-            : true,
-
-        kickReason:
-          typeof parsed.whitelist?.kickReason === "string"
-            ? parsed.whitelist.kickReason
-            : "",
-
-        entries: Array.isArray(parsed.whitelist?.entries)
-          ? parsed.whitelist.entries
-          : [],
-      },
-    } satisfies CombinedAdminWhitelist;
   } catch (err) {
-    console.error("Failed to load CombinedAdminWhitelist settings:", err);
-    return null;
+    console.error(
+      "Failed to load Admin settings:",
+      err
+    );
+
+    throw new Error("Failed to load Admin settings.");
   }
 });
 
-ipcMain.handle(
-  "CombinedAdminWhitelist:save",
-  async (_event, settings: CombinedAdminWhitelist) => {
-    try {
 
-      const safe: CombinedAdminWhitelist = {
-        admin: {
-          entries: Array.isArray(settings.admin?.entries)
-            ? settings.admin.entries
-            : [],
-        },
+// -------------------------------------------------------
+// Admin: Save
+// -------------------------------------------------------
 
-        whitelist: {
-          enable: !!settings.whitelist?.enable,
+ipcMain.handle("AdminUser:save", async (_event, settings: unknown) => {
+  try {
 
-          kickReason:
-            typeof settings.whitelist?.kickReason === "string"
-              ? settings.whitelist.kickReason
-              : "",
+    fs.mkdirSync(userAdminUserDir, {
+      recursive: true
+    });
 
-          entries: Array.isArray(settings.whitelist?.entries)
-            ? settings.whitelist.entries
-            : [],
-        },
-      };
-      fs.writeFileSync(
-        userCombinedAdminWhitelistPath,
-        JSON.stringify(safe, null, 2),
-        "utf8"
-      );
+    fs.writeFileSync(
+      userAdminUserPath,
+      JSON.stringify(settings, null, 2),
+      "utf8"
+    );
 
-      return { success: true };
+    return {
+      success: true
+    };
 
-    } catch (err) {
-      console.error(
-        "Failed to save CombinedAdminWhitelist settings:",
-        err
-      );
+  } catch (err) {
+    console.error(
+      "Failed to save Admin settings:",
+      err
+    );
 
-      return {
-        success: false,
-        error: String(err),
-      };
-    }
+    return {
+      success: false,
+      error: String(err)
+    };
   }
-);
+});
+
+
+// -------------------------------------------------------
+// Whitelist: Load
+// -------------------------------------------------------
+
+ipcMain.handle("WhitelistUser:load", () => {
+  try {
+    if (!fs.existsSync(userWhitelistUserPath)) {
+      return null;
+    }
+
+    const raw = fs.readFileSync(
+      userWhitelistUserPath,
+      "utf8"
+    );
+
+    return JSON.parse(raw);
+
+  } catch (err) {
+    console.error(
+      "Failed to load Whitelist settings:",
+      err
+    );
+
+    throw new Error("Failed to load Whitelist settings.");
+  }
+});
+
+
+// -------------------------------------------------------
+// Whitelist: Save
+// -------------------------------------------------------
+
+ipcMain.handle("WhitelistUser:save", async (_event, settings: unknown) => {
+  try {
+
+    fs.mkdirSync(userWhitelistUserDir, {
+      recursive: true
+    });
+
+    fs.writeFileSync(
+      userWhitelistUserPath,
+      JSON.stringify(settings, null, 2),
+      "utf8"
+    );
+
+    return {
+      success: true
+    };
+
+  } catch (err) {
+    console.error(
+      "Failed to save Whitelist settings:",
+      err
+    );
+
+    return {
+      success: false,
+      error: String(err)
+    };
+  }
+});
 
 // -------------------------------------------------------
 // IPC: Server Messages
@@ -949,7 +963,7 @@ ipcMain.handle("serverMessages:load", () => {
         typeof message.messageName === "string"
           ? message.messageName
           : "",
-          
+
       id:
         typeof message.id === "string"
           ? message.id

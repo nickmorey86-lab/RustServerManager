@@ -1,65 +1,62 @@
-type adminWhitelistAPI = {
-    AdminWhitelist: {
-        load: () => Promise<CombinedAdminWhitelist | null>;
-        save: (settings: CombinedAdminWhitelist) => Promise<{ success: boolean; error?: string }>;
-    };
+import type {
+    AdminSettings
+} from "../pages/settings/settingsTabs/adminWhitelist/adminWhitelistModal/adminType";
+
+import type {
+    WhitelistSettings
+} from "../pages/settings/settingsTabs/adminWhitelist/adminWhitelistModal/whitelistType";
+
+type SaveResult = {
+    success: boolean;
+    error?: string;
 };
 
-type CombinedAdminWhitelist = {
-    admin: {
-        entries: {
-            steamID: string;
-            username: string;
-        }[];
-    };
-
-    whitelist: {
-        enable: boolean;
-        kickReason: string;
-
-        entries: {
-            steamID: string;
-            username: string;
-        }[];
-    };
+type SettingsBridge<T> = {
+    load: () => Promise<T | null>;
+    save: (settings: T) => Promise<SaveResult>;
 };
 
 declare global {
-    interface Window extends Partial<adminWhitelistAPI> {
-        CombinedAdminWhitelist?: adminWhitelistAPI["AdminWhitelist"];
+    interface Window {
+        AdminUser: SettingsBridge<AdminSettings>;
+        WhitelistUser: SettingsBridge<WhitelistSettings>;
     }
 }
 
-function getCombinedAdminWhitelistBridge() {
-    const bridge = window.CombinedAdminWhitelist;
+// -------------------------------------------------------
+// Admin
+// -------------------------------------------------------
 
-    if (!bridge) {
-        throw new Error(
-            "CombinedAdminWhitelist API is not available. Ensure electron preload exposes window.CombinedAdminWhitelist."
-        );
-    }
-    return bridge;
-}
+export async function loadAdminUser(): Promise<AdminSettings> {
+    const loaded = await window.AdminUser.load();
 
-
-export async function loadCombinedAdminWhitelist(): Promise<CombinedAdminWhitelist> {
-    const bridge = getCombinedAdminWhitelistBridge();
-    const loaded = await bridge.load();
-  return (
-   loaded ?? {
-    admin: {
+    return loaded ?? {
         entries: [],
-    },
+    };
+}
 
-    whitelist: {
+export async function saveAdminUser(
+    settings: AdminSettings
+): Promise<SaveResult> {
+    return window.AdminUser.save(settings);
+}
+
+// -------------------------------------------------------
+// Whitelist
+// -------------------------------------------------------
+
+export async function loadWhitelistUser(): Promise<WhitelistSettings> {
+    const loaded = await window.WhitelistUser.load();
+
+    return loaded ?? {
         enable: true,
         kickReason: "",
         entries: [],
-    }
+    };
 }
-);
-}
-export async function saveCombinedAdminWhitelist(settings: CombinedAdminWhitelist) {
-    const bridge = getCombinedAdminWhitelistBridge();
-    return bridge.save(settings);
+
+export async function saveWhitelistUser(
+    settings: WhitelistSettings
+): Promise<SaveResult> {
+    return window.WhitelistUser.save(settings);
 }

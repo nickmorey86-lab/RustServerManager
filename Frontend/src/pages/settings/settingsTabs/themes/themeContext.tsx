@@ -112,15 +112,8 @@ function applyThemeToDocument(theme: ThemeDefinition) {
 
     // Shadow / hover / misc
     safeSetCssVar("--shadow", colors.shadow ?? "");
-    safeSetCssVar("--addThemeHover", colors.addThemeHover ?? "");
 
-
-    safeSetCssVar("--glossLightTop", colors.glossLightTop ?? "");
-    safeSetCssVar("--glossLightBottom", colors.glossLightBottom ?? "");
-
-    safeSetCssVar("--glossLight", colors.glossLight ?? "");
-    safeSetCssVar("--glossMedium", colors.glossMedium ?? "");
-    safeSetCssVar("--glossDark", colors.glossDark ?? "");
+    safeSetCssVar("--buttonGloss", colors.buttonGloss ?? "");
     safeSetCssVar("--blockFade", colors.blockFade ?? "");
     safeSetCssVar("--blur", colors.blur ?? "");
     safeSetCssVar("--success", colors.success ?? "");
@@ -181,12 +174,7 @@ console.log("Raw Theme Colours", theme.colors);
       safeSetCssVar("--headerText", colors.text ?? "");
 
 
-      safeSetCssVar("--glossLightTop", colors.glossLightTop ?? "");
-      safeSetCssVar("--glossLightBottom", colors.glossLightBottom ?? "");
-
-      safeSetCssVar("--glossLight", colors.glossLight ?? "");
-      safeSetCssVar("--glossMedium", colors.glossMedium ?? "");
-      safeSetCssVar("--glossDark", colors.glossDark ?? "");
+      safeSetCssVar("--buttonGloss", colors.buttonGloss ?? "");
       safeSetCssVar("--blockFade", colors.blockFade ?? "");
       safeSetCssVar("--blur", colors.blur ?? "");
       safeSetCssVar("--success", colors.success ?? "");
@@ -252,19 +240,6 @@ console.log("Raw Theme Colours", theme.colors);
   safeSetCssVar("--theme-icons-serverinstaller", theme.icons?.serverinstaller ?? "")
   safeSetCssVar("--theme-icons-pluginmanager", theme.icons?.pluginmanager ?? "")
 
-  // Fonts: set CSS variables for the family names that the FontFace loader will register.
-  // The actual FontFace loading is handled elsewhere (see ThemeProvider useEffect).
-  if (theme.font) {
-    safeSetCssVar("--active-title-font", "active-display");
-  } else {
-    safeSetCssVar("--active-title-font", "inherit");
-  }
-
-  if (theme.bodyFont) {
-    safeSetCssVar("--active-body-font", "active-body");
-  } else {
-    safeSetCssVar("--active-body-font", "Inter, system-ui, sans-serif");
-  }
 }
 
 /* -------------------------

@@ -53,12 +53,38 @@ contextBridge.exposeInMainWorld("OtherStuff", {
 
 })
 
-contextBridge.exposeInMainWorld("CombinedAdminWhitelist", {
-  load: (): Promise<Record<string, unknown> | null> => ipcRenderer.invoke("CombinedAdminWhitelist:load"),
-  save: (settings: Record<string, unknown>): Promise<{ success: boolean; error?: string }> =>
-    ipcRenderer.invoke("CombinedAdminWhitelist:save", settings)
+// -------------------------------------------------------
+// Admin API
+// -------------------------------------------------------
 
-})
+contextBridge.exposeInMainWorld("AdminUser", {
+
+    load: (): Promise<Record<string, unknown> | null> =>
+        ipcRenderer.invoke("AdminUser:load"),
+
+    save: (
+        settings: Record<string, unknown>
+    ): Promise<{ success: boolean; error?: string }> =>
+        ipcRenderer.invoke("AdminUser:save", settings)
+
+});
+
+
+// -------------------------------------------------------
+// Whitelist API
+// -------------------------------------------------------
+
+contextBridge.exposeInMainWorld("WhitelistUser", {
+
+    load: (): Promise<Record<string, unknown> | null> =>
+        ipcRenderer.invoke("WhitelistUser:load"),
+
+    save: (
+        settings: Record<string, unknown>
+    ): Promise<{ success: boolean; error?: string }> =>
+        ipcRenderer.invoke("WhitelistUser:save", settings)
+
+});
 
 contextBridge.exposeInMainWorld("serverMessages", {
   load: (): Promise<Record<string, unknown> | null> => ipcRenderer.invoke("serverMessages:load"),

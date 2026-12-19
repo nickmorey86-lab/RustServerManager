@@ -12,7 +12,7 @@ interface MessageModalProps {
 
 export function EditMessageModal({ initialMessage, onSave, onClose, }: MessageModalProps) {
 
-    const [Message, setMessage] = useState<ServerMessage>(
+    const [message, setMessage] = useState<ServerMessage>(
         initialMessage || {
             messageName: "",
             id: crypto.randomUUID(),
@@ -30,7 +30,7 @@ export function EditMessageModal({ initialMessage, onSave, onClose, }: MessageMo
     const [validationError, setValidationError] = useState<string | null>(null);
 
     const update = (updates: Partial<ServerMessage>) => {
-        setMessage({ ...Message, ...updates });
+        setMessage({ ...message, ...updates });
     };
 
     const getMissingFields = () => {
@@ -38,10 +38,10 @@ export function EditMessageModal({ initialMessage, onSave, onClose, }: MessageMo
         const missing: string[] = [];
 
 
-        if (Message.enable) {
-            if (!Message.messageName.trim()) missing.push("Message name");
-            if (!Message.sayWhat.trim()) missing.push("Server message to add");
-            if (Message.everyMins <= 0) missing.push("Frequency of message in minutes");
+        if (message.enable) {
+            if (!message.messageName.trim()) missing.push("Message name");
+            if (!message.sayWhat.trim()) missing.push("Server message to add");
+            if (message.everyMins <= 0) missing.push("Frequency of message in minutes");
         }
 
         return missing;
@@ -70,7 +70,7 @@ export function EditMessageModal({ initialMessage, onSave, onClose, }: MessageMo
                             <div className="rsm-field">
                                 <input
                                     type="text"
-                                    value={Message.messageName}
+                                    value={message.messageName}
                                     onChange={(e) => update({ messageName: e.target.value })}
                                 />
                             </div>
@@ -78,7 +78,7 @@ export function EditMessageModal({ initialMessage, onSave, onClose, }: MessageMo
                             <div className="rsm-inline">
                                 <input
                                     type="checkbox"
-                                    checked={Message.enable}
+                                    checked={message.enable}
                                     onChange={(e) =>
                                         update({ enable: e.target.checked })
                                     }
@@ -90,7 +90,7 @@ export function EditMessageModal({ initialMessage, onSave, onClose, }: MessageMo
                             <div className="rsm-field">
                                 <input
                                     type="text"
-                                    value={Message.sayWhat}
+                                    value={message.sayWhat}
                                     onChange={(e) => update({ sayWhat: e.target.value })}
                                 />
                             </div>
@@ -99,7 +99,7 @@ export function EditMessageModal({ initialMessage, onSave, onClose, }: MessageMo
                             <div className="rsm-inline-num">
                                 <input
                                     type="number"
-                                    value={Message.everyMins}
+                                    value={message.everyMins}
                                     onChange={(e) => update({ everyMins: Number(e.target.value) })} />
                             </div>
 
@@ -117,7 +117,7 @@ export function EditMessageModal({ initialMessage, onSave, onClose, }: MessageMo
                                 );
                                 return;
                             }
-                            onSave(Message);
+                            onSave(message);
                         }}
 
 

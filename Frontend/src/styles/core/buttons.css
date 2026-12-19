@@ -68,7 +68,7 @@
     left: 0;
     right: 0;
     height: 50%;
-    background: var(--glossLight);
+    background: var(--buttonGloss);
     opacity: 0.9;
     pointer-events: none;
     transition: opacity 0.18s ease, transform 0.18s ease;

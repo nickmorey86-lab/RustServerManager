@@ -26,16 +26,9 @@ export interface ThemeColors {
 
   shadow: string;
 
-  addThemeHover: string;
-
   accent: string;
 
-  glossLightTop: string;
-  glossLightBottom: string;
-
-  glossLight: string;
-  glossMedium: string;
-  glossDark: string;
+  buttonGloss: string;
   blockFade: string;
   blur: string;
   success: string;

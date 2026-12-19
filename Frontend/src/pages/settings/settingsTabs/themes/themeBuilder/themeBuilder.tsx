@@ -1,7 +1,3 @@
-/* -------------------------------------------------------
-   IMPORTS
-------------------------------------------------------- */
-
 import React, { useState, useEffect, startTransition } from "react";
 import { createPortal } from "react-dom";
 import type { ThemeDefinition } from "../themeTypes";
@@ -25,201 +21,12 @@ type DirectoryInputProps = {
 type IconKey = keyof ThemeIcons;
 type ThemeIcons = ThemeDefinition["icons"];
 
-/* -------------------------------------------------------
-   HELPERS
-------------------------------------------------------- */
-
-// Local slugify for renderer (used to generate theme ids)
-/*function slugify(name: string) {
-  return name
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}*/
-
-// Helper: guess font format from filename
-/* function guessFormat(url: string) {
-  const u = url.toLowerCase();
-  if (u.endsWith(".woff2")) return "woff2";
-  if (u.endsWith(".woff")) return "woff";
-  if (u.endsWith(".ttf")) return "truetype";
-  if (u.endsWith(".otf")) return "opentype";
-  return "truetype";
-} */
-
-// Add near top of ThemeBuilder.tsx (below imports)
-/* function normalizeBuiltinPath(path: string | null): string | null {
-  if (!path) return null;
-  if (path.startsWith("/")) return path;
-  if (path.startsWith("icons/")) {
-    const fileName = path.split("/").pop();
-    return fileName ? `/icons/${fileName}` : null;
-  }
-  if (path.startsWith("images/")) {
-    const fileName = path.split("/").pop();
-    return fileName ? `/images/${fileName}` : null;
-  }
-  if (path.startsWith("fonts/")) {
-    const fileName = path.split("/").pop();
-    return fileName ? `/fonts/${fileName}` : null;
-  }
-  return path;
-} */
-
-
-
-
-/* -------------------------------------------------------
-   DEFAULT EMPTY THEME
-------------------------------------------------------- */
-
-/*export const emptyTheme: ThemeDefinition = {
-  id: "",  // id assigned when theme is saved
-  name: "",
-  isDefault: false,
-
-  // Background
-  backgroundMode: "solid",
-  solidBackground: "#0f172a",
-  gradientStart: "#0f172a",
-  gradientEnd: "#0f172a",
-
-  // Colors
-  colors: {
-    background: "#0f172a",
-    text: "#e2e8f0",
-    textMuted: "#94a3b8",
-
-    sidebarBg: "#1e293b",
-    sidebarText: "#e2e8f0",
-    sidebarHover: "#334155",
-    sidebarActive: "#475569",
-
-    panelBg: "#1e293b",
-    panelBorder: "#334155",
-    panelShadow: "rgba(0,0,0,0.4)",
-
-    primaryBg: "#22c55e",
-    primaryText: "#0f172a",
-
-    secondaryBg: "#334155",
-    secondaryText: "#e2e8f0",
-
-    dangerBg: "#dc2626",
-    dangerText: "#ffffff",
-
-    statusOnline: "#22c55e",
-    statusOffline: "#dc2626",
-
-    shadow: "rgba(0,0,0,0.4)",
-    addThemeHover: "#22c55e33",
-    accent: "#22c55e"
-  },
-
-  // Assets (nullable)
-  logo: null,
-  font: null,
-  bodyFont: null,
-
-  icons: {
-    dashboard: null,
-    servers: null,
-    players: null,
-    carbon: null,
-    oxide: null,
-    serverinstaller: null,
-    pluginmanager: null,
-    console: null,
-    settings: null
-  },
-
-  // Sources
-  logoSource: "builtin",
-  iconsSource: "builtin",
-  fontSource: "builtin",
-  bodyFontSource: "builtin",
-
-  // Original filenames (uploads)
-  logoOriginal: null,
-  fontOriginal: null,
-  bodyFontOriginal: null,
-
-  // Uploaded icon filenames
-  uploadedIconNames: null,
-
-  // URL base for icon packs
-  iconUrlBase: null,
-
-  // Built‑in icon pack name
-  iconPack: null
-};*/
-
-
-/* -------------------------------------------------------
-   TYPED DERIVE HELPERS
-------------------------------------------------------- */
-
-/*type AssetSource = "builtin" | "upload" | "url";
-
-function deriveLogoSource(logo: string | null): AssetSource {
-  if (!logo) return "builtin";
-  if (logo.startsWith("theme://") && logo.includes("/images/")) return "upload";
-  if (logo.startsWith("/images/")) return "builtin";
-  if (logo.startsWith("http")) return "url";
-  return "builtin";
-}
-
-function deriveIconSource(sampleIcon: string | null): {
-  source: AssetSource;
-  pack: string;
-  urlBase: string;
-} {
-  if (!sampleIcon) return { source: "builtin", pack: "", urlBase: "" };
-  if (sampleIcon.startsWith("theme://") && sampleIcon.includes("/icons/"))
-    return { source: "upload", pack: "", urlBase: "" };
-  if (sampleIcon.startsWith("/icons/")) {
-    const pack = sampleIcon.split("/icons/")[1].split("/")[0];
-    return { source: "builtin", pack, urlBase: "" };
-  }
-  if (sampleIcon.startsWith("http")) {
-    const base = sampleIcon.replace(/dashboard\.png$/i, "");
-    return { source: "url", pack: "", urlBase: base };
-  }
-  return { source: "builtin", pack: "", urlBase: "" };
-}
-
-function deriveFontSource(font: string | null): {
-  source: AssetSource;
-  value: string;
-  url: string;
-} {
-  if (!font) return { source: "builtin", value: "", url: "" };
-  if (font.startsWith("theme://") && font.includes("/fonts/")) {
-    return { source: "upload", value: font.split("/fonts/")[1], url: "" };
-  }
-  if (font.startsWith("/fonts/")) {
-    return { source: "builtin", value: font.split("/fonts/")[1], url: "" };
-  }
-  if (font.startsWith("http")) {
-    return { source: "url", value: font, url: font };
-  }
-  return { source: "url", value: font, url: font };
-}*/
-
-/* -------------------------------------------------------
-   PROPS
-------------------------------------------------------- */
-
 interface ThemeBuilderProps {
   initial?: ThemeDefinition;
   onSave: (theme: ThemeDefinition) => void;
   onClose: () => void;
 }
 
-/* -------------------------------------------------------
-   COMPONENT
-------------------------------------------------------- */
 
 export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
   const [theme, setTheme] = useState<ThemeDefinition>(() => initial || emptyTheme);
@@ -343,10 +150,6 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
     }));
   };
 
-  /* -------------------------------------------------------
-     LOAD AVAILABLE FONTS FROM PUBLIC/FONTS
-  ------------------------------------------------------- */
-
   useEffect(() => {
     window.themeAPI
       .getFonts()
@@ -354,9 +157,6 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
       .catch(() => setAvailableFonts([]));
   }, []);
 
-  /* -------------------------------------------------------
-     VALIDATE ICON URLS (per-icon or base) — checks required files exist
-  ------------------------------------------------------- */
   useEffect(() => {
     if (iconSource !== "url") {
       setIconUrlValid(null);
@@ -419,15 +219,12 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
   }, [iconSource, iconUrlBase, iconUrls]);
 
 
-  //  HYDRATION FROM initial PROP (FULLY PATCHED)
-
   useEffect(() => {
     if (!initial) return;
 
     startTransition(() => {
       setTheme(initial);
 
-      // ---------------- LOGO ----------------
       const derivedLogoSource = deriveLogoSource(initial.logo ?? null);
       const effectiveLogoSource = initial.logoSource ?? derivedLogoSource;
       setLogoSource(effectiveLogoSource);
@@ -438,7 +235,6 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
         setLogoFile(null);
       }
       else if (effectiveLogoSource === "upload") {
-        // Restore uploaded filename
         setLogo(initial.logoOriginal || "");
         setLogoUrl("");
         setLogoFile(null);
@@ -450,19 +246,16 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
         setLogoFile(null);
       }
 
-      // ---------------- ICON PACK ----------------
       const iconMeta = deriveIconSource(initial.icons?.dashboard ?? null);
       const effectiveIconSource = initial.iconsSource ?? iconMeta.source;
       setIconSource(effectiveIconSource);
 
       if (effectiveIconSource === "builtin") {
-        // Restore built‑in pack - this is the KEY FIX for icon pack recall
         setIconPack(initial.iconPack ?? iconMeta.pack);
         setIconUrlBase("");
         setIconFiles([]);
       }
       else if (effectiveIconSource === "upload") {
-        // Restore uploaded icon filenames (cannot recreate File objects)
         setIconPack("");
         setIconUrlBase("");
         setIconFiles(
@@ -470,7 +263,6 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
         );
       }
       else {
-        // URL mode - restore the base URL and/or per-icon URLs
         setIconPack("");
         setIconUrlBase(iconMeta.urlBase || "");
         setIconFiles([]);
@@ -488,21 +280,18 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
         });
       }
 
-      // ---------------- TITLE FONT ----------------
       const titleMeta = deriveFontSource(initial.font ?? null);
       const effectiveTitleSource =
         initial.fontSource ?? (titleMeta.source as AssetSource);
       setTitleFontSource(effectiveTitleSource);
 
       if (effectiveTitleSource === "builtin") {
-        // Prefer fontOriginal if available (newly stored field), else derive from path
         const fontValue = initial.fontOriginal || titleMeta.value;
         setTitleFont(fontValue);
         setTitleFontUrl("");
         setTitleFontFile(null);
       }
       else if (effectiveTitleSource === "upload") {
-        // Restore uploaded filename
         setTitleFont(initial.fontOriginal || "");
         setTitleFontUrl("");
         setTitleFontFile(null);
@@ -514,33 +303,28 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
         setTitleFontFile(null);
       }
 
-      // ---------------- BODY FONT ----------------
       const bodyMeta = deriveFontSource(initial.bodyFont ?? null);
       const effectiveBodySource =
         initial.bodyFontSource ?? (bodyMeta.source as AssetSource);
       setBodyFontSource(effectiveBodySource);
 
       if (effectiveBodySource === "builtin") {
-        // Prefer bodyFontOriginal if available (newly stored field), else derive from path
         const fontValue = initial.bodyFontOriginal || bodyMeta.value;
         setBodyFont(fontValue);
         setBodyFontUrl("");
         setBodyFontFile(null);
       }
       else if (effectiveBodySource === "upload") {
-        // Restore uploaded filename
         setBodyFont(initial.bodyFontOriginal || "");
         setBodyFontUrl("");
         setBodyFontFile(null);
       }
       else {
-        // URL
         setBodyFont("");
         setBodyFontUrl(initial.bodyFont || "");
         setBodyFontFile(null);
       }
 
-      // ---------------- BACKGROUND ----------------
       const bg = initial.colors.background || "#0f172a";
       const isGradient = bg.includes("gradient");
 
@@ -558,10 +342,6 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
       if (initial.gradientEnd) setGradientEnd(initial.gradientEnd);
     });
   }, [initial]);
-
-  /* -------------------------------------------------------
-     DYNAMIC CSS: COLOR PREVIEWS
-  ------------------------------------------------------- */
 
   useEffect(() => {
     const styleId = "dynamic-color-vars";
@@ -592,9 +372,6 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
     `;
   }, [solidBackground, gradientStart, gradientEnd, theme.colors]);
 
-  /* -------------------------------------------------------
-     DYNAMIC CSS: GRADIENT VARS
-  ------------------------------------------------------- */
 
   useEffect(() => {
     const styleId = "dynamic-gradient-vars";
@@ -618,603 +395,590 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
     `;
   }, [gradientStart, gradientEnd]);
 
-  /* -------------------------------------------------------
-     RENDER
-  ------------------------------------------------------- */
-
   return createPortal(
-    <div className="theme-builder-overlay">
+    <div className="rsm-overlay">
       <div className="theme-builder-container">
-        {/* Header */}
-        <div className="theme-builder-header">
-          <h2>{initial ? "Edit Theme" : "Create Theme"}</h2>
-        </div>
+        <section className="rsm-section">
+          <div className="rsm-section-header">{initial ? "Edit Theme" : "Create Theme"}</div>
+        </section>
 
-        {/* Scrollable Content */}
-        <div className="theme-builder-scroll">
-          {/* Theme Identity */}
-          <div className="theme-section-title">Theme Identity</div>
-          <div className="theme-section-content">
-            {/* THEME NAME */}
-            <div className="theme-box">
-              <label className="theme-name-field">
-                Theme Name
+        <section className="rsm-section">
+          <div className="rsm-section-header">Theme Identity</div>
+
+          <div className="rsm-field">
+            <label>Theme Name</label>
+
+            <input
+              type="text"
+              value={theme.name}
+              onChange={e => {
+                setValidationError(null);
+
+                setTheme(prev => ({
+                  ...prev,
+                  name: e.target.value
+                }));
+              }}
+              placeholder="Enter a theme name"
+            />
+          </div>
+        </section>
+
+        <section className="rsm-section">
+          <div className="theme-box">
+            <div className="rsm-section-header">Logo</div>
+
+            <div className="source-options">
+              <label>
                 <input
+                  type="radio"
+                  checked={logoSource === "builtin"}
+                  onChange={() => setLogoSource("builtin")}
+                />
+                Built‑in
+              </label>
+
+              <label>
+                <input
+                  type="radio"
+                  checked={logoSource === "upload"}
+                  onChange={() => setLogoSource("upload")}
+                />
+                Upload File
+              </label>
+
+              <label>
+                <input
+                  type="radio"
+                  checked={logoSource === "url"}
+                  onChange={() => setLogoSource("url")}
+                />
+                URL
+              </label>
+            </div>
+
+            <div className="background-divider"></div>
+
+            {logoSource === "builtin" && (
+              <label className="rsm-field">
+                Select Built‑in Logo
+                <select
+                  value={logo}
+                  onChange={e => setLogo(e.target.value)}
+                >
+                  <option value="">Select Logo</option>
+                  <option value="rust-logo.png">Rust Logo</option>
+                  <option value="midnight-logo.png">Midnight Logo</option>
+                  <option value="slate-logo.png">Slate Logo</option>
+                </select>
+              </label>
+            )}
+
+            {logoSource === "upload" && (
+              <label className="rsm-field">
+                Upload Logo File
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={e =>
+                    setLogoFile(e.currentTarget.files?.[0] || null)
+                  }
+                />
+              </label>
+
+            )}
+            {logoSource === "upload" && initial?.logoOriginal && (
+              <div className="current-asset">
+                Current logo: <span>{initial.logoOriginal}</span>
+              </div>
+            )}
+
+            {logoSource === "url" && (
+
+              <label className="rsm-field">
+                Logo URL
+                <input
+
                   type="text"
-                  value={theme.name}
+                  placeholder="https://example.com/logo.svg"
+                  value={logoUrl}
+                  onChange={e => setLogoUrl(e.target.value)}
+                />
+              </label>
+            )}
+          </div>
+        </section>
+
+        <section className="rsm-section">
+          <div className="theme-box">
+            <div className="rsm-section-header">Icon Pack</div>
+
+            <div className="source-options">
+              <label>
+                <input
+                  type="radio"
+                  checked={iconSource === "builtin"}
+                  onChange={() => setIconSource("builtin")}
+                />
+                Built‑in
+              </label>
+
+              <label>
+                <input
+                  type="radio"
+                  checked={iconSource === "upload"}
+                  onChange={() => setIconSource("upload")}
+                />
+                Upload Files
+              </label>
+
+              {iconSource === "upload" && (
+                <div className="theme-icon-upload">
+                  <input
+                    type="file"
+                    multiple
+                    onChange={handleIconFolderUpload}
+                    {...({
+                      webkitdirectory: "true",
+                      directory: "true"
+                    } as DirectoryInputProps)}
+                  />
+
+                  <div className="theme-icon-upload-hint">
+                    Your icon pack must contain the following files:
+                    <ul>
+                      {REQUIRED_ICON_FILES.map(name => (
+                        <li key={name}>{name}</li>
+                      ))}
+                      <li><strong>Recommended:</strong> 64×64 PNG, transparent background.</li>
+                      <li> Supported formats: PNG, SVG, ICO, JPEG, JPG, GIF</li>
+                    </ul>
+                  </div>
+
+                  {iconSource === "upload" && initial?.uploadedIconNames && (
+                    <div className="current-asset">
+                      Current icons: <span>{initial.uploadedIconNames.join(", ")}</span>
+                    </div>
+                  )}
+
+
+
+                  {iconFiles.length > 0 && (
+                    <div className="theme-icon-upload-summary">
+                      Selected {iconFiles.length} files.
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <label>
+                <input
+                  type="radio"
+                  checked={iconSource === "url"}
+                  onChange={() => setIconSource("url")}
+                />
+                URL Base
+              </label>
+            </div>
+
+
+            <div className="background-divider"></div>
+
+            {iconSource === "builtin" && (
+              <label className="rsm-field">
+                Select Built‑in Pack
+                <select
+                  value={iconPack}
                   onChange={e => {
-                    setValidationError(null);
+                    const pack = e.target.value;
+                    setIconPack(pack);
+
+                    if (!pack) return;
+
+                    const newIcons = {
+                      dashboard: `/icons/${pack}/dashboard.png`,
+                      servers: `/icons/${pack}/servers.png`,
+                      players: `/icons/${pack}/players.png`,
+                      carbon: `/icons/${pack}/carbon.png`,
+                      oxide: `/icons/${pack}/oxide.png`,
+                      serverinstaller: `/icons/${pack}/serverinstaller.png`,
+                      pluginmanager: `/icons/${pack}/pluginmanager.png`,
+                      console: `/icons/${pack}/console.png`,
+                      settings: `/icons/${pack}/settings.png`
+                    };
 
                     setTheme(prev => ({
                       ...prev,
-                      name: e.target.value
+                      icons: newIcons
                     }));
                   }}
-                  placeholder="Enter a theme name"
-                />
+                >
+                  <option value="">Select icon pack</option>
+                  <option value="rust">Rust Icons</option>
+                  <option value="midnight">Midnight Icons</option>
+                  <option value="slate">Slate Icons</option>
+                </select>
+              </label>
+            )}
 
+
+            {iconSource === "url" && (
+              <div className="theme-three-col">
+                <div className="rsm-field">
+                  <label>Dashboard Icon URL</label>
+                  <input
+                    type="text"
+                    placeholder="https://example.com/icons/dashboard.png"
+                    value={iconUrls.dashboard}
+                    onChange={e => {
+                      const v = e.target.value.trim();
+                      setIconUrls(prev => ({ ...prev, dashboard: v }));
+                      setTheme(prev => ({ ...prev, icons: { ...prev.icons, dashboard: v } }));
+                      setIconUrlValid(null);
+                    }}
+                  />
+                </div>
+
+                <div className="rsm-field">
+                  <label className="rsm-field">Server Info Icon URL</label>
+                  <input
+                    type="text"
+                    placeholder="https://example.com/icons/servers.png"
+                    value={iconUrls.servers}
+                    onChange={e => {
+                      const v = e.target.value.trim();
+                      setIconUrls(prev => ({ ...prev, servers: v }));
+                      setTheme(prev => ({ ...prev, icons: { ...prev.icons, servers: v } }));
+                      setIconUrlValid(null);
+                    }}
+                  />
+                </div>
+
+                <div className="rsm-field">
+                  <label>Player Admin Icon URL</label>
+                  <input
+                    type="text"
+                    placeholder="https://example.com/icons/players.png"
+                    value={iconUrls.players}
+                    onChange={e => {
+                      const v = e.target.value.trim();
+                      setIconUrls(prev => ({ ...prev, players: v }));
+                      setTheme(prev => ({ ...prev, icons: { ...prev.icons, players: v } }));
+                      setIconUrlValid(null);
+                    }}
+                  />
+                </div>
+
+                <div className="rsm-field">
+                  <label>Carbon Installer Icon URL</label>
+                  <input
+                    type="text"
+                    placeholder="https://example.com/icons/carbon.png"
+                    value={iconUrls.carbon}
+                    onChange={e => {
+                      const v = e.target.value.trim();
+                      setIconUrls(prev => ({ ...prev, carbon: v }));
+                      setTheme(prev => ({ ...prev, icons: { ...prev.icons, carbon: v } }));
+                      setIconUrlValid(null);
+                    }}
+                  />
+                </div>
+
+                <div className="rsm-field">
+                  <label>Oxide/Umod Installer Icon URL</label>
+                  <input
+                    type="text"
+                    placeholder="https://example.com/icons/oxide.png"
+                    value={iconUrls.oxide}
+                    onChange={e => {
+                      const v = e.target.value.trim();
+                      setIconUrls(prev => ({ ...prev, oxide: v }));
+                      setTheme(prev => ({ ...prev, icons: { ...prev.icons, oxide: v } }));
+                      setIconUrlValid(null);
+                    }}
+                  />
+                </div>
+
+                <div className="rsm-field">
+                  <label>Server Installer Icon URL</label>
+                  <input
+                    type="text"
+                    placeholder="https://example.com/icons/serverinstaller.png"
+                    value={iconUrls.serverinstaller}
+                    onChange={e => {
+                      const v = e.target.value.trim();
+                      setIconUrls(prev => ({ ...prev, serverinstaller: v }));
+                      setTheme(prev => ({ ...prev, icons: { ...prev.icons, serverinstaller: v } }));
+                      setIconUrlValid(null);
+                    }}
+                  />
+                </div>
+
+                <div className="rsm-field">
+                  <label>Plugin Manager Icon URL</label>
+                  <input
+                    type="text"
+                    placeholder="https://example.com/icons/pluginmanager.png"
+                    value={iconUrls.pluginmanager}
+                    onChange={e => {
+                      const v = e.target.value.trim();
+                      setIconUrls(prev => ({ ...prev, pluginmanager: v }));
+                      setTheme(prev => ({ ...prev, icons: { ...prev.icons, pluginmanager: v } }));
+                      setIconUrlValid(null);
+                    }}
+                  />
+                </div>
+
+                <div className="rsm-field">
+                  <label>Console Icon URL</label>
+                  <input
+                    type="text"
+                    placeholder="https://example.com/icons/console.png"
+                    value={iconUrls.console}
+                    onChange={e => {
+                      const v = e.target.value.trim();
+                      setIconUrls(prev => ({ ...prev, console: v }));
+                      setTheme(prev => ({ ...prev, icons: { ...prev.icons, console: v } }));
+                      setIconUrlValid(null);
+                    }}
+                  />
+                </div>
+
+                <div className="rsm-field">
+                  <label>Settings Icon URL</label>
+                  <input
+                    type="text"
+                    placeholder="https://example.com/icons/settings.png"
+                    value={iconUrls.settings}
+                    onChange={e => {
+                      const v = e.target.value.trim();
+                      setIconUrls(prev => ({ ...prev, settings: v }));
+                      setTheme(prev => ({ ...prev, icons: { ...prev.icons, settings: v } }));
+                      setIconUrlValid(null);
+                    }}
+                  />
+                </div>
+
+                {iconUrlValid === false && (
+                  <div className="validation-error">
+                    Could not find the following icon files / URLs: {iconUrlMissing.join(", ")}
+                  </div>
+                )}
+
+                {iconUrlValid === true && (
+                  <div className="validation-success">Icon pack OK</div>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="rsm-section">
+          <div className="theme-box">
+             <div className="rsm-section-header">Fonts</div>
+            <div className="rsm-section-subtitle">Title Font</div>
+
+            <div className="source-options">
+              <label>
+                <input
+                  type="radio"
+                  checked={titleFontSource === "builtin"}
+                  onChange={() => setTitleFontSource("builtin")}
+                />
+                Built‑in
               </label>
 
+              <label>
+                <input
+                  type="radio"
+                  checked={titleFontSource === "upload"}
+                  onChange={() => setTitleFontSource("upload")}
+                />
+                Upload File
+              </label>
+
+              <label>
+                <input
+                  type="radio"
+                  checked={titleFontSource === "url"}
+                  onChange={() => setTitleFontSource("url")}
+                />
+                URL
+              </label>
 
             </div>
 
-            <div className="theme-two-col">
-              {/* LOGO */}
-              <div className="theme-box">
-                <div className="theme-box-title">Logo</div>
+            <div className="background-divider"></div>
 
-                <div className="source-options">
-                  <label>
-                    <input
-                      type="radio"
-                      checked={logoSource === "builtin"}
-                      onChange={() => setLogoSource("builtin")}
-                    />
-                    Built‑in
-                  </label>
+            {titleFontSource === "builtin" && (
+              <label className="rsm-field">
+                Select Font
+                <select
+                  value={titleFont}
+                  onChange={e => setTitleFont(e.target.value)}
+                >
+                  <option value="">Select font</option>
+                  {availableFonts.map(f => (
+                    <option key={f} value={f}>
+                      {f.replace(/\.(ttf|otf|woff2?)$/i, "")}
+                    </option>
+                  ))}
+                </select>
 
-                  <label>
-                    <input
-                      type="radio"
-                      checked={logoSource === "upload"}
-                      onChange={() => setLogoSource("upload")}
-                    />
-                    Upload File
-                  </label>
+              </label>
+            )}
 
-                  <label>
-                    <input
-                      type="radio"
-                      checked={logoSource === "url"}
-                      onChange={() => setLogoSource("url")}
-                    />
-                    URL
-                  </label>
-                </div>
+            {titleFontSource === "upload" && (
+              <label className="rsm-field">
+                Upload Font File
+                <input
+                  type="file"
+                  accept=".ttf,.otf,.woff,.woff2"
+                  onChange={e =>
+                    setTitleFontFile(e.currentTarget.files?.[0] || null)
+                  }
+                />
+              </label>
+            )}
 
-                <div className="background-divider"></div>
+            {titleFontSource === "upload" && initial?.fontOriginal && (
+              <div className="current-asset">
+                Current title font: <span>{initial.fontOriginal}</span>
+              </div>
+            )}
 
-                {logoSource === "builtin" && (
-                  <label>
-                    Select Built‑in Logo
-                    <select
-                      value={logo}
-                      onChange={e => setLogo(e.target.value)}
-                    >
-                      <option value="">Select Logo</option>
-                      <option value="rust-logo.png">Rust Logo</option>
-                      <option value="midnight-logo.png">Midnight Logo</option>
-                      <option value="slate-logo.png">Slate Logo</option>
-                    </select>
-                  </label>
-                )}
 
-                {logoSource === "upload" && (
-                  <label>
-                    Upload Logo File
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={e =>
-                        setLogoFile(e.currentTarget.files?.[0] || null)
-                      }
-                    />
-                  </label>
 
-                )}
-                {logoSource === "upload" && initial?.logoOriginal && (
-                  <div className="current-asset">
-                    Current logo: <span>{initial.logoOriginal}</span>
+            {titleFontSource === "url" && (
+              <label className="rsm-field">
+                Font URL
+                <input
+                  type="text"
+                  placeholder="https://example.com/fonts/MyFont.ttf"
+                  value={titleFontUrl}
+                  onChange={e => setTitleFontUrl(e.target.value)}
+                />
+                {titleFontSource === "url" && (
+                  <div className="rsm-help-text">
+                    <ul>
+                      <li>To use Google API fonts: https://fonts.google.com/</li>
+                      <li>Select all the fonts you want to use and click get embed code</li>
+                      <li>Copy the URL from the href in the link tag, it should look like: https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap</li>
+                      <li>Paste the URL into the address bar of your browser</li>
+                      <li>This should display a list of all the fonts and their styles, locate the SRC url  and copy the link from inside the brackets, it should look like: https://fonts.gstatic.com/s/oswald/v57/TK3iWkUHHAIjg752FD8Ghe4.woff2 </li>
+                      <li>Paste that URL into the font fields above</li>
+                      <li>Note: This has only been tested with Google Fonts, other URL sources may not work</li>
+                    </ul>
                   </div>
                 )}
-
-
-
-                {logoSource === "url" && (
-                  <label>
-                    Logo URL
-                    <input
-                      type="text"
-                      placeholder="https://example.com/logo.svg"
-                      value={logoUrl}
-                      onChange={e => setLogoUrl(e.target.value)}
-                    />
-                  </label>
-                )}
-
-              </div>
-
-              {/* ICON PACK */}
-              <div className="theme-box">
-                <div className="theme-box-title">Icon Pack</div>
-
-                <div className="source-options">
-                  <label>
-                    <input
-                      type="radio"
-                      checked={iconSource === "builtin"}
-                      onChange={() => setIconSource("builtin")}
-                    />
-                    Built‑in
-                  </label>
-
-                  <label>
-                    <input
-                      type="radio"
-                      checked={iconSource === "upload"}
-                      onChange={() => setIconSource("upload")}
-                    />
-                    Upload Files
-                  </label>
-
-                  {iconSource === "upload" && (
-                    <div className="theme-icon-upload">
-                      <input
-                        type="file"
-                        multiple
-                        onChange={handleIconFolderUpload}
-                        {...({
-                          webkitdirectory: "true",
-                          directory: "true"
-                        } as DirectoryInputProps)}
-                      />
-
-                      <div className="theme-icon-upload-hint">
-                        Your icon pack must contain the following files:
-                        <ul>
-                          {REQUIRED_ICON_FILES.map(name => (
-                            <li key={name}>{name}</li>
-                          ))}
-                          <li><strong>Recommended:</strong> 64×64 PNG, transparent background.</li>
-                          <li> Supported formats: PNG, SVG, ICO, JPEG, JPG, GIF</li>
-                        </ul>
-                      </div>
-
-                      {iconSource === "upload" && initial?.uploadedIconNames && (
-                        <div className="current-asset">
-                          Current icons: <span>{initial.uploadedIconNames.join(", ")}</span>
-                        </div>
-                      )}
-
-
-
-                      {iconFiles.length > 0 && (
-                        <div className="theme-icon-upload-summary">
-                          Selected {iconFiles.length} files.
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  <label>
-                    <input
-                      type="radio"
-                      checked={iconSource === "url"}
-                      onChange={() => setIconSource("url")}
-                    />
-                    URL Base
-                  </label>
-                </div>
-
-                <div className="background-divider"></div>
-
-                {/* BUILT-IN PACK SELECTOR */}
-                {iconSource === "builtin" && (
-                  <label>
-                    Select Built‑in Pack
-                    <select
-                      value={iconPack}
-                      onChange={e => {
-                        const pack = e.target.value;
-                        setIconPack(pack);
-
-                        if (!pack) return;
-
-                        const newIcons = {
-                          dashboard: `/icons/${pack}/dashboard.png`,
-                          servers: `/icons/${pack}/servers.png`,
-                          players: `/icons/${pack}/players.png`,
-                          carbon: `/icons/${pack}/carbon.png`,
-                          oxide: `/icons/${pack}/oxide.png`,
-                          serverinstaller: `/icons/${pack}/serverinstaller.png`,
-                          pluginmanager: `/icons/${pack}/pluginmanager.png`,
-                          console: `/icons/${pack}/console.png`,
-                          settings: `/icons/${pack}/settings.png`
-                        };
-
-                        setTheme(prev => ({
-                          ...prev,
-                          icons: newIcons
-                        }));
-                      }}
-                    >
-                      <option value="">Select icon pack</option>
-                      <option value="rust">Rust Icons</option>
-                      <option value="midnight">Midnight Icons</option>
-                      <option value="slate">Slate Icons</option>
-                    </select>
-                  </label>
-                )}
-
-                {/* URL MODE */}
-                {iconSource === "url" && (
-                  <div className="icon-url-fields">
-                    <label>
-                      Dashboard Icon URL
-                      <input
-                        type="text"
-                        placeholder="https://example.com/icons/dashboard.png"
-                        value={iconUrls.dashboard}
-                        onChange={e => {
-                          const v = e.target.value.trim();
-                          setIconUrls(prev => ({ ...prev, dashboard: v }));
-                          setTheme(prev => ({ ...prev, icons: { ...prev.icons, dashboard: v } }));
-                          setIconUrlValid(null);
-                        }}
-                      />
-                    </label>
-
-                    <label>
-                      Server Info Icon URL
-                      <input
-                        type="text"
-                        placeholder="https://example.com/icons/servers.png"
-                        value={iconUrls.servers}
-                        onChange={e => {
-                          const v = e.target.value.trim();
-                          setIconUrls(prev => ({ ...prev, servers: v }));
-                          setTheme(prev => ({ ...prev, icons: { ...prev.icons, servers: v } }));
-                          setIconUrlValid(null);
-                        }}
-                      />
-                    </label>
-
-                    <label>
-                      Player Admin Icon URL
-                      <input
-                        type="text"
-                        placeholder="https://example.com/icons/players.png"
-                        value={iconUrls.players}
-                        onChange={e => {
-                          const v = e.target.value.trim();
-                          setIconUrls(prev => ({ ...prev, players: v }));
-                          setTheme(prev => ({ ...prev, icons: { ...prev.icons, players: v } }));
-                          setIconUrlValid(null);
-                        }}
-                      />
-                    </label>
-
-                    <label>
-                      Carbon Installer Icon URL
-                      <input
-                        type="text"
-                        placeholder="https://example.com/icons/carbon.png"
-                        value={iconUrls.carbon}
-                        onChange={e => {
-                          const v = e.target.value.trim();
-                          setIconUrls(prev => ({ ...prev, carbon: v }));
-                          setTheme(prev => ({ ...prev, icons: { ...prev.icons, carbon: v } }));
-                          setIconUrlValid(null);
-                        }}
-                      />
-                    </label>
-
-                    <label>
-                      Oxide/Umod Installer Icon URL
-                      <input
-                        type="text"
-                        placeholder="https://example.com/icons/oxide.png"
-                        value={iconUrls.oxide}
-                        onChange={e => {
-                          const v = e.target.value.trim();
-                          setIconUrls(prev => ({ ...prev, oxide: v }));
-                          setTheme(prev => ({ ...prev, icons: { ...prev.icons, oxide: v } }));
-                          setIconUrlValid(null);
-                        }}
-                      />
-                    </label>
-
-                    <label>
-                      Server Installer Icon URL
-                      <input
-                        type="text"
-                        placeholder="https://example.com/icons/serverinstaller.png"
-                        value={iconUrls.serverinstaller}
-                        onChange={e => {
-                          const v = e.target.value.trim();
-                          setIconUrls(prev => ({ ...prev, serverinstaller: v }));
-                          setTheme(prev => ({ ...prev, icons: { ...prev.icons, serverinstaller: v } }));
-                          setIconUrlValid(null);
-                        }}
-                      />
-                    </label>
-
-                    <label>
-                      Plugin Manager Icon URL
-                      <input
-                        type="text"
-                        placeholder="https://example.com/icons/pluginmanager.png"
-                        value={iconUrls.pluginmanager}
-                        onChange={e => {
-                          const v = e.target.value.trim();
-                          setIconUrls(prev => ({ ...prev, pluginmanager: v }));
-                          setTheme(prev => ({ ...prev, icons: { ...prev.icons, pluginmanager: v } }));
-                          setIconUrlValid(null);
-                        }}
-                      />
-                    </label>
-
-                    <label>
-                      Console Icon URL
-                      <input
-                        type="text"
-                        placeholder="https://example.com/icons/console.png"
-                        value={iconUrls.console}
-                        onChange={e => {
-                          const v = e.target.value.trim();
-                          setIconUrls(prev => ({ ...prev, console: v }));
-                          setTheme(prev => ({ ...prev, icons: { ...prev.icons, console: v } }));
-                          setIconUrlValid(null);
-                        }}
-                      />
-                    </label>
-
-                    <label>
-                      Settings Icon URL
-                      <input
-                        type="text"
-                        placeholder="https://example.com/icons/settings.png"
-                        value={iconUrls.settings}
-                        onChange={e => {
-                          const v = e.target.value.trim();
-                          setIconUrls(prev => ({ ...prev, settings: v }));
-                          setTheme(prev => ({ ...prev, icons: { ...prev.icons, settings: v } }));
-                          setIconUrlValid(null);
-                        }}
-                      />
-                    </label>
-
-                    {/* validation feedback */}
-                    {iconUrlValid === false && (
-                      <div className="validation-error">
-                        Could not find the following icon files / URLs: {iconUrlMissing.join(", ")}
-                      </div>
-                    )}
-
-                    {iconUrlValid === true && (
-                      <div className="validation-success">Icon pack OK</div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* TITLE FONT */}
-            <div className="theme-box">
-              <div className="theme-box-title">Title Font</div>
-
-              <div className="source-options">
-                <label>
-                  <input
-                    type="radio"
-                    checked={titleFontSource === "builtin"}
-                    onChange={() => setTitleFontSource("builtin")}
-                  />
-                  Built‑in
-                </label>
-
-                <label>
-                  <input
-                    type="radio"
-                    checked={titleFontSource === "upload"}
-                    onChange={() => setTitleFontSource("upload")}
-                  />
-                  Upload File
-                </label>
-
-                <label>
-                  <input
-                    type="radio"
-                    checked={titleFontSource === "url"}
-                    onChange={() => setTitleFontSource("url")}
-                  />
-                  URL
-                </label>
-
-              </div>
-
-              <div className="background-divider"></div>
-
-              {titleFontSource === "builtin" && (
-                <label>
-                  Select Font
-                  <select
-                    value={titleFont}
-                    onChange={e => setTitleFont(e.target.value)}
-                  >
-                    <option value="">Select font</option>
-                    {availableFonts.map(f => (
-                      <option key={f} value={f}>
-                        {f.replace(/\.(ttf|otf|woff2?)$/i, "")}
-                      </option>
-                    ))}
-                  </select>
-
-                </label>
-              )}
-
-              {titleFontSource === "upload" && (
-                <label>
-                  Upload Font File
-                  <input
-                    type="file"
-                    accept=".ttf,.otf,.woff,.woff2"
-                    onChange={e =>
-                      setTitleFontFile(e.currentTarget.files?.[0] || null)
-                    }
-                  />
-                </label>
-              )}
-
-              {titleFontSource === "upload" && initial?.fontOriginal && (
-                <div className="current-asset">
-                  Current title font: <span>{initial.fontOriginal}</span>
-                </div>
-              )}
-
-
-
-              {titleFontSource === "url" && (
-                <label>
-                  Font URL
-                  <input
-                    type="text"
-                    placeholder="https://example.com/fonts/MyFont.ttf"
-                    value={titleFontUrl}
-                    onChange={e => setTitleFontUrl(e.target.value)}
-                  />
-                  {titleFontSource === "url" && (
-                    <div className="theme-font-info">
-                      <ul>
-                        <li>To use Google API fonts: https://fonts.google.com/</li>
-                        <li>Select all the fonts you want to use and click get embed code</li>
-                        <li>Copy the URL from the href in the link tag, it should look like: https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap</li>
-                        <li>Paste the URL into the address bar of your browser</li>
-                        <li>This should display a list of all the fonts and their styles, locate the SRC url  and copy the link from inside the brackets, it should look like: https://fonts.gstatic.com/s/oswald/v57/TK3iWkUHHAIjg752FD8Ghe4.woff2 </li>
-                        <li>Paste that URL into the font fields above</li>
-                        <li>Note: This has only been tested with Google Fonts, other URL sources may not work</li>
-                      </ul>
-                    </div>
-                  )}
-                </label>
-              )}
-            </div>
-
-            {/* BODY FONT */}
-            <div className="theme-box">
-              <div className="theme-box-title">Body Font</div>
-
-              <div className="source-options">
-                <label>
-                  <input
-                    type="radio"
-                    checked={bodyFontSource === "builtin"}
-                    onChange={() => setBodyFontSource("builtin")}
-                  />
-                  Built‑in
-                </label>
-
-                <label>
-                  <input
-                    type="radio"
-                    checked={bodyFontSource === "upload"}
-                    onChange={() => setBodyFontSource("upload")}
-                  />
-                  Upload File
-                </label>
-
-                <label>
-                  <input
-                    type="radio"
-                    checked={bodyFontSource === "url"}
-                    onChange={() => setBodyFontSource("url")}
-                  />
-                  URL
-                </label>
-              </div>
-
-              <div className="background-divider"></div>
-
-              {bodyFontSource === "builtin" && (
-                <label>
-                  Select Font
-                  <select
-                    value={bodyFont}
-                    onChange={e => setBodyFont(e.target.value)}
-                  >
-                    <option value="">Select font</option>
-                    {availableFonts.map(f => (
-                      <option key={f} value={f}>
-                        {f.replace(/\.(ttf|otf|woff2?)$/i, "")}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-
-              {bodyFontSource === "upload" && (
-                <label>
-                  Upload Font File
-                  <input
-                    type="file"
-                    accept=".ttf,.otf,.woff,.woff2"
-                    onChange={e =>
-                      setBodyFontFile(e.currentTarget.files?.[0] || null)
-                    }
-                  />
-                </label>
-              )}
-
-              {bodyFontSource === "upload" && initial?.bodyFontOriginal && (
-                <div className="current-asset">
-                  Current body font: <span>{initial.bodyFontOriginal}</span>
-                </div>
-              )}
-
-
-
-              {bodyFontSource === "url" && (
-                <label>
-                  Font URL
-                  <input
-                    type="text"
-                    placeholder="https://example.com/fonts/MyFont.ttf"
-                    value={bodyFontUrl}
-                    onChange={e => setBodyFontUrl(e.target.value)}
-                  />
-                </label>
-              )}
-              {bodyFontSource === "url" && (
-                <div className="theme-font-info">
-                  <ul>
-                    <li>To use Google API fonts: https://fonts.google.com/ </li>
-                    <li>Select all the fonts you want to use and click get embed code</li>
-                    <li>Copy the URL from the href in the link tag, it should look like: https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap</li>
-                    <li>Paste the URL into the address bar of your browser</li>
-                    <li>This should display a list of all the fonts and their styles, locate the SRC url  and copy the link from inside the brackets, it should look like: https://fonts.gstatic.com/s/oswald/v57/TK3iWkUHHAIjg752FD8Ghe4.woff2 </li>
-                    <li>Paste that URL into the font fields above</li>
-                    <li>Note: This has only been tested with Google Fonts, other URL sources may not work</li>
-                  </ul>
-                </div>
-              )}
-            </div>
+              </label>
+            )}
           </div>
 
-          {/* Background */}
+          <div className="theme-box">
+            <div className="rsm-section-subtitle">Body Font</div>
+
+            <div className="source-options">
+              <label>
+                <input
+                  type="radio"
+                  checked={bodyFontSource === "builtin"}
+                  onChange={() => setBodyFontSource("builtin")}
+                />
+                Built‑in
+              </label>
+
+              <label>
+                <input
+                  type="radio"
+                  checked={bodyFontSource === "upload"}
+                  onChange={() => setBodyFontSource("upload")}
+                />
+                Upload File
+              </label>
+
+              <label>
+                <input
+                  type="radio"
+                  checked={bodyFontSource === "url"}
+                  onChange={() => setBodyFontSource("url")}
+                />
+                URL
+              </label>
+            </div>
+
+            <div className="background-divider"></div>
+
+            {bodyFontSource === "builtin" && (
+              <label className="rsm-field">
+                Select Font
+                <select
+                  value={bodyFont}
+                  onChange={e => setBodyFont(e.target.value)}
+                >
+                  <option value="">Select font</option>
+                  {availableFonts.map(f => (
+                    <option key={f} value={f}>
+                      {f.replace(/\.(ttf|otf|woff2?)$/i, "")}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            {bodyFontSource === "upload" && (
+              <label className="rsm-field">
+                Upload Font File
+                <input
+                  type="file"
+                  accept=".ttf,.otf,.woff,.woff2"
+                  onChange={e =>
+                    setBodyFontFile(e.currentTarget.files?.[0] || null)
+                  }
+                />
+              </label>
+            )}
+
+            {bodyFontSource === "upload" && initial?.bodyFontOriginal && (
+              <div className="current-asset">
+                Current body font: <span>{initial.bodyFontOriginal}</span>
+              </div>
+            )}
+
+
+
+            {bodyFontSource === "url" && (
+              <label className="rsm-field">
+                Font URL
+                <input
+                  type="text"
+                  placeholder="https://example.com/fonts/MyFont.ttf"
+                  value={bodyFontUrl}
+                  onChange={e => setBodyFontUrl(e.target.value)}
+                />
+              </label>
+            )}
+            {bodyFontSource === "url" && (
+              <div className="rsm-help-text">
+                <ul>
+                  <li>To use Google API fonts: https://fonts.google.com/ </li>
+                  <li>Select all the fonts you want to use and click get embed code</li>
+                  <li>Copy the URL from the href in the link tag, it should look like: https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap</li>
+                  <li>Paste the URL into the address bar of your browser</li>
+                  <li>This should display a list of all the fonts and their styles, locate the SRC url  and copy the link from inside the brackets, it should look like: https://fonts.gstatic.com/s/oswald/v57/TK3iWkUHHAIjg752FD8Ghe4.woff2 </li>
+                  <li>Paste that URL into the font fields above</li>
+                  <li>Note: This has only been tested with Google Fonts, other URL sources may not work</li>
+                </ul>
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="rsm-section">
           <div className="theme-section-divider"></div>
 
           <div className="theme-section-content theme-box">
-            <div className="theme-box-title">Background</div>
+            <div className="rsm-section-header">Background</div>
 
             <div className="background-mode">
               <label>
@@ -1301,12 +1065,11 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
               </>
             )}
           </div>
+        </section>
 
-          {/* Colour System */}
-          <div className="theme-section-divider"></div>
-          <div className="theme-section-title">Colour System</div>
-
-          <div className="theme-section-content">
+        <section className="rsm-section">
+          <div className="theme-box">
+            <div className="rsm-section-header">Colour System</div>
             <div className="theme-three-col">
               {Object.entries(theme.colors).map(([_colorKey, value]) => {
                 const colorKey =
@@ -1341,17 +1104,15 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
               })}
             </div>
           </div>
-        </div>
-
-        {validationError && (
-          <div className="theme-validation-error">
-            {validationError}
-          </div>
-        )}
 
 
-        {/* Footer */}
-        <div className="theme-builder-footer">
+          {validationError && (
+            <div className="theme-validation-error">
+              {validationError}
+            </div>
+          )}
+        </section>
+        <section className="rsm-footer">
           <button
             onClick={async () => {
               // Validate required theme fields before saving
@@ -1658,17 +1419,17 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
 
 
 
-            className="primary-btn"
+            className="btn btn-primary"
           >
             Save Theme
           </button>
 
-          <button onClick={onClose} className="secondary-btn">
+          <button onClick={onClose} className="btn btn-secondary">
             Cancel
           </button>
-        </div>
-      </div>
-    </div>,
+        </section>
+      </div >
+    </div >,
     document.body
   );
 }

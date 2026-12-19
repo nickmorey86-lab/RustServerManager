@@ -44,8 +44,10 @@ var userApiServicesDirBase = import_path.default.join(consolidatedDataRoot, "api
 var userApiServicesPath = import_path.default.join(userApiServicesDirBase, "apiServices.json");
 var userserverMessagesDir = import_path.default.join(consolidatedDataRoot, "serverMessages");
 var userserverMessagesPath = import_path.default.join(userserverMessagesDir, "serverMessages.json");
-var userCombinedAdminWhitelistDir = import_path.default.join(consolidatedDataRoot, "adminWhitelist");
-var userCombinedAdminWhitelistPath = import_path.default.join(userCombinedAdminWhitelistDir, "AdminWhitelist.json");
+var userAdminUserDir = import_path.default.join(consolidatedDataRoot, "Admin");
+var userAdminUserPath = import_path.default.join(userAdminUserDir, "admin.json");
+var userWhitelistUserDir = import_path.default.join(consolidatedDataRoot, "Whitelist");
+var userWhitelistUserPath = import_path.default.join(userWhitelistUserDir, "whitelist.json");
 var userRulesDir = import_path.default.join(consolidatedDataRoot, "rules");
 var userLanguageFilterDir = import_path.default.join(consolidatedDataRoot, "languageFilter");
 var userLanguageFilterPath = import_path.default.join(userLanguageFilterDir, "languageFilter.json");
@@ -60,7 +62,8 @@ for (const dir of [
   userThemesDir,
   userApiServicesDirBase,
   userserverMessagesDir,
-  userCombinedAdminWhitelistDir,
+  userAdminUserDir,
+  userWhitelistUserDir,
   userRulesDir,
   userLanguageFilterDir,
   userAntiCheatDir,
@@ -625,69 +628,90 @@ import_electron.ipcMain.handle("apiServices:save", async (_event, settings) => {
     return { success: false, error: String(err) };
   }
 });
-import_electron.ipcMain.handle("CombinedAdminWhitelist:load", () => {
+import_electron.ipcMain.handle("AdminUser:load", () => {
   try {
-    if (!import_fs.default.existsSync(userCombinedAdminWhitelistPath)) {
-      return {
-        admin: {
-          entries: []
-        },
-        whitelist: {
-          enable: true,
-          kickReason: "",
-          entries: []
-        }
-      };
+    if (!import_fs.default.existsSync(userAdminUserPath)) {
+      return null;
     }
-    const raw = import_fs.default.readFileSync(userCombinedAdminWhitelistPath, "utf8");
-    const parsed = JSON.parse(raw);
-    return {
-      admin: {
-        entries: Array.isArray(parsed.admin?.entries) ? parsed.admin.entries : []
-      },
-      whitelist: {
-        enable: typeof parsed.whitelist?.enable === "boolean" ? parsed.whitelist.enable : true,
-        kickReason: typeof parsed.whitelist?.kickReason === "string" ? parsed.whitelist.kickReason : "",
-        entries: Array.isArray(parsed.whitelist?.entries) ? parsed.whitelist.entries : []
-      }
-    };
+    const raw = import_fs.default.readFileSync(
+      userAdminUserPath,
+      "utf8"
+    );
+    return JSON.parse(raw);
   } catch (err) {
-    console.error("Failed to load CombinedAdminWhitelist settings:", err);
-    return null;
+    console.error(
+      "Failed to load Admin settings:",
+      err
+    );
+    throw new Error("Failed to load Admin settings.");
   }
 });
-import_electron.ipcMain.handle(
-  "CombinedAdminWhitelist:save",
-  async (_event, settings) => {
-    try {
-      const safe = {
-        admin: {
-          entries: Array.isArray(settings.admin?.entries) ? settings.admin.entries : []
-        },
-        whitelist: {
-          enable: !!settings.whitelist?.enable,
-          kickReason: typeof settings.whitelist?.kickReason === "string" ? settings.whitelist.kickReason : "",
-          entries: Array.isArray(settings.whitelist?.entries) ? settings.whitelist.entries : []
-        }
-      };
-      import_fs.default.writeFileSync(
-        userCombinedAdminWhitelistPath,
-        JSON.stringify(safe, null, 2),
-        "utf8"
-      );
-      return { success: true };
-    } catch (err) {
-      console.error(
-        "Failed to save CombinedAdminWhitelist settings:",
-        err
-      );
-      return {
-        success: false,
-        error: String(err)
-      };
-    }
+import_electron.ipcMain.handle("AdminUser:save", async (_event, settings) => {
+  try {
+    import_fs.default.mkdirSync(userAdminUserDir, {
+      recursive: true
+    });
+    import_fs.default.writeFileSync(
+      userAdminUserPath,
+      JSON.stringify(settings, null, 2),
+      "utf8"
+    );
+    return {
+      success: true
+    };
+  } catch (err) {
+    console.error(
+      "Failed to save Admin settings:",
+      err
+    );
+    return {
+      success: false,
+      error: String(err)
+    };
   }
-);
+});
+import_electron.ipcMain.handle("WhitelistUser:load", () => {
+  try {
+    if (!import_fs.default.existsSync(userWhitelistUserPath)) {
+      return null;
+    }
+    const raw = import_fs.default.readFileSync(
+      userWhitelistUserPath,
+      "utf8"
+    );
+    return JSON.parse(raw);
+  } catch (err) {
+    console.error(
+      "Failed to load Whitelist settings:",
+      err
+    );
+    throw new Error("Failed to load Whitelist settings.");
+  }
+});
+import_electron.ipcMain.handle("WhitelistUser:save", async (_event, settings) => {
+  try {
+    import_fs.default.mkdirSync(userWhitelistUserDir, {
+      recursive: true
+    });
+    import_fs.default.writeFileSync(
+      userWhitelistUserPath,
+      JSON.stringify(settings, null, 2),
+      "utf8"
+    );
+    return {
+      success: true
+    };
+  } catch (err) {
+    console.error(
+      "Failed to save Whitelist settings:",
+      err
+    );
+    return {
+      success: false,
+      error: String(err)
+    };
+  }
+});
 import_electron.ipcMain.handle("serverMessages:load", () => {
   try {
     if (!import_fs.default.existsSync(userserverMessagesPath)) {

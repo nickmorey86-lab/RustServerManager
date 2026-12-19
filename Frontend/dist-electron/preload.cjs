@@ -33,9 +33,13 @@ import_electron.contextBridge.exposeInMainWorld("OtherStuff", {
   load: () => import_electron.ipcRenderer.invoke("OtherStuff:load"),
   save: (settings) => import_electron.ipcRenderer.invoke("OtherStuff:save", settings)
 });
-import_electron.contextBridge.exposeInMainWorld("CombinedAdminWhitelist", {
-  load: () => import_electron.ipcRenderer.invoke("CombinedAdminWhitelist:load"),
-  save: (settings) => import_electron.ipcRenderer.invoke("CombinedAdminWhitelist:save", settings)
+import_electron.contextBridge.exposeInMainWorld("AdminUser", {
+  load: () => import_electron.ipcRenderer.invoke("AdminUser:load"),
+  save: (settings) => import_electron.ipcRenderer.invoke("AdminUser:save", settings)
+});
+import_electron.contextBridge.exposeInMainWorld("WhitelistUser", {
+  load: () => import_electron.ipcRenderer.invoke("WhitelistUser:load"),
+  save: (settings) => import_electron.ipcRenderer.invoke("WhitelistUser:save", settings)
 });
 import_electron.contextBridge.exposeInMainWorld("serverMessages", {
   load: () => import_electron.ipcRenderer.invoke("serverMessages:load"),

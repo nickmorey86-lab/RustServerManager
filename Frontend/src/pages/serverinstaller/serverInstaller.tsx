@@ -2,9 +2,9 @@ import "./serverInstaller.css";
 
 export function ServerInstaller() {
     return (
-        <div className="serverinstaller">
-            <h1 className="serverinstaller-title">Server Installer</h1>
-            <p>Coming Soon</p>
+        <div className="rsm-section">
+            <div className="rsm-section-title">Server Installer</div>
+            <div className="rsm-section-subtitle">Coming Soon</div>
         </div>
     );
 }

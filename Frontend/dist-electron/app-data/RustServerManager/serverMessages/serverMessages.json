@@ -5,5 +5,19 @@
     "enable": true,
     "sayWhat": "Welcome to my rust server, please use /info for commands and other useful information. don't forget to join the discord. ",
     "everyMins": 5
+  },
+  {
+    "messageName": "2nd message",
+    "id": "b4fb7326-faa0-4bef-88c7-2839e22c2f09",
+    "enable": true,
+    "sayWhat": "this is a test for a second message in the table",
+    "everyMins": 9
+  },
+  {
+    "messageName": "3rd message",
+    "id": "f0252ea4-e746-4489-a422-306afe2885ec",
+    "enable": true,
+    "sayWhat": "added to highlight alternate rows",
+    "everyMins": 10
   }
 ]

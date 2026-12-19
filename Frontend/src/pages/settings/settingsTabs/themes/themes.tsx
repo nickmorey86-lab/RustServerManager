@@ -1,7 +1,3 @@
-/* -------------------------------------------------------
-   IMPORTS
-------------------------------------------------------- */
-
 import { useState } from "react";
 import "./themes.css";
 import type { ThemeDefinition } from "./themeTypes";
@@ -9,19 +5,12 @@ import { ThemeCard } from "./themeCard";
 import { ThemeBuilder } from "./themeBuilder/themeBuilder";
 import { useTheme } from "./themeContext";
 
-/* -------------------------------------------------------
-   COMPONENT
-------------------------------------------------------- */
-
 export function Themes() {
   const { themes, setThemes } = useTheme();
 
   const [showBuilder, setShowBuilder] = useState(false);
   const [editingTheme, setEditingTheme] = useState<ThemeDefinition | null>(null);
 
-  // -----------------------------
-  // DELETE THEME (IPC to backend)
-  // -----------------------------
   const handleDelete = async (id: string) => {
     try {
       if (window.themeAPI && typeof (window.themeAPI as any).delete === "function") {
@@ -47,9 +36,6 @@ export function Themes() {
     setThemes(themes.filter((t: ThemeDefinition) => t.id !== id));
   };
 
-  // -----------------------------
-  // SAVE THEME (IPC if available)
-  // -----------------------------
   const handleSave = (newTheme: ThemeDefinition) => {
     // If Electron API exists, persist to disk
     if (window.themeAPI?.save && window.themeAPI?.loadAll) {
@@ -79,7 +65,7 @@ export function Themes() {
   return (
     <div className="themes-tab">
       <button
-        className="add-theme-btn"
+        className="btn btn-primary"
         type="button"
         onClick={() => {
           setEditingTheme(null);
