@@ -109,7 +109,8 @@
 .rsm-topper {
     display: flex;
     justify-content: flex-end;
-    gap: 4px;
+    padding: 6px;
+    gap: 6px;
     border-radius: 8px;
 
 }

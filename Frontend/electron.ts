@@ -5,6 +5,8 @@ import fs from "fs";
 import path from "path";
 import type { ThemeDefinition } from "./src/pages/settings/settingsTabs/themes/themeTypes";
 import { pathToFileURL } from "url";
+import { registerInstallationHandlers, getInstallationStatus } from "./backend/installationManager";
+import { registerSteamCMDHandlers } from "./backend/steamCMDInstaller";
 
 const isDev = !app.isPackaged;
 
@@ -1063,6 +1065,8 @@ function createWindow() {
 app.whenReady().then(() => {
   migrateThemesOnStartup();
   registerThemeProtocol();
+  registerInstallationHandlers();
+  registerSteamCMDHandlers(getInstallationStatus);
   createWindow();
 
   app.on("activate", () => {

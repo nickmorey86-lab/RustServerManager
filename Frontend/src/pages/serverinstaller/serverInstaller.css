@@ -1,0 +1,7 @@
+.serv-settings {
+  width: 90%;
+  color: var(--text);
+  overflow-y: auto;
+  flex: 1;
+  align-self: center;
+}

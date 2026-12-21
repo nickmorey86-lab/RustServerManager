@@ -45,3 +45,24 @@ import_electron.contextBridge.exposeInMainWorld("serverMessages", {
   load: () => import_electron.ipcRenderer.invoke("serverMessages:load"),
   save: (settings) => import_electron.ipcRenderer.invoke("serverMessages:save", settings)
 });
+import_electron.contextBridge.exposeInMainWorld("serverInstaller", {
+  getStatus: () => import_electron.ipcRenderer.invoke(
+    "installation:getStatus"
+  ),
+  selectDirectory: () => import_electron.ipcRenderer.invoke(
+    "installation:selectDirectory"
+  ),
+  saveDirectory: (workspacePath, serverName) => import_electron.ipcRenderer.invoke(
+    "installation:saveDirectory",
+    workspacePath,
+    serverName
+  ),
+  installSteamCMD: () => import_electron.ipcRenderer.invoke("steamcmd:install"),
+  onSteamCMDProgress: (callback) => {
+    const listener = (_event, progress) => callback(progress);
+    import_electron.ipcRenderer.on("steamcmd:progress", listener);
+    return () => {
+      import_electron.ipcRenderer.removeListener("steamcmd:progress", listener);
+    };
+  }
+});

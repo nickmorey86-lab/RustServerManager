@@ -24,10 +24,10 @@ contextBridge.exposeInMainWorld("rules", {
 });
 
 contextBridge.exposeInMainWorld("apiServices", {
-load: (): Promise<Record<string, unknown> | null> =>
-  ipcRenderer.invoke("apiServices:load"),
-save: (settings: Record<string, unknown>) =>
-  ipcRenderer.invoke("apiServices:save", settings),
+  load: (): Promise<Record<string, unknown> | null> =>
+    ipcRenderer.invoke("apiServices:load"),
+  save: (settings: Record<string, unknown>) =>
+    ipcRenderer.invoke("apiServices:save", settings),
   browseMapFile: (opts?: { defaultPath?: string }) =>
     ipcRenderer.invoke("apiServices:browseMapFile", opts)
 });
@@ -59,13 +59,13 @@ contextBridge.exposeInMainWorld("OtherStuff", {
 
 contextBridge.exposeInMainWorld("AdminUser", {
 
-    load: (): Promise<Record<string, unknown> | null> =>
-        ipcRenderer.invoke("AdminUser:load"),
+  load: (): Promise<Record<string, unknown> | null> =>
+    ipcRenderer.invoke("AdminUser:load"),
 
-    save: (
-        settings: Record<string, unknown>
-    ): Promise<{ success: boolean; error?: string }> =>
-        ipcRenderer.invoke("AdminUser:save", settings)
+  save: (
+    settings: Record<string, unknown>
+  ): Promise<{ success: boolean; error?: string }> =>
+    ipcRenderer.invoke("AdminUser:save", settings)
 
 });
 
@@ -76,13 +76,13 @@ contextBridge.exposeInMainWorld("AdminUser", {
 
 contextBridge.exposeInMainWorld("WhitelistUser", {
 
-    load: (): Promise<Record<string, unknown> | null> =>
-        ipcRenderer.invoke("WhitelistUser:load"),
+  load: (): Promise<Record<string, unknown> | null> =>
+    ipcRenderer.invoke("WhitelistUser:load"),
 
-    save: (
-        settings: Record<string, unknown>
-    ): Promise<{ success: boolean; error?: string }> =>
-        ipcRenderer.invoke("WhitelistUser:save", settings)
+  save: (
+    settings: Record<string, unknown>
+  ): Promise<{ success: boolean; error?: string }> =>
+    ipcRenderer.invoke("WhitelistUser:save", settings)
 
 });
 
@@ -92,6 +92,60 @@ contextBridge.exposeInMainWorld("serverMessages", {
     ipcRenderer.invoke("serverMessages:save", settings)
 
 })
+
+// -------------------------------------------------------
+// SERVER INSTALLATION API
+// -------------------------------------------------------
+
+contextBridge.exposeInMainWorld("serverInstaller", {
+
+  getStatus: () =>
+    ipcRenderer.invoke(
+      "installation:getStatus"
+    ),
+
+  selectDirectory: () =>
+    ipcRenderer.invoke(
+      "installation:selectDirectory"
+    ),
+
+  saveDirectory: (
+    workspacePath: string,
+    serverName: string
+  ) =>
+    ipcRenderer.invoke(
+      "installation:saveDirectory",
+      workspacePath,
+      serverName
+    ),
+  installSteamCMD: () =>
+    ipcRenderer.invoke("steamcmd:install"),
+
+  onSteamCMDProgress: (
+    callback: (progress: {
+      stage: string;
+      message: string;
+      percent?: number;
+    }) => void
+  ) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      progress: {
+        stage: string;
+        message: string;
+        percent?: number;
+      }
+    ) => callback(progress);
+
+    ipcRenderer.on("steamcmd:progress", listener);
+
+    return () => {
+      ipcRenderer.removeListener("steamcmd:progress", listener);
+    };
+  },
+
+});
+
 
 
 

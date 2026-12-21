@@ -10,6 +10,7 @@
         "electron.ts",
         "preload.ts",
         "src/types/**/*.ts",
-        "src/pages/settings/settingsTabs/themes/**/*.ts"
+        "src/pages/settings/settingsTabs/themes/**/*.ts",
+        "backend/**/*.ts"
     ]
 }
