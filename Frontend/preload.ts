@@ -144,6 +144,125 @@ contextBridge.exposeInMainWorld("serverInstaller", {
     };
   },
 
+  installRustServer: () =>
+    ipcRenderer.invoke("rustserver:install"),
+
+  onRustInstallProgress: (
+    callback: (progress: {
+      stage: string;
+      message: string;
+      percent?: number;
+    }) => void
+  ) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      progress: {
+        stage: string;
+        message: string;
+        percent?: number;
+      }
+    ) => callback(progress);
+
+    ipcRenderer.on("rustserver:progress", listener);
+
+    return () => {
+      ipcRenderer.removeListener("rustserver:progress", listener);
+    };
+  },
+
+});
+
+contextBridge.exposeInMainWorld("serverInfo", {
+
+    load: () =>
+        ipcRenderer.invoke("serverinfo:load"),
+
+    save: (
+        serv: unknown,
+        revision: string
+    ) =>
+        ipcRenderer.invoke(
+            "serverinfo:save",
+            serv,
+            revision
+        )
+
+});
+
+// -------------------------------------------------------
+// SERVER PROCESS API
+// -------------------------------------------------------
+
+contextBridge.exposeInMainWorld("serverProcess", {
+
+    getStatus: () =>
+        ipcRenderer.invoke("serverprocess:status"),
+
+    start: () =>
+        ipcRenderer.invoke("serverprocess:start"),
+
+    stop: () =>
+        ipcRenderer.invoke("serverprocess:stop"),
+
+    restart: () =>
+        ipcRenderer.invoke("serverprocess:restart"),
+
+    onStatusChange: (
+        callback: (status: {
+            state: string;
+            pid: number | null;
+            startedAt: string | null;
+            lastExitCode: number | null;
+            message: string;
+        }) => void
+    ) => {
+
+        const listener = (
+            _event: Electron.IpcRendererEvent,
+            status: {
+                state: string;
+                pid: number | null;
+                startedAt: string | null;
+                lastExitCode: number | null;
+                message: string;
+            }
+        ) => callback(status);
+
+        ipcRenderer.on(
+            "serverprocess:status",
+            listener
+        );
+
+        return () => {
+            ipcRenderer.removeListener(
+                "serverprocess:status",
+                listener
+            );
+        };
+    },
+
+    onConsoleOutput: (
+        callback: (message: string) => void
+    ) => {
+
+        const listener = (
+            _event: Electron.IpcRendererEvent,
+            message: string
+        ) => callback(message);
+
+        ipcRenderer.on(
+            "serverprocess:console",
+            listener
+        );
+
+        return () => {
+            ipcRenderer.removeListener(
+                "serverprocess:console",
+                listener
+            );
+        };
+    }
+
 });
 
 

@@ -15,6 +15,7 @@ interface InstallationStatus {
     workspaceExists: boolean;
     steamCMDPresent: boolean;
     steamCMDInstalled: boolean;
+    rustPresent: boolean;
     rustInstalled: boolean;
 }
 
@@ -31,6 +32,13 @@ export function ServerInstaller() {
         message: "",
         percent: 0
     });
+    const [installingRust, setInstallingRust] = useState(false);
+    const [rustProgress, setRustProgress] = useState({
+        stage: "",
+        message: "",
+        percent: 0
+    });
+
     const [error, setError] = useState<string | null>(null);
     const [message, setMessage] = useState<string | null>(null);
 
@@ -57,6 +65,20 @@ export function ServerInstaller() {
         const unsubscribe = window.serverInstaller.onSteamCMDProgress(
             (progress) => {
                 setSteamCMDProgress(previous => ({
+                    stage: progress.stage,
+                    message: progress.message,
+                    percent: progress.percent ?? previous.percent
+                }));
+            }
+        );
+
+        return unsubscribe;
+    }, []);
+
+    useEffect(() => {
+        const unsubscribe = window.serverInstaller.onRustInstallProgress(
+            (progress) => {
+                setRustProgress(previous => ({
                     stage: progress.stage,
                     message: progress.message,
                     percent: progress.percent ?? previous.percent
@@ -151,6 +173,66 @@ export function ServerInstaller() {
         }
     }
 
+    async function handleInstallRust() {
+    if (
+        !status?.configured ||
+        !status.steamCMDInstalled ||
+        status.rustInstalled ||
+        installingRust ||
+        installingSteamCMD
+    ) {
+        return;
+    }
+
+    setInstallingRust(true);
+
+    const recovering = status.rustPresent;
+
+    setRustProgress({
+        stage: "starting",
+        message: recovering
+            ? "Preparing to complete Rust Dedicated Server installation..."
+            : "Preparing Rust Dedicated Server installation...",
+        percent: 0
+    });
+
+    try {
+        const result = await window.serverInstaller.installRustServer();
+
+        const updatedStatus = await window.serverInstaller.getStatus();
+
+        setStatus(updatedStatus);
+
+        if (!result.success) {
+            setError(result.error);
+            return;
+        }
+
+        if (!updatedStatus.rustInstalled) {
+            setError(
+                "SteamCMD completed, but RSM could not verify the Rust Dedicated Server installation."
+            );
+            return;
+        }
+
+        setMessage(
+            recovering
+                ? "Rust Dedicated Server installation has been completed and verified successfully."
+                : "Rust Dedicated Server has been installed and verified successfully."
+        );
+
+    } catch (err) {
+        setError(
+            err instanceof Error
+                ? err.message
+                : String(err)
+        );
+
+    } finally {
+        setInstallingRust(false);
+    }
+}
+
     async function handleRefresh() {
         setRefreshing(true);
         try {
@@ -202,7 +284,7 @@ export function ServerInstaller() {
 
             <section className="rsm-section">
                 <div className="rsm-topper">
-                    <button type="button" className="btn btn-secondary" onClick={handleBrowse} disabled={loading || saving}>
+                    <button type="button" className="btn btn-secondary" onClick={handleBrowse} disabled={loading || saving || installingSteamCMD || installingRust}>
                         Browse
                     </button>
                     <button type="button" className="btn btn-primary" onClick={handleSave} disabled={loading || saving}>
@@ -239,13 +321,17 @@ export function ServerInstaller() {
                             </div>
                             <div className="rsm-field">
                                 <label>Rust Dedicated Server</label>
-                                <div className="rsm-field">{status.rustInstalled ? "Detected" : "Not Installed"}</div>
+                                <div className="rsm-field">{status.rustInstalled
+                                    ? "Installed"
+                                    : status.rustPresent
+                                        ? "Requires Completion"
+                                        : "Not Installed"}</div>
                                 <small>{status.serverPath}</small>
                             </div>
                             <div className="rsm-field-inline">
-                            <button type="button" className="btn btn-secondary" onClick={handleRefresh} disabled={saving || refreshing}>
-                                {refreshing ? "Checking..." : "Refresh Status"}
-                            </button>
+                                <button type="button" className="btn btn-secondary" onClick={handleRefresh} disabled={saving || refreshing}>
+                                    {refreshing ? "Checking..." : "Refresh Status"}
+                                </button>
                             </div>
                         </>
                     ) : (
@@ -298,21 +384,92 @@ export function ServerInstaller() {
             </section>
 
             {installingSteamCMD && (
+                <section className="rsm-section">
 
-                <div className="rsm-field" role="status">
+                    <div className="rsm-field" role="status">
 
-                    <label>Installation Progress</label>
+                        <label>Installation Progress</label>
 
-                    <progress
-                        value={steamCMDProgress.percent}
-                        max={100}
-                    />
+                        <progress
+                            value={steamCMDProgress.percent}
+                            max={100}
+                        />
 
-                    <div className="rsm-field">{steamCMDProgress.message}</div>
+                        <div className="rsm-field">{steamCMDProgress.message}</div>
+
+                    </div>
+                </section>
+
+            )}
+
+            <section className="rsm-section">
+
+                <div className="rsm-section-header">
+                    Rust Dedicated Server Installation
+                </div>
+
+                <div className="rsm-section-subtitle">
+                    Download and install Rust Dedicated Server using SteamCMD.
+                </div>
+
+                <div className="rsm-section-title">
+
+                    <label>Installation Location</label>
+
+                    <div className="rsm-field">
+                        {status?.serverPath ?? "Configure a workspace first"}
+                    </div>
 
                 </div>
 
+                <div className="rsm-topper">
+
+                    <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={handleInstallRust}
+                        disabled={
+                            !status?.configured ||
+                            !status.steamCMDInstalled ||
+                            status.rustInstalled ||
+                            installingRust ||
+                            installingSteamCMD
+                        }
+                    >
+                        {installingRust
+                            ? "Installing Rust Server..."
+                            : status?.rustInstalled
+                                ? "Rust Server Installed"
+                                : status?.rustPresent
+                                    ? "Complete Installation"
+                                    : "Install Rust Server"}
+                    </button>
+
+                </div>
+
+            </section>
+
+            {installingRust && (
+                <section className="rsm-section">
+                    <div className="rsm-field" role="status">
+
+                        <label>Rust Installation Progress</label>
+
+                        <progress
+                            value={rustProgress.percent}
+                            max={100}
+                        />
+
+                        <div className="rsm-field">
+                            {rustProgress.message}
+                        </div>
+
+                    </div>
+                </section>
+
+
             )}
+
 
 
 
@@ -326,7 +483,7 @@ export function ServerInstaller() {
             )}
             {message && createPortal(
                 <ModalSave
-                    title="Directory Saved"
+                    title="Server Installer"
                     message={message}
                     onClose={() => setMessage(null)}
                 />,

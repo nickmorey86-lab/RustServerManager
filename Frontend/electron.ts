@@ -1,5 +1,5 @@
 // electron.ts
-import { app, BrowserWindow, ipcMain, protocol } from "electron";
+import { app, BrowserWindow, ipcMain, protocol, dialog } from "electron";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
@@ -7,6 +7,12 @@ import type { ThemeDefinition } from "./src/pages/settings/settingsTabs/themes/t
 import { pathToFileURL } from "url";
 import { registerInstallationHandlers, getInstallationStatus } from "./backend/installationManager";
 import { registerSteamCMDHandlers } from "./backend/steamCMDInstaller";
+import { registerRustServerHandlers } from "./backend/rustServerInstaller";
+import { registerServerConfigHandlers } from "./backend/serverConfigManager";
+import {
+    registerServerProcessHandlers,
+    getServerProcessStatus
+} from "./backend/serverProcessManager";
 
 const isDev = !app.isPackaged;
 
@@ -1067,6 +1073,9 @@ app.whenReady().then(() => {
   registerThemeProtocol();
   registerInstallationHandlers();
   registerSteamCMDHandlers(getInstallationStatus);
+  registerRustServerHandlers(getInstallationStatus);
+  registerServerConfigHandlers();
+  registerServerProcessHandlers();
   createWindow();
 
   app.on("activate", () => {
@@ -1076,5 +1085,36 @@ app.whenReady().then(() => {
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
+});
+
+// -------------------------------------------------------
+// PREVENT ACCIDENTAL EXIT WHILE MANAGING RUST
+// -------------------------------------------------------
+
+app.on("before-quit", event => {
+
+  const status = getServerProcessStatus();
+
+  if (
+    status.state === "starting" ||
+    status.state === "running" ||
+    status.state === "stopping" ||
+    status.state === "restarting"
+  ) {
+
+    event.preventDefault();
+
+    dialog.showMessageBoxSync({
+      type: "warning",
+      title: "Rust Server Manager",
+      message: "A Rust server process is still active.",
+      detail:
+        "Stop the Rust server gracefully before exiting RSM.\n\n" +
+        "The application will remain open.",
+      buttons: ["OK"],
+      defaultId: 0
+    });
+
+  }
 });
 

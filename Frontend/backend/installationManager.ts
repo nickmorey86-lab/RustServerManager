@@ -2,6 +2,7 @@ import { app, dialog, ipcMain } from "electron";
 import fs from "fs";
 import path from "path";
 import { isSteamCMDReady } from "./steamCMDInstaller";
+import { isRustServerReady } from "./rustServerInstaller";
 
 interface WorkspaceConfiguration {
     workspacePath: string;
@@ -19,6 +20,7 @@ interface InstallationStatus {
     workspaceExists: boolean;
     steamCMDPresent: boolean;
     steamCMDInstalled: boolean;
+    rustPresent: boolean;
     rustInstalled: boolean;
 }
 
@@ -77,17 +79,39 @@ function buildWorkspacePaths(workspacePath: string, serverName: string) {
 
 export function getInstallationStatus(): InstallationStatus {
     const config = loadConfiguration();
+
     const paths = buildWorkspacePaths(
         config?.workspacePath ?? getDefaultWorkspacePath(),
         config?.serverName ?? DEFAULT_SERVER_NAME
     );
+
     function isFile(filePath: string): boolean {
-        try { return fs.statSync(filePath).isFile(); } catch { return false; }
+        try {
+            return fs.statSync(filePath).isFile();
+        } catch {
+            return false;
+        }
     }
+
+    function hasRustFiles(directory: string): boolean {
+        try {
+            if (!fs.statSync(directory).isDirectory()) {
+                return false;
+            }
+
+            return fs.readdirSync(directory).length > 0;
+
+        } catch {
+            return false;
+        }
+    }
+
     return {
         configured: config !== null,
         ...paths,
+
         workspaceExists: fs.existsSync(paths.workspacePath),
+
         steamCMDPresent: isFile(
             path.join(paths.steamCMDPath, "steamcmd.exe")
         ),
@@ -95,7 +119,14 @@ export function getInstallationStatus(): InstallationStatus {
         steamCMDInstalled: isSteamCMDReady(
             paths.steamCMDPath
         ),
-        rustInstalled: isFile(path.join(paths.serverPath, "RustDedicated.exe"))
+
+        rustPresent: hasRustFiles(
+            paths.serverPath
+        ),
+
+        rustInstalled: isRustServerReady(
+            paths.serverPath
+        )
     };
 }
 

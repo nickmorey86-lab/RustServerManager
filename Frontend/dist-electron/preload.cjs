@@ -64,5 +64,53 @@ import_electron.contextBridge.exposeInMainWorld("serverInstaller", {
     return () => {
       import_electron.ipcRenderer.removeListener("steamcmd:progress", listener);
     };
+  },
+  installRustServer: () => import_electron.ipcRenderer.invoke("rustserver:install"),
+  onRustInstallProgress: (callback) => {
+    const listener = (_event, progress) => callback(progress);
+    import_electron.ipcRenderer.on("rustserver:progress", listener);
+    return () => {
+      import_electron.ipcRenderer.removeListener("rustserver:progress", listener);
+    };
+  }
+});
+import_electron.contextBridge.exposeInMainWorld("serverInfo", {
+  load: () => import_electron.ipcRenderer.invoke("serverinfo:load"),
+  save: (serv, revision) => import_electron.ipcRenderer.invoke(
+    "serverinfo:save",
+    serv,
+    revision
+  )
+});
+import_electron.contextBridge.exposeInMainWorld("serverProcess", {
+  getStatus: () => import_electron.ipcRenderer.invoke("serverprocess:status"),
+  start: () => import_electron.ipcRenderer.invoke("serverprocess:start"),
+  stop: () => import_electron.ipcRenderer.invoke("serverprocess:stop"),
+  restart: () => import_electron.ipcRenderer.invoke("serverprocess:restart"),
+  onStatusChange: (callback) => {
+    const listener = (_event, status) => callback(status);
+    import_electron.ipcRenderer.on(
+      "serverprocess:status",
+      listener
+    );
+    return () => {
+      import_electron.ipcRenderer.removeListener(
+        "serverprocess:status",
+        listener
+      );
+    };
+  },
+  onConsoleOutput: (callback) => {
+    const listener = (_event, message) => callback(message);
+    import_electron.ipcRenderer.on(
+      "serverprocess:console",
+      listener
+    );
+    return () => {
+      import_electron.ipcRenderer.removeListener(
+        "serverprocess:console",
+        listener
+      );
+    };
   }
 });

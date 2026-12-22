@@ -491,9 +491,9 @@ export function AdminWhitelist() {
                     <thead>
                         <tr>
                             <th>Steam ID</th>
-                            <th>Username</th>
-                            <th>Edit</th>
-                            <th>Delete</th>
+                            <th style={{ textAlign: "center" }}>Username</th>
+                            <th style={{ textAlign: "center" }}>Edit</th>
+                            <th style={{ textAlign: "center" }}>Delete</th>
                         </tr>
                     </thead>
 
@@ -503,8 +503,8 @@ export function AdminWhitelist() {
 
                             <tr key={user.id}>
                                 <td>{user.steamID}</td>
-                                <td>{user.username}</td>
-                                <td>
+                                <td style={{ textAlign: "center" }}>{user.username}</td>
+                                <td style={{ textAlign: "center" }}>
                                     <button
                                         type="button"
                                         className="btn btn-secondary"
@@ -517,7 +517,7 @@ export function AdminWhitelist() {
                                     </button>
 
                                 </td>
-                                <td>
+                                <td style={{ textAlign: "center" }}>
 
                                     <button
                                         type="button"

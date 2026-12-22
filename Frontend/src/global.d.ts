@@ -20,7 +20,34 @@ interface InstallationStatus {
     workspaceExists: boolean;
     steamCMDPresent: boolean;
     steamCMDInstalled: boolean;
+    rustPresent: boolean;
     rustInstalled: boolean;
+
+}
+
+interface ServerInfoIPCConfig {
+    serverName: string;
+    serverTags: string[];
+    serverDescription: string;
+    serverURL: string;
+    serverBannerURL: string;
+    rustPlusLogo: string;
+    serverMap: string;
+    customMapURL: string;
+    mapSize: number;
+    mapSeed: number;
+    maxPlayers: number;
+    gameMode: string;
+    serverIP: string;
+    rconIP: string;
+    appIP: string;
+    serverPort: number;
+    rconPort: number;
+    appPort: number;
+    queryPort: number;
+    rconPassword: string;
+    appPubIP: string;
+    favListendpoint: string;
 }
 
 type InstallationSaveResult =
@@ -33,13 +60,74 @@ type InstallationSaveResult =
         error: string;
     };
 
+type ServerInfoIPCResult =
+    | {
+        success: true;
+        serv: ServerInfoIPCConfig;
+        revision: string;
+        rconPasswordConfigured: boolean;
+    }
+    | {
+        success: false;
+        error: string;
+    };
+
+// -------------------------------------------------------
+// SERVER PROCESS TYPES
+// -------------------------------------------------------
+
+export type ServerProcessState =
+    | "stopped"
+    | "starting"
+    | "running"
+    | "stopping"
+    | "restarting"
+    | "failed";
+
+export interface ServerProcessStatus {
+    state: ServerProcessState;
+    pid: number | null;
+    startedAt: string | null;
+    lastExitCode: number | null;
+    message: string;
+}
+
+type ServerProcessResult =
+    | {
+        success: true;
+        status: ServerProcessStatus;
+    }
+    | {
+        success: false;
+        error: string;
+    };
+
 declare global {
     interface Window {
-        servers: {
-            start(id: number): Promise<void>;
-            stop(id: number): Promise<void>;
-            restart(id: number): Promise<void>;
+        serverProcess: {
+
+            getStatus: () =>
+                Promise<ServerProcessStatus>;
+
+            start: () =>
+                Promise<ServerProcessResult>;
+
+            stop: () =>
+                Promise<ServerProcessResult>;
+
+            restart: () =>
+                Promise<ServerProcessResult>;
+
+            onStatusChange: (
+                callback: (status: ServerProcessStatus) => void
+            ) => () => void;
+
+            onConsoleOutput: (
+                callback: (message: string) => void
+            ) => () => void;
+
         };
+
 
         themeAPI: {
             save: (theme: ThemeDefinition) => Promise<boolean>;
@@ -76,6 +164,29 @@ declare global {
                     percent?: number;
                 }) => void
             ) => () => void;
+
+            installRustServer: () => Promise<
+                | { success: true }
+                | { success: false; error: string }
+            >;
+
+            onRustInstallProgress: (
+                callback: (progress: {
+                    stage: string;
+                    message: string;
+                    percent?: number;
+                }) => void
+            ) => () => void;
+
+        };
+        serverInfo: {
+
+            load: () => Promise<ServerInfoIPCResult>;
+
+            save: (
+                serv: ServerInfoIPCConfig,
+                revision: string
+            ) => Promise<ServerInfoIPCResult>;
 
         };
     }

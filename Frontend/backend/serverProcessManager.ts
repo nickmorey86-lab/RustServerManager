@@ -1,0 +1,751 @@
+// Frontend/backend/serverProcessManager.ts
+
+import { BrowserWindow, ipcMain } from "electron";
+
+import {
+    spawn,
+    type ChildProcessWithoutNullStreams
+} from "node:child_process";
+
+import fs from "node:fs";
+import path from "node:path";
+
+import { getInstallationStatus } from "./installationManager";
+
+import { getServerLaunchConfig } from "./serverConfigManager";
+
+import {
+    connectRcon,
+    disconnectRcon,
+    sendRconCommand,
+    sendRconCommandWithoutResponse
+} from "./serverRconManager";
+
+// -------------------------------------------------------
+// TYPES
+// -------------------------------------------------------
+
+export type ServerProcessState =
+    | "stopped"
+    | "starting"
+    | "running"
+    | "stopping"
+    | "restarting"
+    | "failed";
+
+export interface ServerProcessStatus {
+    state: ServerProcessState;
+    pid: number | null;
+    startedAt: string | null;
+    lastExitCode: number | null;
+    message: string;
+}
+
+type ProcessResult =
+    | {
+        success: true;
+        status: ServerProcessStatus;
+    }
+    | {
+        success: false;
+        error: string;
+    };
+
+// -------------------------------------------------------
+// PROCESS STATE
+// -------------------------------------------------------
+
+let serverProcess: ChildProcessWithoutNullStreams | null = null;
+
+let currentState: ServerProcessState = "stopped";
+
+let startedAt: string | null = null;
+
+let lastExitCode: number | null = null;
+
+let statusMessage = "Server is stopped.";
+
+let operationInProgress = false;
+
+let expectedShutdown = false;
+
+let exitPromise: Promise<void> | null = null;
+
+let resolveExit: (() => void) | null = null;
+
+const SHUTDOWN_TIMEOUT = 90000;
+
+// -------------------------------------------------------
+// STATUS
+// -------------------------------------------------------
+
+export function getServerProcessStatus(): ServerProcessStatus {
+
+    return {
+        state: currentState,
+        pid: serverProcess?.pid ?? null,
+        startedAt,
+        lastExitCode,
+        message: statusMessage
+    };
+}
+
+function broadcast(
+    channel: string,
+    payload: unknown
+): void {
+
+    for (const window of BrowserWindow.getAllWindows()) {
+
+        if (!window.isDestroyed()) {
+
+            window.webContents.send(
+                channel,
+                payload
+            );
+        }
+    }
+}
+
+function updateStatus(
+    state: ServerProcessState,
+    message: string
+): void {
+
+    currentState = state;
+    statusMessage = message;
+
+    broadcast(
+        "serverprocess:status",
+        getServerProcessStatus()
+    );
+}
+
+function sendConsoleOutput(message: string): void {
+
+    broadcast(
+        "serverprocess:console",
+        message
+    );
+}
+
+// -------------------------------------------------------
+// BUILD RUST STARTUP ARGUMENTS
+// -------------------------------------------------------
+
+function buildLaunchArguments(
+    config: ReturnType<typeof getServerLaunchConfig>
+): string[] {
+
+    const args: string[] = [
+        "-batchmode",
+        "-nographics",
+
+        "+server.identity",
+        config.identity,
+
+        "+server.ip",
+        config.serverIP,
+
+        "+server.port",
+        String(config.serverPort),
+
+        "+server.queryport",
+        String(config.queryPort),
+
+        "+rcon.ip",
+        config.rconIP,
+
+        "+rcon.port",
+        String(config.rconPort),
+
+        "+rcon.password",
+        config.rconPassword,
+
+        "+rcon.web",
+        "1",
+
+        "+app.port",
+        String(config.appPort)
+    ];
+
+    if (config.appIP) {
+
+        args.push(
+            "+app.ip",
+            config.appIP
+        );
+    }
+
+    if (config.appPubIP) {
+
+        args.push(
+            "+app.publicip",
+            config.appPubIP
+        );
+    }
+
+    if (config.gameMode) {
+
+        args.push(
+            "+server.gamemode",
+            config.gameMode
+        );
+    }
+
+    if (config.serverMap === "Custom Map") {
+
+        args.push(
+            "+server.levelurl",
+            config.customMapURL
+        );
+
+    } else {
+
+        args.push(
+            "+server.level",
+            "Procedural Map",
+
+            "+server.worldsize",
+            String(config.mapSize),
+
+            "+server.seed",
+            String(config.mapSeed)
+        );
+    }
+
+    return args;
+}
+
+// -------------------------------------------------------
+// START SERVER
+// -------------------------------------------------------
+
+async function startServerInternal(): Promise<void> {
+
+    if (serverProcess) {
+
+        throw new Error(
+            "A Rust server process is already being managed."
+        );
+    }
+
+    const installation = getInstallationStatus();
+
+    if (
+        !installation.configured ||
+        !installation.rustInstalled
+    ) {
+
+        throw new Error(
+            "Install Rust Dedicated Server before starting."
+        );
+    }
+
+    const executable = path.join(
+        installation.serverPath,
+        "RustDedicated.exe"
+    );
+
+    if (!fs.existsSync(executable)) {
+
+        throw new Error(
+            "RustDedicated.exe could not be found."
+        );
+    }
+
+    const config = getServerLaunchConfig();
+
+    const args = buildLaunchArguments(config);
+
+    disconnectRcon();
+
+    expectedShutdown = false;
+
+    lastExitCode = null;
+
+    updateStatus(
+        "starting",
+        "Starting Rust Dedicated Server..."
+    );
+
+    const child = spawn(executable, args, {
+
+        cwd: installation.serverPath,
+
+        windowsHide: true,
+
+        shell: false,
+
+        stdio: ["pipe", "pipe", "pipe"]
+
+    });
+
+    serverProcess = child;
+
+    exitPromise = new Promise<void>(resolve => {
+        resolveExit = resolve;
+    });
+
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+
+    // ---------------------------------------------------
+    // CONSOLE OUTPUT
+    // ---------------------------------------------------
+
+    let recentConsoleOutput = "";
+
+    const handleConsoleData = (data: string) => {
+
+        sendConsoleOutput(data);
+
+        recentConsoleOutput =
+            (recentConsoleOutput + data).slice(-4096);
+
+        if (
+            currentState === "starting" &&
+            /server startup complete/i.test(recentConsoleOutput)
+        ) {
+
+            updateStatus(
+                "running",
+                "Rust Dedicated Server has completed startup."
+            );
+
+            // Establish WebRCON after Rust finishes startup.
+            // Do not incorrectly mark Rust as stopped if
+            // its RCON connection fails.
+
+            void connectRcon().catch(error => {
+
+                console.error(
+                    "[RSM] WebRCON connection failed:",
+                    error
+                );
+
+                if (serverProcess === child) {
+
+                    updateStatus(
+                        "running",
+                        "Rust is running, but WebRCON could not connect."
+                    );
+                }
+            });
+        }
+    };
+
+    child.stdout.on(
+        "data",
+        handleConsoleData
+    );
+
+    child.stderr.on(
+        "data",
+        handleConsoleData
+    );
+
+    // ---------------------------------------------------
+    // PROCESS ERROR
+    // ---------------------------------------------------
+
+    child.on("error", error => {
+
+        console.error(
+            "[RSM] Rust process error:",
+            error
+        );
+
+        if (serverProcess === child) {
+
+            updateStatus(
+                "failed",
+                `Rust process error: ${error.message}`
+            );
+        }
+    });
+
+    // ---------------------------------------------------
+    // PROCESS EXIT
+    // ---------------------------------------------------
+
+    child.on("close", (code, signal) => {
+
+        if (serverProcess !== child) {
+            return;
+        }
+
+        const wasExpected = expectedShutdown;
+
+        lastExitCode = code;
+
+        serverProcess = null;
+        startedAt = null;
+
+        disconnectRcon();
+
+        if (wasExpected) {
+
+            updateStatus(
+                "stopped",
+                "Rust Dedicated Server stopped gracefully."
+            );
+
+        } else if (currentState === "starting") {
+
+            updateStatus(
+                "failed",
+                `Rust exited during startup. Code: ${code}, Signal: ${signal ?? "none"}`
+            );
+
+        } else {
+
+            updateStatus(
+                "failed",
+                `Rust exited unexpectedly. Code: ${code}, Signal: ${signal ?? "none"}`
+            );
+        }
+
+        expectedShutdown = false;
+
+        resolveExit?.();
+
+        resolveExit = null;
+        exitPromise = null;
+    });
+
+    // ---------------------------------------------------
+    // CONFIRM PROCESS LAUNCH
+    // ---------------------------------------------------
+
+    try {
+
+        await new Promise<void>((resolve, reject) => {
+
+            child.once(
+                "spawn",
+                () => resolve()
+            );
+
+            child.once(
+                "error",
+                error => reject(error)
+            );
+        });
+
+        startedAt = new Date().toISOString();
+
+        updateStatus(
+            "starting",
+            "Rust process launched. Waiting for server startup."
+        );
+
+    } catch (error) {
+
+        if (serverProcess === child) {
+
+            serverProcess = null;
+        }
+
+        updateStatus(
+            "failed",
+            "Failed to launch Rust Dedicated Server."
+        );
+
+        throw error;
+    }
+}
+
+// -------------------------------------------------------
+// GRACEFUL STOP
+// -------------------------------------------------------
+
+async function stopServerInternal(): Promise<void> {
+
+    if (!serverProcess) {
+
+        throw new Error(
+            "Rust Dedicated Server is not running."
+        );
+    }
+
+    const pendingExit = exitPromise;
+
+    if (!pendingExit) {
+
+        throw new Error(
+            "The Rust process exit monitor is unavailable."
+        );
+    }
+
+    let quitSubmitted = false;
+
+    let shutdownTimeout:
+        ReturnType<typeof setTimeout> | null = null;
+
+    try {
+
+        // ---------------------------------------------------
+        // CONNECT TO WEBRCON
+        // ---------------------------------------------------
+
+        await connectRcon();
+
+        if (!serverProcess) {
+
+            throw new Error(
+                "Rust exited before shutdown could begin."
+            );
+        }
+
+        // ---------------------------------------------------
+        // SAVE SERVER
+        // ---------------------------------------------------
+
+        updateStatus(
+            "stopping",
+            "Saving Rust server data..."
+        );
+
+        await sendRconCommand(
+            "server.save"
+        );
+
+        if (!serverProcess) {
+
+            throw new Error(
+                "Rust exited before the shutdown request."
+            );
+        }
+
+        // ---------------------------------------------------
+        // REQUEST SHUTDOWN
+        // ---------------------------------------------------
+
+        expectedShutdown = true;
+
+        sendRconCommandWithoutResponse(
+            "quit"
+        );
+
+        quitSubmitted = true;
+
+        updateStatus(
+            "stopping",
+            "Graceful shutdown requested. Waiting for Rust to exit..."
+        );
+
+        // ---------------------------------------------------
+        // WAIT FOR EXIT
+        // ---------------------------------------------------
+
+        const timeoutPromise = new Promise<never>(
+            (_, reject) => {
+
+                shutdownTimeout = setTimeout(() => {
+
+                    reject(
+                        new Error(
+                            "Rust did not exit within 90 seconds. No forced termination was attempted."
+                        )
+                    );
+
+                }, SHUTDOWN_TIMEOUT);
+            }
+        );
+
+        await Promise.race([
+            pendingExit,
+            timeoutPromise
+        ]);
+
+    } catch (error) {
+
+        if (serverProcess) {
+
+            if (!quitSubmitted) {
+
+                expectedShutdown = false;
+
+                updateStatus(
+                    "running",
+                    "Graceful shutdown could not be started."
+                );
+
+            } else {
+
+                // Rust may still be processing the quit command.
+                // Do not allow a duplicate server launch.
+
+                updateStatus(
+                    "stopping",
+                    "Shutdown was requested, but Rust has not confirmed exit."
+                );
+            }
+        }
+
+        throw error;
+
+    } finally {
+
+        if (shutdownTimeout !== null) {
+
+            clearTimeout(shutdownTimeout);
+        }
+    }
+}
+
+// -------------------------------------------------------
+// PUBLIC OPERATIONS
+// -------------------------------------------------------
+
+function errorMessage(error: unknown): string {
+
+    return error instanceof Error
+        ? error.message
+        : String(error);
+}
+
+export async function startServer(): Promise<ProcessResult> {
+
+    if (operationInProgress || serverProcess) {
+
+        return {
+            success: false,
+            error: "The server is already running or another operation is in progress."
+        };
+    }
+
+    operationInProgress = true;
+
+    try {
+
+        await startServerInternal();
+
+        return {
+            success: true,
+            status: getServerProcessStatus()
+        };
+
+    } catch (error) {
+
+        return {
+            success: false,
+            error: errorMessage(error)
+        };
+
+    } finally {
+
+        operationInProgress = false;
+    }
+}
+
+export async function stopServer(): Promise<ProcessResult> {
+
+    if (operationInProgress) {
+
+        return {
+            success: false,
+            error: "Another server operation is already in progress."
+        };
+    }
+
+    operationInProgress = true;
+
+    try {
+
+        await stopServerInternal();
+
+        return {
+            success: true,
+            status: getServerProcessStatus()
+        };
+
+    } catch (error) {
+
+        return {
+            success: false,
+            error: errorMessage(error)
+        };
+
+    } finally {
+
+        operationInProgress = false;
+    }
+}
+
+export async function restartServer(): Promise<ProcessResult> {
+
+    if (operationInProgress) {
+
+        return {
+            success: false,
+            error: "Another server operation is already in progress."
+        };
+    }
+
+    if (!serverProcess) {
+
+        return {
+            success: false,
+            error: "The server is stopped. Use Start instead."
+        };
+    }
+
+    operationInProgress = true;
+
+    try {
+
+        updateStatus(
+            "restarting",
+            "Restarting Rust Dedicated Server..."
+        );
+
+        await stopServerInternal();
+
+        await startServerInternal();
+
+        return {
+            success: true,
+            status: getServerProcessStatus()
+        };
+
+    } catch (error) {
+
+        return {
+            success: false,
+            error: errorMessage(error)
+        };
+
+    } finally {
+
+        operationInProgress = false;
+    }
+}
+
+// -------------------------------------------------------
+// ELECTRON IPC
+// -------------------------------------------------------
+
+export function registerServerProcessHandlers(): void {
+
+    ipcMain.handle(
+        "serverprocess:status",
+        () => getServerProcessStatus()
+    );
+
+    ipcMain.handle(
+        "serverprocess:start",
+        () => startServer()
+    );
+
+    ipcMain.handle(
+        "serverprocess:stop",
+        () => stopServer()
+    );
+
+    ipcMain.handle(
+        "serverprocess:restart",
+        () => restartServer()
+    );
+}
