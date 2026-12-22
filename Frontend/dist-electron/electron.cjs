@@ -1539,6 +1539,7 @@ async function sendServerChat(message) {
 
 // backend/serverProcessManager.ts
 var serverProcess = null;
+var nativeConsoleWrapperActive = false;
 var currentState = "stopped";
 var startedAt = null;
 var lastExitCode = null;
@@ -1553,7 +1554,7 @@ var RCON_RETRY_INTERVAL = 3e3;
 function getServerProcessStatus() {
   return {
     state: currentState,
-    pid: serverProcess?.pid ?? null,
+    pid: nativeConsoleWrapperActive ? null : serverProcess?.pid ?? null,
     startedAt,
     lastExitCode,
     message: statusMessage
@@ -1641,6 +1642,18 @@ function buildLaunchArguments(config) {
   }
   return args;
 }
+function buildWindowsCmdCommand(executable, args) {
+  const values = [executable, ...args];
+  for (const value of values) {
+    if (/["&|<>^%!()\r\n]/.test(value)) {
+      throw new Error(
+        "Native console launch contains characters that require additional CMD escaping. No server process was started."
+      );
+    }
+  }
+  const command = values.map((value) => `"${value}"`).join(" ");
+  return `"${command}"`;
+}
 async function waitForNativeServerReady(child) {
   const started = Date.now();
   while (serverProcess === child) {
@@ -1707,13 +1720,30 @@ async function startServerInternal() {
     "starting",
     "Starting Rust Dedicated Server..."
   );
-  const child = (0, import_node_child_process3.spawn)(executable, args, {
+  const child = showNativeConsole ? (0, import_node_child_process3.spawn)(
+    "cmd.exe",
+    [
+      "/d",
+      "/s",
+      "/c",
+      buildWindowsCmdCommand(executable, args)
+    ],
+    {
+      cwd: installation.serverPath,
+      windowsHide: false,
+      detached: true,
+      shell: false,
+      windowsVerbatimArguments: true,
+      stdio: "ignore"
+    }
+  ) : (0, import_node_child_process3.spawn)(executable, args, {
     cwd: installation.serverPath,
-    windowsHide: !showNativeConsole,
+    windowsHide: true,
     shell: false,
-    stdio: showNativeConsole ? ["inherit", "inherit", "inherit"] : ["pipe", "pipe", "pipe"]
+    stdio: ["pipe", "pipe", "pipe"]
   });
   serverProcess = child;
+  nativeConsoleWrapperActive = showNativeConsole;
   exitPromise = new Promise((resolve) => {
     resolveExit = resolve;
   });
@@ -1772,6 +1802,7 @@ async function startServerInternal() {
     const wasExpected = expectedShutdown;
     lastExitCode = code;
     serverProcess = null;
+    nativeConsoleWrapperActive = false;
     startedAt = null;
     disconnectRcon();
     if (wasExpected) {
@@ -1829,6 +1860,7 @@ async function startServerInternal() {
   } catch (error) {
     if (serverProcess === child) {
       serverProcess = null;
+      nativeConsoleWrapperActive = false;
     }
     updateStatus(
       "failed",

@@ -58,6 +58,7 @@ type ProcessResult =
 // -------------------------------------------------------
 
 let serverProcess: ChildProcess | null = null;
+let nativeConsoleWrapperActive = false;
 
 let currentState: ServerProcessState = "stopped";
 
@@ -87,7 +88,10 @@ export function getServerProcessStatus(): ServerProcessStatus {
 
     return {
         state: currentState,
-        pid: serverProcess?.pid ?? null,
+        pid: nativeConsoleWrapperActive
+            ? null
+            : serverProcess?.pid ?? null,
+
         startedAt,
         lastExitCode,
         message: statusMessage
@@ -222,6 +226,39 @@ function buildLaunchArguments(
 }
 
 // -------------------------------------------------------
+// WINDOWS CMD LAUNCH ARGUMENTS
+// -------------------------------------------------------
+
+function buildWindowsCmdCommand(
+    executable: string,
+    args: string[]
+): string {
+
+    const values = [executable, ...args];
+
+    for (const value of values) {
+
+        // CMD interprets these characters specially.
+        // Reject them for this controlled experiment
+        // rather than risk changing the launch command.
+        if (/["&|<>^%!()\r\n]/.test(value)) {
+
+            throw new Error(
+                "Native console launch contains characters " +
+                "that require additional CMD escaping. " +
+                "No server process was started."
+            );
+        }
+    }
+
+    const command = values
+        .map(value => `"${value}"`)
+        .join(" ");
+
+    return `"${command}"`;
+}
+
+// -------------------------------------------------------
 // NATIVE CONSOLE STARTUP MONITOR
 // -------------------------------------------------------
 
@@ -339,21 +376,45 @@ async function startServerInternal(): Promise<void> {
         "Starting Rust Dedicated Server..."
     );
 
-    const child = spawn(executable, args, {
+    const child = showNativeConsole
 
-        cwd: installation.serverPath,
+        ? spawn(
+            "cmd.exe",
+            [
+                "/d",
+                "/s",
+                "/c",
+                buildWindowsCmdCommand(executable, args)
+            ],
+            {
+                cwd: installation.serverPath,
 
-        windowsHide: !showNativeConsole,
+                windowsHide: false,
 
-        shell: false,
+                detached: true,
 
-        stdio: showNativeConsole
-            ? ["inherit", "inherit", "inherit"]
-            : ["pipe", "pipe", "pipe"]
+                shell: false,
 
-    });
+                windowsVerbatimArguments: true,
+
+                stdio: "ignore"
+            }
+        )
+
+        : spawn(executable, args, {
+
+            cwd: installation.serverPath,
+
+            windowsHide: true,
+
+            shell: false,
+
+            stdio: ["pipe", "pipe", "pipe"]
+
+        });
 
     serverProcess = child;
+    nativeConsoleWrapperActive = showNativeConsole;
 
     exitPromise = new Promise<void>(resolve => {
         resolveExit = resolve;
@@ -463,6 +524,7 @@ async function startServerInternal(): Promise<void> {
         lastExitCode = code;
 
         serverProcess = null;
+        nativeConsoleWrapperActive = false;
         startedAt = null;
 
         disconnectRcon();
@@ -552,6 +614,7 @@ async function startServerInternal(): Promise<void> {
         if (serverProcess === child) {
 
             serverProcess = null;
+            nativeConsoleWrapperActive = false;
         }
 
         updateStatus(
