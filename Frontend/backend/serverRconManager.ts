@@ -1,6 +1,7 @@
 // Frontend/backend/serverRconManager.ts
 
 import { getServerLaunchConfig } from "./serverConfigManager";
+import { addConsoleEntry } from "./serverConsoleManager";
 
 // -------------------------------------------------------
 // TYPES
@@ -132,15 +133,11 @@ function handleRconMessage(data: unknown): void {
     let response: RconResponse;
 
     try {
-
         response = JSON.parse(data) as RconResponse;
-
     } catch {
-
         console.warn(
             "[RSM WebRCON] Received invalid JSON."
         );
-
         return;
     }
 
@@ -155,11 +152,29 @@ function handleRconMessage(data: unknown): void {
         response.Identifier
     );
 
+    // ---------------------------------------------------
+    // FORWARD ALL RCON OUTPUT TO CONSOLE HISTORY
+    // ---------------------------------------------------
+
+    if (response.Message.trim()) {
+
+        addConsoleEntry(
+            "rcon",
+            response.Message
+        );
+    }
+
+    // ---------------------------------------------------
+    // HANDLE UNSOLICITED SERVER MESSAGES
+    // ---------------------------------------------------
+
     if (!pending) {
-        // Unsolicited console messages can be handled
-        // by the Console page integration later.
         return;
     }
+
+    // ---------------------------------------------------
+    // RESOLVE MATCHING COMMAND RESPONSE
+    // ---------------------------------------------------
 
     clearTimeout(pending.timeout);
 
@@ -450,4 +465,92 @@ export async function connectRcon(): Promise<void> {
 
         connectionPromise = null;
     }
+}
+
+// -------------------------------------------------------
+// EXECUTE OWNER COMMAND
+// -------------------------------------------------------
+
+export async function executeServerCommand(
+    command: string
+): Promise<{ success: boolean; response?: string; error?: string }> {
+
+    const trimmed = command.trim();
+
+    if (!trimmed) {
+        return {
+            success: false,
+            error: "Please enter a server command."
+        };
+    }
+
+    try {
+
+        await connectRcon();
+
+        addConsoleEntry(
+            "system",
+            `> ${trimmed}`
+        );
+
+        const response = await sendRconCommand(trimmed);
+
+        return {
+            success: true,
+            response: response.Message
+        };
+
+    } catch (error) {
+
+        const message =
+            error instanceof Error
+                ? error.message
+                : String(error);
+
+        addConsoleEntry(
+            "system",
+            `Command failed: ${message}`
+        );
+
+        return {
+            success: false,
+            error: message
+        };
+    }
+}
+
+// -------------------------------------------------------
+// SEND SERVER CHAT MESSAGE
+// -------------------------------------------------------
+
+export async function sendServerChat(
+    message: string
+): Promise<{ success: boolean; error?: string }> {
+
+    const trimmed = message.trim();
+
+    if (!trimmed) {
+        return {
+            success: false,
+            error: "Please enter a chat message."
+        };
+    }
+
+    // Escape characters that could interfere with
+    // Rust's quoted command argument.
+    const escaped = trimmed
+        .replace(/\\/g, "\\\\")
+        .replace(/"/g, '\\"')
+        .replace(/[\r\n]+/g, " ");
+
+    const command = `say "${escaped}"`;
+
+    const result = await executeServerCommand(command);
+
+    return result.success
+        ? { success: true }
+        : {
+            success: false,
+            error: result.error
+        };
 }

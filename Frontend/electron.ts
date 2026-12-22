@@ -10,9 +10,13 @@ import { registerSteamCMDHandlers } from "./backend/steamCMDInstaller";
 import { registerRustServerHandlers } from "./backend/rustServerInstaller";
 import { registerServerConfigHandlers } from "./backend/serverConfigManager";
 import {
-    registerServerProcessHandlers,
-    getServerProcessStatus
+  registerServerProcessHandlers,
+  getServerProcessStatus
 } from "./backend/serverProcessManager";
+import {
+  registerServerConsoleHandlers
+} from "./backend/serverConsoleManager";
+
 
 const isDev = !app.isPackaged;
 
@@ -1076,6 +1080,7 @@ app.whenReady().then(() => {
   registerRustServerHandlers(getInstallationStatus);
   registerServerConfigHandlers();
   registerServerProcessHandlers();
+  registerServerConsoleHandlers();
   createWindow();
 
   app.on("activate", () => {

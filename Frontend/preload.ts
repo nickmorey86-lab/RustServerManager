@@ -265,6 +265,86 @@ contextBridge.exposeInMainWorld("serverProcess", {
 
 });
 
+// -------------------------------------------------------
+// SERVER CONSOLE API
+// -------------------------------------------------------
+
+contextBridge.exposeInMainWorld("serverConsole", {
+
+    getHistory: () =>
+        ipcRenderer.invoke("serverconsole:history"),
+
+    clearHistory: () =>
+        ipcRenderer.invoke("serverconsole:clear"),
+
+    executeCommand: (command: string) =>
+        ipcRenderer.invoke(
+            "serverconsole:execute",
+            command
+        ),
+
+    sendChat: (message: string) =>
+        ipcRenderer.invoke(
+            "serverconsole:chat",
+            message
+        ),
+
+    getRconStatus: () =>
+        ipcRenderer.invoke("serverconsole:rconStatus"),
+
+    onOutput: (
+        callback: (entry: {
+            id: number;
+            timestamp: string;
+            source: "stdout" | "stderr" | "rcon" | "system";
+            message: string;
+        }) => void
+    ) => {
+
+        const listener = (
+            _event: Electron.IpcRendererEvent,
+            entry: {
+                id: number;
+                timestamp: string;
+                source: "stdout" | "stderr" | "rcon" | "system";
+                message: string;
+            }
+        ) => callback(entry);
+
+        ipcRenderer.on(
+            "serverconsole:output",
+            listener
+        );
+
+        return () => {
+            ipcRenderer.removeListener(
+                "serverconsole:output",
+                listener
+            );
+        };
+    },
+
+    onCleared: (
+        callback: () => void
+    ) => {
+
+        const listener = () => callback();
+
+        ipcRenderer.on(
+            "serverconsole:cleared",
+            listener
+        );
+
+        return () => {
+            ipcRenderer.removeListener(
+                "serverconsole:cleared",
+                listener
+            );
+        };
+    }
+
+});
+
 
 
 

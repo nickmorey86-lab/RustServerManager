@@ -26,6 +26,7 @@ interface ServerConfig {
   appIP: string; serverPort: number; rconPort: number; appPort: number;
   queryPort: number; rconPassword: string; appPubIP: string;
   favListendpoint: string;
+  showNativeConsole: boolean;
 }
 const INITIAL: ServerConfig = {
   serverName: "", serverTags: [], serverDescription: "", serverURL: "",
@@ -33,7 +34,7 @@ const INITIAL: ServerConfig = {
   customMapURL: "", mapSize: 4000, mapSeed: 1234, maxPlayers: 50,
   gameMode: "", serverIP: "0.0.0.0", rconIP: "127.0.0.1", appIP: "",
   serverPort: 28015, rconPort: 28016, appPort: 28082, queryPort: 28017,
-  rconPassword: "", appPubIP: "", favListendpoint: ""
+  rconPassword: "", appPubIP: "", favListendpoint: "", showNativeConsole: false
 };
 
 export function ServerInfo({
@@ -360,6 +361,45 @@ export function ServerInfo({
             onChange={e => setText("rconPassword", e.target.value)} placeholder={rconPasswordConfigured ? "Leave blank to keep saved password" : "Enter a new RCON password"} />
           <small>{rconPasswordConfigured ? "Password securely stored. Leave blank to keep it." : "A password is required before saving."}</small>
         </div>
+      </section>
+
+      {/* -------------------------------------------------------
+    CONSOLE OPTIONS
+------------------------------------------------------- */}
+
+      <section className="rsm-section">
+
+        <div className="rsm-section-title">
+          Console Options
+        </div>
+
+        <div className="rsm-field">
+
+          <label className="rsm-inline">
+
+            <input
+              type="checkbox"
+              checked={serv.showNativeConsole}
+              onChange={event =>
+                setServ(previous => ({
+                  ...previous,
+                  showNativeConsole: event.target.checked
+                }))
+              }
+            />
+
+            Show Native Rust Console on Startup
+
+          </label>
+
+          <div className="rsm-help-text">
+            Opens the native Windows console when starting
+            Rust Dedicated Server. This preference takes
+            effect on the next server startup.
+          </div>
+
+        </div>
+
       </section>
 
       <section className="rsm-section">

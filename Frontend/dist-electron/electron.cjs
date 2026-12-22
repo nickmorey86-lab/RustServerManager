@@ -32,7 +32,7 @@ __export(electron_exports, {
   resolveThemeUrl: () => resolveThemeUrl
 });
 module.exports = __toCommonJS(electron_exports);
-var import_electron6 = require("electron");
+var import_electron7 = require("electron");
 var import_crypto = __toESM(require("crypto"));
 var import_fs2 = __toESM(require("fs"));
 var import_path2 = __toESM(require("path"));
@@ -735,7 +735,8 @@ var DEFAULTS = {
   queryPort: 28017,
   rconPassword: "",
   appPubIP: "",
-  favListendpoint: ""
+  favListendpoint: "",
+  showNativeConsole: false
 };
 var CFG_KEYS = {
   serverName: "server.hostname",
@@ -834,7 +835,8 @@ function startupFields(serv) {
     rconPort: serv.rconPort,
     appPort: serv.appPort,
     queryPort: serv.queryPort,
-    appPubIP: serv.appPubIP
+    appPubIP: serv.appPubIP,
+    showNativeConsole: serv.showNativeConsole
   };
 }
 function validate(input) {
@@ -1045,6 +1047,11 @@ function validate(input) {
       "Favourites Endpoint must be a valid DNS hostname."
     );
   }
+  if (typeof s.showNativeConsole !== "boolean") {
+    errors.push(
+      "Show Native Rust Console must be enabled or disabled."
+    );
+  }
   if (errors.length > 0) {
     throw new Error(
       "Please correct the following:\n- " + errors.join("\n- ")
@@ -1058,7 +1065,11 @@ function loadConfig() {
   const launchText = readOptional(launchPath);
   const cfg = parseCfg(cfgText);
   const launch = parseLaunch(launchText);
-  const serv = { ...DEFAULTS, ...launch?.values };
+  const serv = {
+    ...DEFAULTS,
+    ...launch?.values,
+    showNativeConsole: typeof launch?.values.showNativeConsole === "boolean" ? launch.values.showNativeConsole : false
+  };
   for (const [field, key] of Object.entries(CFG_KEYS)) {
     const value = cfg.get(key.toLowerCase());
     if (value === void 0) continue;
@@ -1157,10 +1168,83 @@ function registerServerConfigHandlers() {
 }
 
 // backend/serverProcessManager.ts
-var import_electron5 = require("electron");
+var import_electron6 = require("electron");
 var import_node_child_process3 = require("node:child_process");
 var import_node_fs4 = __toESM(require("node:fs"));
 var import_node_path4 = __toESM(require("node:path"));
+
+// backend/serverConsoleManager.ts
+var import_electron5 = require("electron");
+var MAX_CONSOLE_ENTRIES = 5e3;
+var consoleHistory = [];
+var nextEntryId = 1;
+function broadcastConsoleEntry(entry) {
+  for (const window of import_electron5.BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) {
+      window.webContents.send(
+        "serverconsole:output",
+        entry
+      );
+    }
+  }
+}
+function addConsoleEntry(source, message) {
+  if (!message) {
+    return;
+  }
+  const entry = {
+    id: nextEntryId++,
+    timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+    source,
+    message
+  };
+  consoleHistory.push(entry);
+  if (consoleHistory.length > MAX_CONSOLE_ENTRIES) {
+    consoleHistory.splice(
+      0,
+      consoleHistory.length - MAX_CONSOLE_ENTRIES
+    );
+  }
+  broadcastConsoleEntry(entry);
+}
+function getConsoleHistory() {
+  return [...consoleHistory];
+}
+function clearConsoleHistory() {
+  consoleHistory.length = 0;
+  for (const window of import_electron5.BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) {
+      window.webContents.send(
+        "serverconsole:cleared"
+      );
+    }
+  }
+}
+function registerServerConsoleHandlers() {
+  import_electron5.ipcMain.handle(
+    "serverconsole:history",
+    () => getConsoleHistory()
+  );
+  import_electron5.ipcMain.handle(
+    "serverconsole:clear",
+    () => {
+      clearConsoleHistory();
+      return { success: true };
+    }
+  );
+  import_electron5.ipcMain.handle(
+    "serverconsole:execute",
+    (_event, command) => executeServerCommand(command)
+  );
+  import_electron5.ipcMain.handle(
+    "serverconsole:chat",
+    (_event, message) => sendServerChat(message)
+  );
+  import_electron5.ipcMain.handle(
+    "serverconsole:rconStatus",
+    () => getRconStatus()
+  );
+}
 
 // backend/serverRconManager.ts
 var socket = null;
@@ -1171,6 +1255,12 @@ var nextIdentifier = 1;
 var pendingCommands = /* @__PURE__ */ new Map();
 var CONNECTION_TIMEOUT = 1e4;
 var COMMAND_TIMEOUT = 15e3;
+function getRconStatus() {
+  return {
+    state: connectionState,
+    message: connectionMessage
+  };
+}
 function updateRconStatus(state, message) {
   connectionState = state;
   connectionMessage = message;
@@ -1222,6 +1312,12 @@ function handleRconMessage(data) {
   const pending = pendingCommands.get(
     response.Identifier
   );
+  if (response.Message.trim()) {
+    addConsoleEntry(
+      "rcon",
+      response.Message
+    );
+  }
   if (!pending) {
     return;
   }
@@ -1393,6 +1489,53 @@ async function connectRcon() {
     connectionPromise = null;
   }
 }
+async function executeServerCommand(command) {
+  const trimmed = command.trim();
+  if (!trimmed) {
+    return {
+      success: false,
+      error: "Please enter a server command."
+    };
+  }
+  try {
+    await connectRcon();
+    addConsoleEntry(
+      "system",
+      `> ${trimmed}`
+    );
+    const response = await sendRconCommand(trimmed);
+    return {
+      success: true,
+      response: response.Message
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    addConsoleEntry(
+      "system",
+      `Command failed: ${message}`
+    );
+    return {
+      success: false,
+      error: message
+    };
+  }
+}
+async function sendServerChat(message) {
+  const trimmed = message.trim();
+  if (!trimmed) {
+    return {
+      success: false,
+      error: "Please enter a chat message."
+    };
+  }
+  const escaped = trimmed.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\r\n]+/g, " ");
+  const command = `say "${escaped}"`;
+  const result = await executeServerCommand(command);
+  return result.success ? { success: true } : {
+    success: false,
+    error: result.error
+  };
+}
 
 // backend/serverProcessManager.ts
 var serverProcess = null;
@@ -1405,6 +1548,8 @@ var expectedShutdown = false;
 var exitPromise = null;
 var resolveExit = null;
 var SHUTDOWN_TIMEOUT = 9e4;
+var RCON_STARTUP_TIMEOUT = 18e4;
+var RCON_RETRY_INTERVAL = 3e3;
 function getServerProcessStatus() {
   return {
     state: currentState,
@@ -1415,7 +1560,7 @@ function getServerProcessStatus() {
   };
 }
 function broadcast(channel, payload) {
-  for (const window of import_electron5.BrowserWindow.getAllWindows()) {
+  for (const window of import_electron6.BrowserWindow.getAllWindows()) {
     if (!window.isDestroyed()) {
       window.webContents.send(
         channel,
@@ -1496,6 +1641,41 @@ function buildLaunchArguments(config) {
   }
   return args;
 }
+async function waitForNativeServerReady(child) {
+  const started = Date.now();
+  while (serverProcess === child) {
+    if (Date.now() - started >= RCON_STARTUP_TIMEOUT) {
+      throw new Error(
+        "Rust did not become available through WebRCON within three minutes."
+      );
+    }
+    try {
+      await connectRcon();
+      if (serverProcess !== child) {
+        return;
+      }
+      const response = await sendRconCommand("status");
+      if (typeof response.Message === "string" && response.Message.includes("hostname:")) {
+        updateStatus(
+          "running",
+          "Rust Dedicated Server is running. WebRCON connected."
+        );
+        return;
+      }
+    } catch (error) {
+      if (serverProcess !== child) {
+        return;
+      }
+      console.log(
+        "[RSM] Waiting for native Rust server WebRCON:",
+        error instanceof Error ? error.message : String(error)
+      );
+    }
+    await new Promise((resolve) => {
+      setTimeout(resolve, RCON_RETRY_INTERVAL);
+    });
+  }
+}
 async function startServerInternal() {
   if (serverProcess) {
     throw new Error(
@@ -1519,6 +1699,7 @@ async function startServerInternal() {
   }
   const config = getServerLaunchConfig();
   const args = buildLaunchArguments(config);
+  const showNativeConsole = process.platform === "win32" && config.showNativeConsole === true;
   disconnectRcon();
   expectedShutdown = false;
   lastExitCode = null;
@@ -1528,19 +1709,22 @@ async function startServerInternal() {
   );
   const child = (0, import_node_child_process3.spawn)(executable, args, {
     cwd: installation.serverPath,
-    windowsHide: true,
+    windowsHide: !showNativeConsole,
     shell: false,
-    stdio: ["pipe", "pipe", "pipe"]
+    stdio: showNativeConsole ? ["inherit", "inherit", "inherit"] : ["pipe", "pipe", "pipe"]
   });
   serverProcess = child;
   exitPromise = new Promise((resolve) => {
     resolveExit = resolve;
   });
-  child.stdout.setEncoding("utf8");
-  child.stderr.setEncoding("utf8");
+  if (!showNativeConsole) {
+    child.stdout?.setEncoding("utf8");
+    child.stderr?.setEncoding("utf8");
+  }
   let recentConsoleOutput = "";
-  const handleConsoleData = (data) => {
+  const handleConsoleData = (data, source) => {
     sendConsoleOutput(data);
+    addConsoleEntry(source, data);
     recentConsoleOutput = (recentConsoleOutput + data).slice(-4096);
     if (currentState === "starting" && /server startup complete/i.test(recentConsoleOutput)) {
       updateStatus(
@@ -1561,14 +1745,14 @@ async function startServerInternal() {
       });
     }
   };
-  child.stdout.on(
-    "data",
-    handleConsoleData
-  );
-  child.stderr.on(
-    "data",
-    handleConsoleData
-  );
+  if (!showNativeConsole) {
+    child.stdout?.on("data", (data) => {
+      handleConsoleData(data, "stdout");
+    });
+    child.stderr?.on("data", (data) => {
+      handleConsoleData(data, "stderr");
+    });
+  }
   child.on("error", (error) => {
     console.error(
       "[RSM] Rust process error:",
@@ -1625,8 +1809,23 @@ async function startServerInternal() {
     startedAt = (/* @__PURE__ */ new Date()).toISOString();
     updateStatus(
       "starting",
-      "Rust process launched. Waiting for server startup."
+      showNativeConsole ? "Rust launched with native console. Waiting for WebRCON..." : "Rust process launched. Waiting for server startup."
     );
+    if (showNativeConsole) {
+      void waitForNativeServerReady(child).catch((error) => {
+        if (serverProcess !== child) {
+          return;
+        }
+        console.error(
+          "[RSM] Native console startup monitoring:",
+          error
+        );
+        updateStatus(
+          "starting",
+          "Rust is still active, but WebRCON readiness could not be confirmed."
+        );
+      });
+    }
   } catch (error) {
     if (serverProcess === child) {
       serverProcess = null;
@@ -1801,27 +2000,27 @@ async function restartServer() {
   }
 }
 function registerServerProcessHandlers() {
-  import_electron5.ipcMain.handle(
+  import_electron6.ipcMain.handle(
     "serverprocess:status",
     () => getServerProcessStatus()
   );
-  import_electron5.ipcMain.handle(
+  import_electron6.ipcMain.handle(
     "serverprocess:start",
     () => startServer()
   );
-  import_electron5.ipcMain.handle(
+  import_electron6.ipcMain.handle(
     "serverprocess:stop",
     () => stopServer()
   );
-  import_electron5.ipcMain.handle(
+  import_electron6.ipcMain.handle(
     "serverprocess:restart",
     () => restartServer()
   );
 }
 
 // electron.ts
-var isDev = !import_electron6.app.isPackaged;
-var consolidatedDataRoot = import_path2.default.join(import_electron6.app.getAppPath(), "app-data", "RustServerManager");
+var isDev = !import_electron7.app.isPackaged;
+var consolidatedDataRoot = import_path2.default.join(import_electron7.app.getAppPath(), "app-data", "RustServerManager");
 var userThemesDir = import_path2.default.join(consolidatedDataRoot, "themes");
 var userApiServicesDirBase = import_path2.default.join(consolidatedDataRoot, "apiServices");
 var userApiServicesPath = import_path2.default.join(userApiServicesDirBase, "apiServices.json");
@@ -1944,7 +2143,7 @@ if (import_fs2.default.existsSync(sourceThemesDir)) {
   }
 }
 function registerThemeProtocol() {
-  import_electron6.protocol.registerFileProtocol("theme", (request, callback) => {
+  import_electron7.protocol.registerFileProtocol("theme", (request, callback) => {
     try {
       let url = request.url;
       if (!url.startsWith("theme://")) return callback({ path: "" });
@@ -2026,7 +2225,7 @@ function loadThemesFromDisk() {
   }
   return themes;
 }
-import_electron6.ipcMain.handle("themes:save", async (_event, theme) => {
+import_electron7.ipcMain.handle("themes:save", async (_event, theme) => {
   if (!theme.id) theme.id = slugify(theme.name || import_crypto.default.randomUUID());
   const themeFolder = import_path2.default.join(userThemesDir, theme.id);
   if (!import_fs2.default.existsSync(themeFolder)) import_fs2.default.mkdirSync(themeFolder, { recursive: true });
@@ -2153,8 +2352,8 @@ import_electron6.ipcMain.handle("themes:save", async (_event, theme) => {
   import_fs2.default.writeFileSync(import_path2.default.join(themeFolder, "theme.json"), JSON.stringify(finalTheme, null, 2));
   return true;
 });
-import_electron6.ipcMain.handle("themes:loadAll", () => loadThemesFromDisk());
-import_electron6.ipcMain.handle("fonts:list", () => {
+import_electron7.ipcMain.handle("themes:loadAll", () => loadThemesFromDisk());
+import_electron7.ipcMain.handle("fonts:list", () => {
   try {
     const devFontsDir = import_path2.default.join(__dirname, "../public/fonts");
     const prodFontsDir = import_path2.default.join(process.resourcesPath, "fonts");
@@ -2170,7 +2369,7 @@ import_electron6.ipcMain.handle("fonts:list", () => {
     return [];
   }
 });
-import_electron6.ipcMain.handle("theme:saveIcon", async (_event, args) => {
+import_electron7.ipcMain.handle("theme:saveIcon", async (_event, args) => {
   const { themeId, filename, buffer } = args;
   const themeIconDir = import_path2.default.join(userThemesDir, themeId, "icons");
   await import_fs2.default.promises.mkdir(themeIconDir, { recursive: true });
@@ -2178,7 +2377,7 @@ import_electron6.ipcMain.handle("theme:saveIcon", async (_event, args) => {
   await import_fs2.default.promises.writeFile(filePath, buffer);
   return `theme://${themeId}/icons/${filename}`;
 });
-import_electron6.ipcMain.handle("theme:saveLogo", async (_event, args) => {
+import_electron7.ipcMain.handle("theme:saveLogo", async (_event, args) => {
   const { themeId, filename, buffer } = args;
   const dir = import_path2.default.join(userThemesDir, themeId, "images");
   await import_fs2.default.promises.mkdir(dir, { recursive: true });
@@ -2186,7 +2385,7 @@ import_electron6.ipcMain.handle("theme:saveLogo", async (_event, args) => {
   await import_fs2.default.promises.writeFile(filePath, buffer);
   return `theme://${themeId}/images/${filename}`;
 });
-import_electron6.ipcMain.handle("theme:saveFont", async (_event, args) => {
+import_electron7.ipcMain.handle("theme:saveFont", async (_event, args) => {
   const { themeId, filename, buffer } = args;
   const dir = import_path2.default.join(userThemesDir, themeId, "fonts");
   await import_fs2.default.promises.mkdir(dir, { recursive: true });
@@ -2194,7 +2393,7 @@ import_electron6.ipcMain.handle("theme:saveFont", async (_event, args) => {
   await import_fs2.default.promises.writeFile(filePath, buffer);
   return `theme://${themeId}/fonts/${filename}`;
 });
-import_electron6.ipcMain.handle("themes:delete", async (_event, themeId) => {
+import_electron7.ipcMain.handle("themes:delete", async (_event, themeId) => {
   try {
     const themeFolder = import_path2.default.join(userThemesDir, themeId);
     if (!import_fs2.default.existsSync(themeFolder)) return { success: false, error: "Theme not found" };
@@ -2205,7 +2404,7 @@ import_electron6.ipcMain.handle("themes:delete", async (_event, themeId) => {
     return { success: false, error: String(err) };
   }
 });
-import_electron6.ipcMain.handle("languageFilter:load", () => {
+import_electron7.ipcMain.handle("languageFilter:load", () => {
   try {
     if (!import_fs2.default.existsSync(userLanguageFilterPath)) return null;
     const raw = import_fs2.default.readFileSync(userLanguageFilterPath, "utf8");
@@ -2221,7 +2420,7 @@ import_electron6.ipcMain.handle("languageFilter:load", () => {
     return null;
   }
 });
-import_electron6.ipcMain.handle("languageFilter:save", async (_event, settings) => {
+import_electron7.ipcMain.handle("languageFilter:save", async (_event, settings) => {
   try {
     const safe = {
       enable: !!settings.enable,
@@ -2236,7 +2435,7 @@ import_electron6.ipcMain.handle("languageFilter:save", async (_event, settings) 
     return { success: false, error: String(err) };
   }
 });
-import_electron6.ipcMain.handle("AntiCheat:load", () => {
+import_electron7.ipcMain.handle("AntiCheat:load", () => {
   try {
     if (!import_fs2.default.existsSync(userAntiCheatPath)) return null;
     const raw = import_fs2.default.readFileSync(userAntiCheatPath, "utf8");
@@ -2262,7 +2461,7 @@ import_electron6.ipcMain.handle("AntiCheat:load", () => {
     return null;
   }
 });
-import_electron6.ipcMain.handle("AntiCheat:save", async (_event, settings) => {
+import_electron7.ipcMain.handle("AntiCheat:save", async (_event, settings) => {
   try {
     const errors = [];
     if (settings.banIP && (!settings.banHours || settings.banHours <= 0)) errors.push("Please set the number of hours for IP bans.");
@@ -2297,7 +2496,7 @@ import_electron6.ipcMain.handle("AntiCheat:save", async (_event, settings) => {
     return { success: false, error: String(err) };
   }
 });
-import_electron6.ipcMain.handle("OtherStuff:load", () => {
+import_electron7.ipcMain.handle("OtherStuff:load", () => {
   try {
     if (!import_fs2.default.existsSync(userOtherStuffPath)) return null;
     const raw = import_fs2.default.readFileSync(userOtherStuffPath, "utf8");
@@ -2319,7 +2518,7 @@ import_electron6.ipcMain.handle("OtherStuff:load", () => {
     return null;
   }
 });
-import_electron6.ipcMain.handle("OtherStuff:save", async (_event, settings) => {
+import_electron7.ipcMain.handle("OtherStuff:save", async (_event, settings) => {
   try {
     const errors = [];
     if (settings.enableHP) {
@@ -2355,7 +2554,7 @@ import_electron6.ipcMain.handle("OtherStuff:save", async (_event, settings) => {
     return { success: false, error: String(err) };
   }
 });
-import_electron6.ipcMain.handle("rules:loadAll", () => {
+import_electron7.ipcMain.handle("rules:loadAll", () => {
   try {
     if (!import_fs2.default.existsSync(userRulesDir)) return [];
     const files = import_fs2.default.readdirSync(userRulesDir).filter((f) => f.endsWith(".json"));
@@ -2370,7 +2569,7 @@ import_electron6.ipcMain.handle("rules:loadAll", () => {
     return [];
   }
 });
-import_electron6.ipcMain.handle("rules:save", async (_event, rule) => {
+import_electron7.ipcMain.handle("rules:save", async (_event, rule) => {
   try {
     const fileName = `${String(rule.ruleName ?? "rule").replace(/\s+/g, "_")}_${Date.now()}.json`;
     const filePath = import_path2.default.join(userRulesDir, fileName);
@@ -2381,7 +2580,7 @@ import_electron6.ipcMain.handle("rules:save", async (_event, rule) => {
     return { success: false, error: String(err) };
   }
 });
-import_electron6.ipcMain.handle("rules:delete", async (_event, fileName) => {
+import_electron7.ipcMain.handle("rules:delete", async (_event, fileName) => {
   try {
     const filePath = import_path2.default.join(userRulesDir, fileName);
     if (!import_fs2.default.existsSync(filePath)) return { success: false, error: "File not found" };
@@ -2392,7 +2591,7 @@ import_electron6.ipcMain.handle("rules:delete", async (_event, fileName) => {
     return { success: false, error: String(err) };
   }
 });
-import_electron6.ipcMain.handle("apiServices:load", () => {
+import_electron7.ipcMain.handle("apiServices:load", () => {
   try {
     if (!import_fs2.default.existsSync(userApiServicesPath)) return null;
     const raw = import_fs2.default.readFileSync(userApiServicesPath, "utf8");
@@ -2402,7 +2601,7 @@ import_electron6.ipcMain.handle("apiServices:load", () => {
     return null;
   }
 });
-import_electron6.ipcMain.handle("apiServices:save", async (_event, settings) => {
+import_electron7.ipcMain.handle("apiServices:save", async (_event, settings) => {
   try {
     import_fs2.default.writeFileSync(userApiServicesPath, JSON.stringify(settings, null, 2), "utf8");
     return { success: true };
@@ -2411,7 +2610,7 @@ import_electron6.ipcMain.handle("apiServices:save", async (_event, settings) => 
     return { success: false, error: String(err) };
   }
 });
-import_electron6.ipcMain.handle("AdminUser:load", () => {
+import_electron7.ipcMain.handle("AdminUser:load", () => {
   try {
     if (!import_fs2.default.existsSync(userAdminUserPath)) {
       return null;
@@ -2429,7 +2628,7 @@ import_electron6.ipcMain.handle("AdminUser:load", () => {
     throw new Error("Failed to load Admin settings.");
   }
 });
-import_electron6.ipcMain.handle("AdminUser:save", async (_event, settings) => {
+import_electron7.ipcMain.handle("AdminUser:save", async (_event, settings) => {
   try {
     import_fs2.default.mkdirSync(userAdminUserDir, {
       recursive: true
@@ -2453,7 +2652,7 @@ import_electron6.ipcMain.handle("AdminUser:save", async (_event, settings) => {
     };
   }
 });
-import_electron6.ipcMain.handle("WhitelistUser:load", () => {
+import_electron7.ipcMain.handle("WhitelistUser:load", () => {
   try {
     if (!import_fs2.default.existsSync(userWhitelistUserPath)) {
       return null;
@@ -2471,7 +2670,7 @@ import_electron6.ipcMain.handle("WhitelistUser:load", () => {
     throw new Error("Failed to load Whitelist settings.");
   }
 });
-import_electron6.ipcMain.handle("WhitelistUser:save", async (_event, settings) => {
+import_electron7.ipcMain.handle("WhitelistUser:save", async (_event, settings) => {
   try {
     import_fs2.default.mkdirSync(userWhitelistUserDir, {
       recursive: true
@@ -2495,7 +2694,7 @@ import_electron6.ipcMain.handle("WhitelistUser:save", async (_event, settings) =
     };
   }
 });
-import_electron6.ipcMain.handle("serverMessages:load", () => {
+import_electron7.ipcMain.handle("serverMessages:load", () => {
   try {
     if (!import_fs2.default.existsSync(userserverMessagesPath)) {
       return [];
@@ -2521,7 +2720,7 @@ import_electron6.ipcMain.handle("serverMessages:load", () => {
     return [];
   }
 });
-import_electron6.ipcMain.handle("serverMessages:save", async (_event, settings) => {
+import_electron7.ipcMain.handle("serverMessages:save", async (_event, settings) => {
   try {
     const errors = [];
     for (const setting of settings) {
@@ -2547,7 +2746,7 @@ import_electron6.ipcMain.handle("serverMessages:save", async (_event, settings) 
 });
 var mainWindow = null;
 function createWindow() {
-  mainWindow = new import_electron6.BrowserWindow({
+  mainWindow = new import_electron7.BrowserWindow({
     width: 1280,
     height: 800,
     webPreferences: {
@@ -2564,7 +2763,7 @@ function createWindow() {
     mainWindow = null;
   });
 }
-import_electron6.app.whenReady().then(() => {
+import_electron7.app.whenReady().then(() => {
   migrateThemesOnStartup();
   registerThemeProtocol();
   registerInstallationHandlers();
@@ -2572,19 +2771,20 @@ import_electron6.app.whenReady().then(() => {
   registerRustServerHandlers(getInstallationStatus);
   registerServerConfigHandlers();
   registerServerProcessHandlers();
+  registerServerConsoleHandlers();
   createWindow();
-  import_electron6.app.on("activate", () => {
-    if (import_electron6.BrowserWindow.getAllWindows().length === 0) createWindow();
+  import_electron7.app.on("activate", () => {
+    if (import_electron7.BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
-import_electron6.app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") import_electron6.app.quit();
+import_electron7.app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") import_electron7.app.quit();
 });
-import_electron6.app.on("before-quit", (event) => {
+import_electron7.app.on("before-quit", (event) => {
   const status = getServerProcessStatus();
   if (status.state === "starting" || status.state === "running" || status.state === "stopping" || status.state === "restarting") {
     event.preventDefault();
-    import_electron6.dialog.showMessageBoxSync({
+    import_electron7.dialog.showMessageBoxSync({
       type: "warning",
       title: "Rust Server Manager",
       message: "A Rust server process is still active.",

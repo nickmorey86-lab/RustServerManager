@@ -114,3 +114,42 @@ import_electron.contextBridge.exposeInMainWorld("serverProcess", {
     };
   }
 });
+import_electron.contextBridge.exposeInMainWorld("serverConsole", {
+  getHistory: () => import_electron.ipcRenderer.invoke("serverconsole:history"),
+  clearHistory: () => import_electron.ipcRenderer.invoke("serverconsole:clear"),
+  executeCommand: (command) => import_electron.ipcRenderer.invoke(
+    "serverconsole:execute",
+    command
+  ),
+  sendChat: (message) => import_electron.ipcRenderer.invoke(
+    "serverconsole:chat",
+    message
+  ),
+  getRconStatus: () => import_electron.ipcRenderer.invoke("serverconsole:rconStatus"),
+  onOutput: (callback) => {
+    const listener = (_event, entry) => callback(entry);
+    import_electron.ipcRenderer.on(
+      "serverconsole:output",
+      listener
+    );
+    return () => {
+      import_electron.ipcRenderer.removeListener(
+        "serverconsole:output",
+        listener
+      );
+    };
+  },
+  onCleared: (callback) => {
+    const listener = () => callback();
+    import_electron.ipcRenderer.on(
+      "serverconsole:cleared",
+      listener
+    );
+    return () => {
+      import_electron.ipcRenderer.removeListener(
+        "serverconsole:cleared",
+        listener
+      );
+    };
+  }
+});

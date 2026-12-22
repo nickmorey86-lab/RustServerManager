@@ -1,10 +1,8 @@
-// Frontend/backend/serverProcessManager.ts
-
 import { BrowserWindow, ipcMain } from "electron";
 
 import {
     spawn,
-    type ChildProcessWithoutNullStreams
+    type ChildProcess
 } from "node:child_process";
 
 import fs from "node:fs";
@@ -20,6 +18,10 @@ import {
     sendRconCommand,
     sendRconCommandWithoutResponse
 } from "./serverRconManager";
+
+import {
+    addConsoleEntry
+} from "./serverConsoleManager";
 
 // -------------------------------------------------------
 // TYPES
@@ -55,7 +57,7 @@ type ProcessResult =
 // PROCESS STATE
 // -------------------------------------------------------
 
-let serverProcess: ChildProcessWithoutNullStreams | null = null;
+let serverProcess: ChildProcess | null = null;
 
 let currentState: ServerProcessState = "stopped";
 
@@ -74,6 +76,8 @@ let exitPromise: Promise<void> | null = null;
 let resolveExit: (() => void) | null = null;
 
 const SHUTDOWN_TIMEOUT = 90000;
+const RCON_STARTUP_TIMEOUT = 180000;
+const RCON_RETRY_INTERVAL = 3000;
 
 // -------------------------------------------------------
 // STATUS
@@ -218,6 +222,68 @@ function buildLaunchArguments(
 }
 
 // -------------------------------------------------------
+// NATIVE CONSOLE STARTUP MONITOR
+// -------------------------------------------------------
+
+async function waitForNativeServerReady(
+    child: ChildProcess
+): Promise<void> {
+
+    const started = Date.now();
+
+    while (serverProcess === child) {
+
+        if (Date.now() - started >= RCON_STARTUP_TIMEOUT) {
+
+            throw new Error(
+                "Rust did not become available through WebRCON within three minutes."
+            );
+        }
+
+        try {
+
+            await connectRcon();
+
+            if (serverProcess !== child) {
+                return;
+            }
+
+            const response = await sendRconCommand("status");
+
+            if (
+                typeof response.Message === "string" &&
+                response.Message.includes("hostname:")
+            ) {
+
+                updateStatus(
+                    "running",
+                    "Rust Dedicated Server is running. WebRCON connected."
+                );
+
+                return;
+            }
+
+        } catch (error) {
+
+            if (serverProcess !== child) {
+                return;
+            }
+
+            console.log(
+                "[RSM] Waiting for native Rust server WebRCON:",
+                error instanceof Error
+                    ? error.message
+                    : String(error)
+            );
+        }
+
+        await new Promise<void>(resolve => {
+            setTimeout(resolve, RCON_RETRY_INTERVAL);
+        });
+    }
+}
+
+// -------------------------------------------------------
 // START SERVER
 // -------------------------------------------------------
 
@@ -258,6 +324,10 @@ async function startServerInternal(): Promise<void> {
 
     const args = buildLaunchArguments(config);
 
+    const showNativeConsole =
+        process.platform === "win32" &&
+        config.showNativeConsole === true;
+
     disconnectRcon();
 
     expectedShutdown = false;
@@ -273,11 +343,13 @@ async function startServerInternal(): Promise<void> {
 
         cwd: installation.serverPath,
 
-        windowsHide: true,
+        windowsHide: !showNativeConsole,
 
         shell: false,
 
-        stdio: ["pipe", "pipe", "pipe"]
+        stdio: showNativeConsole
+            ? ["inherit", "inherit", "inherit"]
+            : ["pipe", "pipe", "pipe"]
 
     });
 
@@ -287,8 +359,12 @@ async function startServerInternal(): Promise<void> {
         resolveExit = resolve;
     });
 
-    child.stdout.setEncoding("utf8");
-    child.stderr.setEncoding("utf8");
+    if (!showNativeConsole) {
+
+        child.stdout?.setEncoding("utf8");
+        child.stderr?.setEncoding("utf8");
+
+    }
 
     // ---------------------------------------------------
     // CONSOLE OUTPUT
@@ -296,9 +372,14 @@ async function startServerInternal(): Promise<void> {
 
     let recentConsoleOutput = "";
 
-    const handleConsoleData = (data: string) => {
+    const handleConsoleData = (
+        data: string,
+        source: "stdout" | "stderr"
+    ) => {
 
         sendConsoleOutput(data);
+
+        addConsoleEntry(source, data);
 
         recentConsoleOutput =
             (recentConsoleOutput + data).slice(-4096);
@@ -335,15 +416,17 @@ async function startServerInternal(): Promise<void> {
         }
     };
 
-    child.stdout.on(
-        "data",
-        handleConsoleData
-    );
+    if (!showNativeConsole) {
 
-    child.stderr.on(
-        "data",
-        handleConsoleData
-    );
+        child.stdout?.on("data", (data: string) => {
+            handleConsoleData(data, "stdout");
+        });
+
+        child.stderr?.on("data", (data: string) => {
+            handleConsoleData(data, "stderr");
+        });
+
+    }
 
     // ---------------------------------------------------
     // PROCESS ERROR
@@ -437,8 +520,32 @@ async function startServerInternal(): Promise<void> {
 
         updateStatus(
             "starting",
-            "Rust process launched. Waiting for server startup."
+            showNativeConsole
+                ? "Rust launched with native console. Waiting for WebRCON..."
+                : "Rust process launched. Waiting for server startup."
         );
+
+        if (showNativeConsole) {
+
+            void waitForNativeServerReady(child).catch(error => {
+
+                if (serverProcess !== child) {
+                    return;
+                }
+
+                console.error(
+                    "[RSM] Native console startup monitoring:",
+                    error
+                );
+
+                updateStatus(
+                    "starting",
+                    "Rust is still active, but WebRCON readiness could not be confirmed."
+                );
+
+            });
+
+        }
 
     } catch (error) {
 

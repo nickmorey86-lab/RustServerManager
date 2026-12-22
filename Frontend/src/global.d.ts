@@ -48,6 +48,7 @@ interface ServerInfoIPCConfig {
     rconPassword: string;
     appPubIP: string;
     favListendpoint: string;
+    showNativeConsole: boolean;
 }
 
 type InstallationSaveResult =
@@ -71,6 +72,39 @@ type ServerInfoIPCResult =
         success: false;
         error: string;
     };
+
+    // -------------------------------------------------------
+// SERVER CONSOLE TYPES
+// -------------------------------------------------------
+
+export type ServerConsoleSource =
+    | "stdout"
+    | "stderr"
+    | "rcon"
+    | "system";
+
+export interface ServerConsoleEntry {
+    id: number;
+    timestamp: string;
+    source: ServerConsoleSource;
+    message: string;
+}
+
+export interface ServerRconStatus {
+    state:
+        | "disconnected"
+        | "connecting"
+        | "connected"
+        | "failed";
+    message: string;
+}
+
+type ServerConsoleResult = {
+    success: boolean;
+    response?: string;
+    error?: string;
+};
+
 
 // -------------------------------------------------------
 // SERVER PROCESS TYPES
@@ -104,6 +138,35 @@ type ServerProcessResult =
 
 declare global {
     interface Window {
+
+        serverConsole: {
+
+    getHistory: () =>
+        Promise<ServerConsoleEntry[]>;
+
+    clearHistory: () =>
+        Promise<{ success: boolean }>;
+
+    executeCommand: (
+        command: string
+    ) => Promise<ServerConsoleResult>;
+
+    sendChat: (
+        message: string
+    ) => Promise<ServerConsoleResult>;
+
+    getRconStatus: () =>
+        Promise<ServerRconStatus>;
+
+    onOutput: (
+        callback: (entry: ServerConsoleEntry) => void
+    ) => () => void;
+
+    onCleared: (
+        callback: () => void
+    ) => () => void;
+
+};
         serverProcess: {
 
             getStatus: () =>
