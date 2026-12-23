@@ -153,17 +153,13 @@ export function AdminWhitelist() {
         const duplicate = adminSettings.entries.some(
             (existing) =>
                 existing.id !== user.id &&
-                (
-                    existing.steamID === user.steamID ||
-                    existing.username.toLowerCase() ===
-                    user.username.toLowerCase()
-                )
+                existing.steamID === user.steamID
         );
 
         if (duplicate) {
 
             setWarningMessage(
-                "An administrator with this Steam ID or username already exists."
+                "An administrator with this Steam ID already exists."
             );
 
             return;
@@ -408,58 +404,58 @@ export function AdminWhitelist() {
 
     const handleSaveWhitelistSettings = async () => {
 
-    if (saving) return;
-    if (whitelistSettings.enable) {
+        if (saving) return;
+        if (whitelistSettings.enable) {
 
-        const missing: string[] = [];
+            const missing: string[] = [];
 
-        if (!whitelistSettings.kickReason.trim()) {missing.push("Kick Reason");}
+            if (!whitelistSettings.kickReason.trim()) { missing.push("Kick Reason"); }
 
-        if (whitelistSettings.entries.length === 0) {missing.push("At least one whitelisted player");}
+            if (whitelistSettings.entries.length === 0) { missing.push("At least one whitelisted player"); }
 
-        if (missing.length > 0) {
+            if (missing.length > 0) {
 
-            setErrorMessage(`Cannot enable whitelist. Missing required fields:\n- ${missing.join("\n- ")}`);
+                setErrorMessage(`Cannot enable whitelist. Missing required fields:\n- ${missing.join("\n- ")}`);
 
-            return;
+                return;
+            }
+
         }
 
-    }
+        setSaving(true);
 
-    setSaving(true);
+        try {
 
-    try {
+            const result = await saveWhitelistUser(whitelistSettings);
 
-        const result = await saveWhitelistUser(whitelistSettings);
+            if (!result.success) {
+                throw new Error(
+                    result.error ?? "Failed to save whitelist settings."
+                );
+            }
 
-        if (!result.success) {
-            throw new Error(
-                result.error ?? "Failed to save whitelist settings."
+            setSaveMessage("Whitelist settings saved successfully.");
+
+        } catch (err) {
+
+            console.error(
+                "Failed to save Whitelist settings:",
+                err
             );
+
+            setErrorMessage(
+                err instanceof Error
+                    ? err.message
+                    : "Failed to save whitelist settings."
+            );
+
+        } finally {
+
+            setSaving(false);
+
         }
 
-        setSaveMessage("Whitelist settings saved successfully.");
-
-    } catch (err) {
-
-        console.error(
-            "Failed to save Whitelist settings:",
-            err
-        );
-
-        setErrorMessage(
-            err instanceof Error
-                ? err.message
-                : "Failed to save whitelist settings."
-        );
-
-    } finally {
-
-        setSaving(false);
-
-    }
-
-};
+    };
 
     return (
 
@@ -492,6 +488,8 @@ export function AdminWhitelist() {
                         <tr>
                             <th>Steam ID</th>
                             <th style={{ textAlign: "center" }}>Username</th>
+                            <th style={{ textAlign: "center" }}>Role</th>
+                            <th style={{ textAlign: "center" }}>Reason</th>
                             <th style={{ textAlign: "center" }}>Edit</th>
                             <th style={{ textAlign: "center" }}>Delete</th>
                         </tr>
@@ -504,6 +502,8 @@ export function AdminWhitelist() {
                             <tr key={user.id}>
                                 <td>{user.steamID}</td>
                                 <td style={{ textAlign: "center" }}>{user.username}</td>
+                                <td style={{ textAlign: "center" }}>{user.role === "owner" ? "Owner" : "Moderator"}</td>
+                                <td style={{ textAlign: "center" }}>{user.reason || "—"}</td>
                                 <td style={{ textAlign: "center" }}>
                                     <button
                                         type="button"
@@ -539,7 +539,7 @@ export function AdminWhitelist() {
                         {adminSettings.entries.length === 0 && (
 
                             <tr>
-                                <td colSpan={3}>
+                                <td colSpan={6}>
                                     No administrators added.
                                 </td>
                             </tr>
@@ -577,27 +577,27 @@ export function AdminWhitelist() {
                         </label>
 
                     </div>
-                        {whitelistSettings.enable && (
-                    <div className="rsm-field">
+                    {whitelistSettings.enable && (
+                        <div className="rsm-field">
 
 
-                        <label>
-                            Kick Reason
-                        </label>
+                            <label>
+                                Kick Reason
+                            </label>
 
-                        <input
-                            id="whitelist-kick-reason"
-                            type="text"
-                            value={whitelistSettings.kickReason}
-                            disabled={saving}
-                            onChange={(e) =>
-                                setWhitelistSettings((current) => ({
-                                    ...current,
-                                    kickReason: e.target.value
-                                }))
-                            }
-                        />
-                    </div>
+                            <input
+                                id="whitelist-kick-reason"
+                                type="text"
+                                value={whitelistSettings.kickReason}
+                                disabled={saving}
+                                onChange={(e) =>
+                                    setWhitelistSettings((current) => ({
+                                        ...current,
+                                        kickReason: e.target.value
+                                    }))
+                                }
+                            />
+                        </div>
 
                     )}
                     <div className="rsm-topper">
@@ -615,95 +615,95 @@ export function AdminWhitelist() {
                 </div>
             </section>
             {whitelistSettings.enable && (
-            <section className="rsm-section">
-                <div className="rsm-topper">
-                    <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={openAddWhitelist}
-                        disabled={saving}
-                    >
-                        Add Player
-                    </button>
+                <section className="rsm-section">
+                    <div className="rsm-topper">
+                        <button
+                            type="button"
+                            className="btn btn-primary"
+                            onClick={openAddWhitelist}
+                            disabled={saving}
+                        >
+                            Add Player
+                        </button>
 
-                </div>
-            </section>
+                    </div>
+                </section>
             )}
-             {whitelistSettings.enable && (
-            <section className="rsm-section">
+            {whitelistSettings.enable && (
+                <section className="rsm-section">
 
-                <div className="rsm-section-header">
-                    Whitelisted Players
-                </div>
+                    <div className="rsm-section-header">
+                        Whitelisted Players
+                    </div>
 
-                <table className="rsm-table">
+                    <table className="rsm-table">
 
-                    <thead>
-                        <tr>
-                            <th>Steam ID</th>
-                            <th>Username</th>
-                            <th>Edit</th>
-                            <th>Delete</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-
-                        {whitelistSettings.entries.map((user) => (
-
-                            <tr key={user.id}>
-
-                                <td>{user.steamID}</td>
-
-                                <td>{user.username}</td>
-
-                                <td>
-
-                                    <button
-                                        type="button"
-                                        className="btn btn-primary"
-                                        disabled={saving}
-                                        onClick={() =>
-                                            openEditWhitelist(user)
-                                        }
-                                    >
-                                        Edit
-                                    </button>
-                                </td>
-                                <td>
-
-                                    <button
-                                        type="button"
-                                        className="btn btn-del"
-                                        disabled={saving}
-                                        onClick={() =>
-                                            requestDeleteWhitelist(user)
-                                        }
-                                    >
-                                        Delete
-                                    </button>
-
-                                </td>
-
-                            </tr>
-
-                        ))}
-
-                        {whitelistSettings.entries.length === 0 && (
-
+                        <thead>
                             <tr>
-                                <td colSpan={3}>
-                                    No whitelisted players added.
-                                </td>
+                                <th>Steam ID</th>
+                                <th>Username</th>
+                                <th>Edit</th>
+                                <th>Delete</th>
                             </tr>
+                        </thead>
 
-                        )}
+                        <tbody>
 
-                    </tbody>
+                            {whitelistSettings.entries.map((user) => (
 
-                </table>
+                                <tr key={user.id}>
 
-            </section>
+                                    <td>{user.steamID}</td>
+
+                                    <td>{user.username}</td>
+
+                                    <td>
+
+                                        <button
+                                            type="button"
+                                            className="btn btn-primary"
+                                            disabled={saving}
+                                            onClick={() =>
+                                                openEditWhitelist(user)
+                                            }
+                                        >
+                                            Edit
+                                        </button>
+                                    </td>
+                                    <td>
+
+                                        <button
+                                            type="button"
+                                            className="btn btn-del"
+                                            disabled={saving}
+                                            onClick={() =>
+                                                requestDeleteWhitelist(user)
+                                            }
+                                        >
+                                            Delete
+                                        </button>
+
+                                    </td>
+
+                                </tr>
+
+                            ))}
+
+                            {whitelistSettings.entries.length === 0 && (
+
+                                <tr>
+                                    <td colSpan={3}>
+                                        No whitelisted players added.
+                                    </td>
+                                </tr>
+
+                            )}
+
+                        </tbody>
+
+                    </table>
+
+                </section>
             )}
 
 

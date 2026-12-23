@@ -16,6 +16,9 @@ import {
 import {
   registerServerConsoleHandlers
 } from "./backend/serverConsoleManager";
+import {
+    loadServerAdmins
+} from "./backend/serverAdminManager";
 
 
 const isDev = !app.isPackaged;
@@ -822,28 +825,21 @@ ipcMain.handle("apiServices:save", async (_event, settings: unknown) => {
 // -------------------------------------------------------
 
 ipcMain.handle("AdminUser:load", () => {
-  try {
-    if (!fs.existsSync(userAdminUserPath)) {
-      return null;
+
+    try {
+
+        return loadServerAdmins();
+
+    } catch (error) {
+
+        console.error(
+            "[RSM] Failed to load Rust administrators:",
+            error
+        );
+
+        throw error;
     }
-
-    const raw = fs.readFileSync(
-      userAdminUserPath,
-      "utf8"
-    );
-
-    return JSON.parse(raw);
-
-  } catch (err) {
-    console.error(
-      "Failed to load Admin settings:",
-      err
-    );
-
-    throw new Error("Failed to load Admin settings.");
-  }
 });
-
 
 // -------------------------------------------------------
 // Admin: Save

@@ -2195,6 +2195,68 @@ function registerServerProcessHandlers() {
   );
 }
 
+// backend/serverAdminManager.ts
+var import_node_fs5 = __toESM(require("node:fs"));
+var import_node_path5 = __toESM(require("node:path"));
+function getUsersCfgPath() {
+  const installation = getInstallationStatus();
+  if (!installation.configured || !installation.rustInstalled) {
+    throw new Error(
+      "Rust Dedicated Server must be installed before managing administrators."
+    );
+  }
+  const config = getServerLaunchConfig();
+  return import_node_path5.default.join(
+    installation.serverPath,
+    "server",
+    config.identity,
+    "cfg",
+    "users.cfg"
+  );
+}
+function parseAdminLine(line) {
+  const match = line.match(
+    /^\s*(ownerid|moderatorid)\s+(\d{17})\s+"((?:\\.|[^"\\])*)"(?:\s+"((?:\\.|[^"\\])*)")?\s*$/i
+  );
+  if (!match) {
+    return null;
+  }
+  const role = match[1].toLowerCase() === "ownerid" ? "owner" : "moderator";
+  return {
+    id: match[2],
+    steamID: match[2],
+    username: match[3],
+    role,
+    reason: match[4] ?? ""
+  };
+}
+function loadServerAdmins() {
+  const filePath = getUsersCfgPath();
+  if (!import_node_fs5.default.existsSync(filePath)) {
+    return {
+      entries: []
+    };
+  }
+  const content = import_node_fs5.default.readFileSync(
+    filePath,
+    "utf8"
+  );
+  const entries = [];
+  for (const line of content.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) {
+      continue;
+    }
+    const admin = parseAdminLine(line);
+    if (admin) {
+      entries.push(admin);
+    }
+  }
+  return {
+    entries
+  };
+}
+
 // electron.ts
 var isDev = !import_electron7.app.isPackaged;
 var consolidatedDataRoot = import_path2.default.join(import_electron7.app.getAppPath(), "app-data", "RustServerManager");
@@ -2789,20 +2851,13 @@ import_electron7.ipcMain.handle("apiServices:save", async (_event, settings) => 
 });
 import_electron7.ipcMain.handle("AdminUser:load", () => {
   try {
-    if (!import_fs2.default.existsSync(userAdminUserPath)) {
-      return null;
-    }
-    const raw = import_fs2.default.readFileSync(
-      userAdminUserPath,
-      "utf8"
-    );
-    return JSON.parse(raw);
-  } catch (err) {
+    return loadServerAdmins();
+  } catch (error) {
     console.error(
-      "Failed to load Admin settings:",
-      err
+      "[RSM] Failed to load Rust administrators:",
+      error
     );
-    throw new Error("Failed to load Admin settings.");
+    throw error;
   }
 });
 import_electron7.ipcMain.handle("AdminUser:save", async (_event, settings) => {

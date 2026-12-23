@@ -1,5 +1,6 @@
 import "./console.css";
-
+import type { ServerProcessStatus } from "../../global";
+import type { Server } from "../../types";
 import {
   useEffect,
   useRef,
@@ -9,6 +10,17 @@ import {
 // -------------------------------------------------------
 // TYPES
 // -------------------------------------------------------
+
+interface ServerProps {
+  servers: Server[];
+
+  onStartServer: (id: number) => void;
+  onStopServer: (id: number) => void;
+  onRestartServer: (id: number) => void;
+
+  processStatus: ServerProcessStatus | null;
+  processBusy: boolean;
+}
 
 type ConsoleEntry = {
   id: number;
@@ -56,7 +68,15 @@ const MAX_DISPLAY_ENTRIES = 5000;
 // COMPONENT
 // -------------------------------------------------------
 
-export function Console() {
+export function Console({
+  servers,
+  onStartServer,
+  onStopServer,
+  onRestartServer,
+  processStatus,
+  processBusy
+}: ServerProps) {
+
 
   const [logs, setLogs] = useState<ConsoleEntry[]>([]);
 
@@ -718,7 +738,7 @@ export function Console() {
                 {formatUptime(statistics?.Uptime)}
               </span>
             </div>
-            
+
             <div className="console-stat">
               <span className="console-stat-label">
                 System Memory
@@ -820,14 +840,93 @@ export function Console() {
         </div>
       </section>
 
-      {feedback && (
+      <section className="rsm-footer">
 
-        <div className="console-feedback" role="alert">
-          {feedback}
-        </div>
+        {servers.map(server => {
 
-      )}
+          const state =
+            processStatus?.state ?? "stopped";
 
-    </div>
+          const isStopped =
+            state === "stopped" ||
+            state === "failed";
+
+          const isRunning =
+            state === "running";
+
+          const canStart =
+            isStopped && !processBusy;
+
+          const canStop =
+            isRunning && !processBusy;
+
+          const canRestart =
+            isRunning && !processBusy;
+
+          return (
+
+            <div
+              key={server.id}
+              className="console-server-actions"
+            >
+
+              {isStopped ? (
+
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={!canStart}
+                  onClick={() =>
+                    onStartServer(server.id)
+                  }
+                >
+                  Start server
+                </button>
+
+              ) : (
+
+                <button
+                  type="button"
+                  className="btn btn-del"
+                  disabled={!canStop}
+                  onClick={() =>
+                    onStopServer(server.id)
+                  }
+                >
+                  Stop server
+                </button>
+
+              )}
+
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={!canRestart}
+                onClick={() =>
+                  onRestartServer(server.id)
+                }
+              >
+                Restart server
+              </button>
+
+            </div>
+
+          );
+        })}
+
+      </section>
+
+      {
+        feedback && (
+
+          <div className="console-feedback" role="alert">
+            {feedback}
+          </div>
+
+        )
+      }
+
+
+    </div >
   );
 }

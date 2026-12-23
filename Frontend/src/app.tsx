@@ -36,7 +36,7 @@ export default function App() {
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const showServerError = useCallback((message: string) => {
     setErrorMessage(message);
-}, []);
+  }, []);
 
 
   useEffect(() => {
@@ -149,7 +149,16 @@ export default function App() {
           {activePage === "oxideinstaller" && <OxideInstaller />}
           {activePage === "pluginmanager" && <PluginManager />}
           {activePage === "serverinstaller" && <ServerInstaller />}
-          {activePage === "console" && <Console />}
+          {activePage === "console" && (
+            <Console
+              servers={servers}
+              onStartServer={() => void handleServerAction("start")}
+              onStopServer={() => void handleServerAction("stop")}
+              onRestartServer={() => void handleServerAction("restart")}
+              processStatus={processStatus}
+              processBusy={processBusy}
+            />
+          )}
           {activePage === "settings" && <Settings />}
         </div>
 

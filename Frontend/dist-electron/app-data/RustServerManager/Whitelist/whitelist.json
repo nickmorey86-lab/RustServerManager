@@ -1,11 +1,5 @@
 {
   "enable": true,
   "kickReason": "test kick reason",
-  "entries": [
-    {
-      "id": "b76371ba-89ca-4a7b-a6e6-73ba61a9e2c3",
-      "steamID": "12345678901234567",
-      "username": "test"
-    }
-  ]
+  "entries": []
 }

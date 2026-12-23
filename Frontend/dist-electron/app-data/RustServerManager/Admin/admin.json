@@ -1,19 +1,3 @@
 {
-  "entries": [
-    {
-      "id": "d90d0623-0b47-4c96-b80f-767f72ccc24d",
-      "steamID": "12345678901234567",
-      "username": "TEST"
-    },
-    {
-      "id": "ba2e037d-8564-4423-8e5c-eb9f34452354",
-      "steamID": "12345678901234568",
-      "username": "test 2"
-    },
-    {
-      "id": "be54fd98-3a58-4b55-b27c-e4f9d471243e",
-      "steamID": "78945612307894561",
-      "username": "test 3"
-    }
-  ]
+  "entries": []
 }

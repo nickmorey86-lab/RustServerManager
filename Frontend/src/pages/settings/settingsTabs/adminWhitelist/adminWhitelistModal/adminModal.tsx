@@ -13,6 +13,8 @@ const createEmptyAdmin = (): AdminUser => ({
     id: crypto.randomUUID(),
     steamID: "",
     username: "",
+    role: "moderator",
+    reason: "",
 });
 
 export function EditAdminModal({
@@ -23,7 +25,7 @@ export function EditAdminModal({
 
     const [admin, setAdmin] = useState<AdminUser>(() => initialUser ?? createEmptyAdmin());
 
-    const [validationError, setValidationError] =useState<string | null>(null);
+    const [validationError, setValidationError] = useState<string | null>(null);
 
     useEffect(() => {
 
@@ -48,8 +50,8 @@ export function EditAdminModal({
         const username = admin.username.trim();
         const missing: string[] = [];
 
-        if (!steamID) {missing.push("Steam ID");}
-        if (!username) {missing.push("Username");}
+        if (!steamID) { missing.push("Steam ID"); }
+        if (!username) { missing.push("Username"); }
         if (missing.length > 0) {
             return (
                 "Cannot save admin. Missing required fields:\n- " +
@@ -78,6 +80,7 @@ export function EditAdminModal({
             ...admin,
             steamID: admin.steamID.trim(),
             username: admin.username.trim(),
+            reason: admin.reason.trim(),
         };
         onSave(updatedAdmin);
 
@@ -101,6 +104,32 @@ export function EditAdminModal({
                     </div>
 
                     <div className="adminwhitelist-grid">
+                        <div className="rsm-field">
+
+                            <label htmlFor="admin-role">
+                                Role
+                            </label>
+
+                            <select
+                                id="admin-role"
+                                value={admin.role}
+                                onChange={(event) =>
+                                    update({
+                                        role: event.target.value as AdminUser["role"]
+                                    })
+                                }
+                            >
+                                <option value="moderator">
+                                    Moderator
+                                </option>
+
+                                <option value="owner">
+                                    Owner (Admin)
+                                </option>
+                            </select>
+
+                        </div>
+
                         <div className="rsm-field">
                             <label>Steam ID</label>
                             <div className="rsm-field">
@@ -132,6 +161,25 @@ export function EditAdminModal({
                                 />
 
                             </div>
+                        </div>
+                        <div className="rsm-field">
+
+                            <label htmlFor="admin-reason">
+                                Reason / Note (Optional)
+                            </label>
+
+                            <input
+                                id="admin-reason"
+                                type="text"
+                                value={admin.reason}
+                                placeholder="e.g. Server Owner"
+                                onChange={(event) =>
+                                    update({
+                                        reason: event.target.value
+                                    })
+                                }
+                            />
+
                         </div>
                     </div>
                 </section>
