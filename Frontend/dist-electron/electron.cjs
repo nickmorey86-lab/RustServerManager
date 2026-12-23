@@ -1631,6 +1631,72 @@ function getServerProcessStatus() {
     message: statusMessage
   };
 }
+function isRustDedicatedRunning() {
+  if (process.platform !== "win32") {
+    throw new Error(
+      "External Rust process detection is currently supported on Windows only."
+    );
+  }
+  try {
+    const script = `
+    $ErrorActionPreference = 'Stop'
+
+    $processes = @(
+        Get-CimInstance Win32_Process -Filter "Name = 'RustDedicated.exe'"
+    )
+
+    if ($processes.Count -gt 0) {
+        Write-Output "RUNNING"
+    } else {
+        Write-Output "STOPPED"
+    }
+`;
+    const output = (0, import_node_child_process3.execFileSync)(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        script
+      ],
+      {
+        encoding: "utf8",
+        windowsHide: true,
+        timeout: 8e3
+      }
+    );
+    const result = output.trim();
+    if (result === "RUNNING") {
+      return true;
+    }
+    if (result === "STOPPED") {
+      return false;
+    }
+    throw new Error(
+      "Unexpected response from Rust process detection."
+    );
+  } catch (error) {
+    console.error(
+      "[RSM] Rust process detection failed:",
+      error
+    );
+    throw new Error(
+      "Unable to verify whether Rust Dedicated Server is running. Administrator file modifications have been blocked."
+    );
+  }
+}
+function assertServerStoppedForFileEditing() {
+  if (operationInProgress || serverProcess !== null || currentState !== "stopped") {
+    throw new Error(
+      "Rust must be completely stopped before modifying server configuration files. Stop the server and wait for shutdown to complete before trying again."
+    );
+  }
+  if (isRustDedicatedRunning()) {
+    throw new Error(
+      "RustDedicated.exe is currently running on this computer. Stop the Rust server before modifying users.cfg."
+    );
+  }
+}
 function broadcast(channel, payload) {
   for (const window of import_electron6.BrowserWindow.getAllWindows()) {
     if (!window.isDestroyed()) {
@@ -2198,6 +2264,21 @@ function registerServerProcessHandlers() {
 // backend/serverAdminManager.ts
 var import_node_fs5 = __toESM(require("node:fs"));
 var import_node_path5 = __toESM(require("node:path"));
+var import_node_crypto3 = require("node:crypto");
+function calculateRevision(content) {
+  return (0, import_node_crypto3.createHash)("sha256").update(content).digest("hex");
+}
+function readUsersCfg() {
+  const filePath = getUsersCfgPath();
+  try {
+    return import_node_fs5.default.readFileSync(filePath, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      return "";
+    }
+    throw error;
+  }
+}
 function getUsersCfgPath() {
   const installation = getInstallationStatus();
   if (!installation.configured || !installation.rustInstalled) {
@@ -2216,31 +2297,60 @@ function getUsersCfgPath() {
 }
 function parseAdminLine(line) {
   const match = line.match(
-    /^\s*(ownerid|moderatorid)\s+(\d{17})\s+"((?:\\.|[^"\\])*)"(?:\s+"((?:\\.|[^"\\])*)")?\s*$/i
+    /^\s*(ownerid|moderatorid)\s+(\d{17})(?:\s+("[^"\r\n]*"|[^\s"]+))?(?:\s+("[^"\r\n]*"|[^\s"]+))?\s*$/i
   );
   if (!match) {
     return null;
   }
   const role = match[1].toLowerCase() === "ownerid" ? "owner" : "moderator";
+  const unquote = (value) => {
+    if (!value) {
+      return "";
+    }
+    if (value.startsWith('"') && value.endsWith('"')) {
+      return value.slice(1, -1);
+    }
+    return value;
+  };
+  const steamID = match[2];
   return {
-    id: match[2],
-    steamID: match[2],
-    username: match[3],
+    id: steamID,
+    steamID,
+    username: unquote(match[3]),
     role,
-    reason: match[4] ?? ""
+    reason: unquote(match[4])
   };
 }
-function loadServerAdmins() {
-  const filePath = getUsersCfgPath();
-  if (!import_node_fs5.default.existsSync(filePath)) {
-    return {
-      entries: []
-    };
+function assertValidAdminEntries(content) {
+  const seen = /* @__PURE__ */ new Set();
+  const lines = content.split(/\r?\n/);
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#") || trimmed.startsWith("//")) {
+      continue;
+    }
+    const isAdminEntry = /^(ownerid|moderatorid)(?:\s|$)/i.test(trimmed);
+    if (!isAdminEntry) {
+      continue;
+    }
+    const admin = parseAdminLine(line);
+    if (!admin) {
+      throw new Error(
+        `Cannot safely interpret administrator entry on line ${index + 1} of users.cfg. Please correct the entry manually before saving.`
+      );
+    }
+    if (seen.has(admin.steamID)) {
+      throw new Error(
+        `Duplicate administrator SteamID ${admin.steamID} found in users.cfg. Please resolve the duplicate before saving.`
+      );
+    }
+    seen.add(admin.steamID);
   }
-  const content = import_node_fs5.default.readFileSync(
-    filePath,
-    "utf8"
-  );
+}
+function loadServerAdmins() {
+  const content = readUsersCfg();
+  assertValidAdminEntries(content);
   const entries = [];
   for (const line of content.split(/\r?\n/)) {
     const trimmed = line.trim();
@@ -2253,8 +2363,187 @@ function loadServerAdmins() {
     }
   }
   return {
-    entries
+    entries,
+    revision: calculateRevision(content)
   };
+}
+function validateAdmin(admin) {
+  if (!admin || typeof admin !== "object") {
+    throw new Error("Invalid administrator.");
+  }
+  const steamID = admin.steamID?.trim();
+  const username = admin.username?.trim();
+  const reason = admin.reason?.trim() ?? "";
+  if (!/^\d{17}$/.test(steamID ?? "")) {
+    throw new Error(
+      "SteamID must contain exactly 17 digits."
+    );
+  }
+  if (!username) {
+    throw new Error(
+      "Please enter an administrator username."
+    );
+  }
+  if (admin.role !== "owner" && admin.role !== "moderator") {
+    throw new Error(
+      "Please select Owner or Moderator."
+    );
+  }
+  for (const value of [username, reason]) {
+    if (/["\\\r\n]/.test(value)) {
+      throw new Error(
+        "Username and Reason cannot contain quotes, backslashes or line breaks."
+      );
+    }
+  }
+  return {
+    id: steamID,
+    steamID,
+    username,
+    role: admin.role,
+    reason
+  };
+}
+function formatAdminLine(admin) {
+  const command = admin.role === "owner" ? "ownerid" : "moderatorid";
+  return `${command} ${admin.steamID} "${admin.username}" "${admin.reason}"`;
+}
+function writeUsersCfg(content, expectedRevision) {
+  assertServerStoppedForFileEditing();
+  const filePath = getUsersCfgPath();
+  const currentContent = readUsersCfg();
+  const currentRevision = calculateRevision(currentContent);
+  if (currentRevision !== expectedRevision) {
+    throw new Error(
+      "users.cfg has changed since the Admin list was loaded. Refresh the list before saving."
+    );
+  }
+  const directory = import_node_path5.default.dirname(filePath);
+  import_node_fs5.default.mkdirSync(directory, {
+    recursive: true
+  });
+  const temporaryPath = `${filePath}.rsm-tmp`;
+  try {
+    import_node_fs5.default.writeFileSync(
+      temporaryPath,
+      content,
+      "utf8"
+    );
+    assertServerStoppedForFileEditing();
+    if (calculateRevision(readUsersCfg()) !== expectedRevision) {
+      throw new Error(
+        "users.cfg changed during the save. Nothing was overwritten."
+      );
+    }
+    import_node_fs5.default.renameSync(
+      temporaryPath,
+      filePath
+    );
+  } finally {
+    if (import_node_fs5.default.existsSync(temporaryPath)) {
+      import_node_fs5.default.unlinkSync(temporaryPath);
+    }
+  }
+}
+function addServerAdmin(input, expectedRevision) {
+  assertServerStoppedForFileEditing();
+  const admin = validateAdmin(input);
+  const content = readUsersCfg();
+  assertValidAdminEntries(content);
+  if (calculateRevision(content) !== expectedRevision) {
+    throw new Error(
+      "users.cfg has changed. Refresh before saving."
+    );
+  }
+  const lines = content.split(/\r?\n/);
+  for (const line of lines) {
+    const existing = parseAdminLine(line);
+    if (existing?.steamID === admin.steamID) {
+      throw new Error(
+        "An administrator with this SteamID already exists."
+      );
+    }
+  }
+  const newline = content.includes("\r\n") ? "\r\n" : "\n";
+  const updated = content.replace(/\s*$/, "") + (content.trim() ? newline : "") + formatAdminLine(admin) + newline;
+  writeUsersCfg(updated, expectedRevision);
+  return loadServerAdmins();
+}
+function updateServerAdmin(originalSteamID, input, expectedRevision) {
+  assertServerStoppedForFileEditing();
+  const admin = validateAdmin(input);
+  const content = readUsersCfg();
+  assertValidAdminEntries(content);
+  if (calculateRevision(content) !== expectedRevision) {
+    throw new Error(
+      "users.cfg has changed. Refresh before saving."
+    );
+  }
+  const lines = content.split(/\r?\n/);
+  let found = false;
+  const updatedLines = lines.map((line) => {
+    const existing = parseAdminLine(line);
+    if (!existing) {
+      return line;
+    }
+    if (existing.steamID === admin.steamID && existing.steamID !== originalSteamID) {
+      throw new Error(
+        "Another administrator already uses that SteamID."
+      );
+    }
+    if (existing.steamID !== originalSteamID) {
+      return line;
+    }
+    if (found) {
+      throw new Error(
+        "Duplicate administrator records were found. Please correct users.cfg manually."
+      );
+    }
+    found = true;
+    return formatAdminLine(admin);
+  });
+  if (!found) {
+    throw new Error(
+      "The original administrator could not be found."
+    );
+  }
+  const newline = content.includes("\r\n") ? "\r\n" : "\n";
+  writeUsersCfg(
+    updatedLines.join(newline),
+    expectedRevision
+  );
+  return loadServerAdmins();
+}
+function removeServerAdmin(steamID, expectedRevision) {
+  assertServerStoppedForFileEditing();
+  const content = readUsersCfg();
+  assertValidAdminEntries(content);
+  if (calculateRevision(content) !== expectedRevision) {
+    throw new Error(
+      "users.cfg has changed. Refresh before deleting."
+    );
+  }
+  const lines = content.split(/\r?\n/);
+  let removed = 0;
+  const remaining = lines.filter((line) => {
+    const existing = parseAdminLine(line);
+    if (existing?.steamID === steamID) {
+      removed++;
+      return false;
+    }
+    return true;
+  });
+  if (removed !== 1) {
+    throw new Error(
+      removed === 0 ? "Administrator could not be found." : "Duplicate administrator records were found. Please correct users.cfg manually."
+    );
+  }
+  const newline = content.includes("\r\n") ? "\r\n" : "\n";
+  writeUsersCfg(
+    remaining.join(newline),
+    expectedRevision
+  );
+  return loadServerAdmins();
 }
 
 // electron.ts
@@ -2860,30 +3149,79 @@ import_electron7.ipcMain.handle("AdminUser:load", () => {
     throw error;
   }
 });
-import_electron7.ipcMain.handle("AdminUser:save", async (_event, settings) => {
-  try {
-    import_fs2.default.mkdirSync(userAdminUserDir, {
-      recursive: true
-    });
-    import_fs2.default.writeFileSync(
-      userAdminUserPath,
-      JSON.stringify(settings, null, 2),
-      "utf8"
-    );
-    return {
-      success: true
-    };
-  } catch (err) {
-    console.error(
-      "Failed to save Admin settings:",
-      err
-    );
-    return {
-      success: false,
-      error: String(err)
-    };
+import_electron7.ipcMain.handle(
+  "AdminUser:add",
+  (_event, user, revision2) => {
+    try {
+      const settings = addServerAdmin(
+        user,
+        revision2
+      );
+      return {
+        success: true,
+        settings
+      };
+    } catch (error) {
+      console.error(
+        "[RSM] Failed to add administrator:",
+        error
+      );
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : String(error)
+      };
+    }
   }
-});
+);
+import_electron7.ipcMain.handle(
+  "AdminUser:update",
+  (_event, originalSteamID, user, revision2) => {
+    try {
+      const settings = updateServerAdmin(
+        originalSteamID,
+        user,
+        revision2
+      );
+      return {
+        success: true,
+        settings
+      };
+    } catch (error) {
+      console.error(
+        "[RSM] Failed to update administrator:",
+        error
+      );
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : String(error)
+      };
+    }
+  }
+);
+import_electron7.ipcMain.handle(
+  "AdminUser:remove",
+  (_event, steamID, revision2) => {
+    try {
+      const settings = removeServerAdmin(
+        steamID,
+        revision2
+      );
+      return {
+        success: true,
+        settings
+      };
+    } catch (error) {
+      console.error(
+        "[RSM] Failed to remove administrator:",
+        error
+      );
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : String(error)
+      };
+    }
+  }
+);
 import_electron7.ipcMain.handle("WhitelistUser:load", () => {
   try {
     if (!import_fs2.default.existsSync(userWhitelistUserPath)) {

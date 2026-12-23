@@ -1,4 +1,5 @@
 import type {
+    AdminUser,
     AdminSettings
 } from "../pages/settings/settingsTabs/adminWhitelist/adminWhitelistModal/adminType";
 
@@ -11,14 +12,57 @@ type SaveResult = {
     error?: string;
 };
 
+
 type SettingsBridge<T> = {
     load: () => Promise<T | null>;
     save: (settings: T) => Promise<SaveResult>;
 };
 
+
+// -------------------------------------------------------
+// ADMIN OPERATION RESULT
+// -------------------------------------------------------
+
+export type AdminOperationResult =
+    | {
+        success: true;
+        settings: AdminSettings;
+    }
+    | {
+        success: false;
+        error: string;
+    };
+
+
+// -------------------------------------------------------
+// ADMIN BRIDGE
+// -------------------------------------------------------
+
+type AdminBridge = {
+
+    load: () => Promise<AdminSettings | null>;
+
+    add: (
+        user: AdminUser,
+        revision: string
+    ) => Promise<AdminOperationResult>;
+
+    update: (
+        originalSteamID: string,
+        user: AdminUser,
+        revision: string
+    ) => Promise<AdminOperationResult>;
+
+    remove: (
+        steamID: string,
+        revision: string
+    ) => Promise<AdminOperationResult>;
+};
+
+
 declare global {
     interface Window {
-        AdminUser: SettingsBridge<AdminSettings>;
+        AdminUser: AdminBridge;
         WhitelistUser: SettingsBridge<WhitelistSettings>;
     }
 }
@@ -28,17 +72,63 @@ declare global {
 // -------------------------------------------------------
 
 export async function loadAdminUser(): Promise<AdminSettings> {
+
     const loaded = await window.AdminUser.load();
 
     return loaded ?? {
         entries: [],
+        revision: ""
     };
 }
 
-export async function saveAdminUser(
-    settings: AdminSettings
-): Promise<SaveResult> {
-    return window.AdminUser.save(settings);
+
+// -------------------------------------------------------
+// ADD ADMINISTRATOR
+// -------------------------------------------------------
+
+export async function addAdminUser(
+    user: AdminUser,
+    revision: string
+): Promise<AdminOperationResult> {
+
+    return window.AdminUser.add(
+        user,
+        revision
+    );
+}
+
+
+// -------------------------------------------------------
+// UPDATE ADMINISTRATOR
+// -------------------------------------------------------
+
+export async function updateAdminUser(
+    originalSteamID: string,
+    user: AdminUser,
+    revision: string
+): Promise<AdminOperationResult> {
+
+    return window.AdminUser.update(
+        originalSteamID,
+        user,
+        revision
+    );
+}
+
+
+// -------------------------------------------------------
+// REMOVE ADMINISTRATOR
+// -------------------------------------------------------
+
+export async function removeAdminUser(
+    steamID: string,
+    revision: string
+): Promise<AdminOperationResult> {
+
+    return window.AdminUser.remove(
+        steamID,
+        revision
+    );
 }
 
 // -------------------------------------------------------

@@ -10,4 +10,5 @@ export interface AdminUser {
 
 export interface AdminSettings {
     entries: AdminUser[];
+    revision: string;
 }

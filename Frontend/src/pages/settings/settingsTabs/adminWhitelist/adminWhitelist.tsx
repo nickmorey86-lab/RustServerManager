@@ -13,7 +13,9 @@ import { EditAdminModal } from "./adminWhitelistModal/adminModal";
 import { EditWhitelistModal } from "./adminWhitelistModal/WhitelistModal"
 import {
     loadAdminUser,
-    saveAdminUser,
+    addAdminUser,
+    updateAdminUser,
+    removeAdminUser,
     loadWhitelistUser,
     saveWhitelistUser
 } from "../../../../utils/adminWhitelistAPI";
@@ -32,7 +34,8 @@ type DeleteTarget =
     };
 
 const defaultAdminSettings: AdminSettings = {
-    entries: []
+    entries: [],
+    revision: ""
 };
 
 const defaultWhitelistSettings: WhitelistSettings = {
@@ -85,9 +88,13 @@ export function AdminWhitelist() {
                 );
 
                 if (active) {
+
                     setErrorMessage(
-                        "Failed to load Admin / Whitelist settings."
+                        err instanceof Error
+                            ? err.message
+                            : "Failed to load Admin / Whitelist settings."
                     );
+
                 }
             }
         };
@@ -146,15 +153,41 @@ export function AdminWhitelist() {
 
     };
 
+    // -------------------------------------------------------
+    // SAVE ADMINISTRATOR
+    // -------------------------------------------------------
+
     const handleSaveAdmin = async (user: AdminUser) => {
 
         if (saving) return;
 
+        // ---------------------------------------------------
+        // IDENTIFY ADD OR EDIT
+        // ---------------------------------------------------
+
+        const originalAdmin = editingAdmin;
+
+        const isEditing = originalAdmin !== null;
+
+        const originalSteamID =
+            originalAdmin?.steamID ?? null;
+
+
+        // ---------------------------------------------------
+        // CHECK DUPLICATE STEAM ID
+        // ---------------------------------------------------
+
         const duplicate = adminSettings.entries.some(
-            (existing) =>
-                existing.id !== user.id &&
-                existing.steamID === user.steamID
+            existing =>
+
+                existing.steamID === user.steamID &&
+
+                (
+                    !isEditing ||
+                    existing.steamID !== originalSteamID
+                )
         );
+
 
         if (duplicate) {
 
@@ -165,51 +198,85 @@ export function AdminWhitelist() {
             return;
         }
 
-        const isEditing = adminSettings.entries.some(
-            (existing) => existing.id === user.id
-        );
 
-        const updatedEntries = isEditing
-            ? adminSettings.entries.map((existing) =>
-                existing.id === user.id ? user : existing
-            )
-            : [...adminSettings.entries, user];
-
-        const updatedSettings: AdminSettings = {
-            entries: updatedEntries
-        };
+        // ---------------------------------------------------
+        // BEGIN SAVE
+        // ---------------------------------------------------
 
         setSaving(true);
 
+
         try {
 
-            const result =
-                await saveAdminUser(updatedSettings);
+            const result = isEditing && originalSteamID
+
+                ? await updateAdminUser(
+                    originalSteamID,
+                    user,
+                    adminSettings.revision
+                )
+
+                : await addAdminUser(
+                    user,
+                    adminSettings.revision
+                );
+
+
+            // ------------------------------------------------
+            // CHECK RESULT
+            // ------------------------------------------------
 
             if (!result.success) {
+
                 throw new Error(
-                    result.error ?? "Failed to save administrator."
+                    result.error ??
+                    "Failed to save administrator."
                 );
             }
 
-            setAdminSettings(updatedSettings);
+
+            // ------------------------------------------------
+            // USE ACTUAL USERS.CFG CONTENT
+            // ------------------------------------------------
+
+            setAdminSettings(
+                result.settings
+            );
+
+
+            // ------------------------------------------------
+            // CLOSE MODAL
+            // ------------------------------------------------
 
             setShowAdminModal(false);
             setEditingAdmin(null);
 
+
+            // ------------------------------------------------
+            // SUCCESS NOTIFICATION
+            // ------------------------------------------------
+
             setSaveMessage(
-                `Administrator "${user.username}" saved successfully.`
+                isEditing
+                    ? `Administrator "${user.username}" updated successfully.`
+                    : `Administrator "${user.username}" added successfully.`
             );
+
 
         } catch (err) {
 
-            console.error("Failed to save Admin:", err);
+            console.error(
+                "Failed to save Admin:",
+                err
+            );
+
 
             setErrorMessage(
                 err instanceof Error
                     ? err.message
                     : "Failed to save administrator."
             );
+
 
         } finally {
 
@@ -218,6 +285,7 @@ export function AdminWhitelist() {
         }
 
     };
+
 
     const handleSaveWhitelist = async (
         user: WhitelistUser
@@ -332,27 +400,39 @@ export function AdminWhitelist() {
 
             if (confirmDelete.type === "admin") {
 
-                const updatedSettings: AdminSettings = {
-                    entries: adminSettings.entries.filter(
-                        (user) =>
-                            user.id !== confirmDelete.user.id
-                    )
-                };
 
-                const result =
-                    await saveAdminUser(updatedSettings);
+                // ---------------------------------------------------
+                // REMOVE FROM ACTUAL USERS.CFG
+                // ---------------------------------------------------
+
+                const result = await removeAdminUser(
+                    confirmDelete.user.steamID,
+                    adminSettings.revision
+                );
+
 
                 if (!result.success) {
+
                     throw new Error(
-                        result.error ?? "Failed to delete administrator."
+                        result.error ??
+                        "Failed to delete administrator."
                     );
                 }
 
-                setAdminSettings(updatedSettings);
+
+                // ---------------------------------------------------
+                // RELOAD ACTUAL FILE STATE
+                // ---------------------------------------------------
+
+                setAdminSettings(
+                    result.settings
+                );
+
 
                 setSaveMessage(
                     "Administrator removed successfully."
                 );
+
 
             } else {
 
@@ -732,19 +812,30 @@ export function AdminWhitelist() {
 
             )}
 
-            {errorMessage && (
+            {/* -------------------------------------------------------
+    ERROR NOTIFICATION
+------------------------------------------------------- */}
+
+            {errorMessage && createPortal(
                 <ModalError
                     message={errorMessage}
                     onClose={closeError}
-                />
+                />,
+                document.body
             )}
 
-            {saveMessage && (
+
+            {/* -------------------------------------------------------
+    SAVE NOTIFICATION
+------------------------------------------------------- */}
+
+            {saveMessage && createPortal(
                 <ModalSave
                     title="Settings Saved"
                     message={saveMessage}
                     onClose={closeSave}
-                />
+                />,
+                document.body
             )}
 
             {warningMessage && createPortal(

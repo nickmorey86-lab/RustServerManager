@@ -17,7 +17,11 @@ import {
   registerServerConsoleHandlers
 } from "./backend/serverConsoleManager";
 import {
-    loadServerAdmins
+    loadServerAdmins,
+    addServerAdmin,
+    updateServerAdmin,
+    removeServerAdmin,
+    type ServerAdmin
 } from "./backend/serverAdminManager";
 
 
@@ -842,38 +846,127 @@ ipcMain.handle("AdminUser:load", () => {
 });
 
 // -------------------------------------------------------
-// Admin: Save
+// Admin: Add
 // -------------------------------------------------------
 
-ipcMain.handle("AdminUser:save", async (_event, settings: unknown) => {
-  try {
+ipcMain.handle(
+    "AdminUser:add",
+    (_event, user: ServerAdmin, revision: string) => {
 
-    fs.mkdirSync(userAdminUserDir, {
-      recursive: true
-    });
+        try {
 
-    fs.writeFileSync(
-      userAdminUserPath,
-      JSON.stringify(settings, null, 2),
-      "utf8"
-    );
+            const settings = addServerAdmin(
+                user,
+                revision
+            );
 
-    return {
-      success: true
-    };
+            return {
+                success: true,
+                settings
+            };
 
-  } catch (err) {
-    console.error(
-      "Failed to save Admin settings:",
-      err
-    );
+        } catch (error) {
 
-    return {
-      success: false,
-      error: String(err)
-    };
-  }
-});
+            console.error(
+                "[RSM] Failed to add administrator:",
+                error
+            );
+
+            return {
+                success: false,
+                error: error instanceof Error
+                    ? error.message
+                    : String(error)
+            };
+        }
+    }
+);
+
+
+// -------------------------------------------------------
+// Admin: Update
+// -------------------------------------------------------
+
+ipcMain.handle(
+    "AdminUser:update",
+    (
+        _event,
+        originalSteamID: string,
+        user: ServerAdmin,
+        revision: string
+    ) => {
+
+        try {
+
+            const settings = updateServerAdmin(
+                originalSteamID,
+                user,
+                revision
+            );
+
+            return {
+                success: true,
+                settings
+            };
+
+        } catch (error) {
+
+            console.error(
+                "[RSM] Failed to update administrator:",
+                error
+            );
+
+            return {
+                success: false,
+                error: error instanceof Error
+                    ? error.message
+                    : String(error)
+            };
+        }
+    }
+);
+
+
+// -------------------------------------------------------
+// Admin: Remove
+// -------------------------------------------------------
+
+ipcMain.handle(
+    "AdminUser:remove",
+    (
+        _event,
+        steamID: string,
+        revision: string
+    ) => {
+
+        try {
+
+            const settings = removeServerAdmin(
+                steamID,
+                revision
+            );
+
+            return {
+                success: true,
+                settings
+            };
+
+        } catch (error) {
+
+            console.error(
+                "[RSM] Failed to remove administrator:",
+                error
+            );
+
+            return {
+                success: false,
+                error: error instanceof Error
+                    ? error.message
+                    : String(error)
+            };
+        }
+    }
+);
 
 
 // -------------------------------------------------------

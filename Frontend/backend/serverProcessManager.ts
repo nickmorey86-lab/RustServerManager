@@ -3,6 +3,7 @@ import { BrowserWindow, ipcMain } from "electron";
 import {
     spawn,
     execFile,
+    execFileSync,
     type ChildProcess
 } from "node:child_process";
 
@@ -102,6 +103,114 @@ export function getServerProcessStatus(): ServerProcessStatus {
         lastExitCode,
         message: statusMessage
     };
+}
+
+// -------------------------------------------------------
+// OFFLINE CONFIGURATION SAFETY
+// -------------------------------------------------------
+
+// -------------------------------------------------------
+// DETECT ANY RUNNING RUST DEDICATED PROCESS
+// -------------------------------------------------------
+
+function isRustDedicatedRunning(): boolean {
+
+    if (process.platform !== "win32") {
+
+        throw new Error(
+            "External Rust process detection is currently supported on Windows only."
+        );
+    }
+
+    try {
+
+        const script = `
+    $ErrorActionPreference = 'Stop'
+
+    $processes = @(
+        Get-CimInstance Win32_Process -Filter "Name = 'RustDedicated.exe'"
+    )
+
+    if ($processes.Count -gt 0) {
+        Write-Output "RUNNING"
+    } else {
+        Write-Output "STOPPED"
+    }
+`;
+
+        const output = execFileSync(
+            "powershell.exe",
+            [
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                script
+            ],
+            {
+                encoding: "utf8",
+                windowsHide: true,
+                timeout: 8000
+            }
+        );
+
+        const result = output.trim();
+
+        if (result === "RUNNING") {
+            return true;
+        }
+
+        if (result === "STOPPED") {
+            return false;
+        }
+
+        throw new Error(
+            "Unexpected response from Rust process detection."
+        );
+
+    } catch (error) {
+
+        console.error(
+            "[RSM] Rust process detection failed:",
+            error
+        );
+
+        throw new Error(
+            "Unable to verify whether Rust Dedicated Server is running. " +
+            "Administrator file modifications have been blocked."
+        );
+    }
+}
+
+export function assertServerStoppedForFileEditing(): void {
+
+    // ---------------------------------------------------
+    // CHECK RSM MANAGED SERVER STATE
+    // ---------------------------------------------------
+
+    if (
+        operationInProgress ||
+        serverProcess !== null ||
+        currentState !== "stopped"
+    ) {
+
+        throw new Error(
+            "Rust must be completely stopped before modifying " +
+            "server configuration files. Stop the server and " +
+            "wait for shutdown to complete before trying again."
+        );
+    }
+
+    // ---------------------------------------------------
+    // CHECK WINDOWS FOR EXTERNAL RUST PROCESSES
+    // ---------------------------------------------------
+
+    if (isRustDedicatedRunning()) {
+
+        throw new Error(
+            "RustDedicated.exe is currently running on this computer. " +
+            "Stop the Rust server before modifying users.cfg."
+        );
+    }
 }
 
 function broadcast(

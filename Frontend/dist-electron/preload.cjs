@@ -34,8 +34,25 @@ import_electron.contextBridge.exposeInMainWorld("OtherStuff", {
   save: (settings) => import_electron.ipcRenderer.invoke("OtherStuff:save", settings)
 });
 import_electron.contextBridge.exposeInMainWorld("AdminUser", {
-  load: () => import_electron.ipcRenderer.invoke("AdminUser:load"),
-  save: (settings) => import_electron.ipcRenderer.invoke("AdminUser:save", settings)
+  load: () => import_electron.ipcRenderer.invoke(
+    "AdminUser:load"
+  ),
+  add: (user, revision) => import_electron.ipcRenderer.invoke(
+    "AdminUser:add",
+    user,
+    revision
+  ),
+  update: (originalSteamID, user, revision) => import_electron.ipcRenderer.invoke(
+    "AdminUser:update",
+    originalSteamID,
+    user,
+    revision
+  ),
+  remove: (steamID, revision) => import_electron.ipcRenderer.invoke(
+    "AdminUser:remove",
+    steamID,
+    revision
+  )
 });
 import_electron.contextBridge.exposeInMainWorld("WhitelistUser", {
   load: () => import_electron.ipcRenderer.invoke("WhitelistUser:load"),

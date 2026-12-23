@@ -59,13 +59,42 @@ contextBridge.exposeInMainWorld("OtherStuff", {
 
 contextBridge.exposeInMainWorld("AdminUser", {
 
-  load: (): Promise<Record<string, unknown> | null> =>
-    ipcRenderer.invoke("AdminUser:load"),
+    load: () =>
+        ipcRenderer.invoke(
+            "AdminUser:load"
+        ),
 
-  save: (
-    settings: Record<string, unknown>
-  ): Promise<{ success: boolean; error?: string }> =>
-    ipcRenderer.invoke("AdminUser:save", settings)
+    add: (
+        user: unknown,
+        revision: string
+    ) =>
+        ipcRenderer.invoke(
+            "AdminUser:add",
+            user,
+            revision
+        ),
+
+    update: (
+        originalSteamID: string,
+        user: unknown,
+        revision: string
+    ) =>
+        ipcRenderer.invoke(
+            "AdminUser:update",
+            originalSteamID,
+            user,
+            revision
+        ),
+
+    remove: (
+        steamID: string,
+        revision: string
+    ) =>
+        ipcRenderer.invoke(
+            "AdminUser:remove",
+            steamID,
+            revision
+        )
 
 });
 
