@@ -174,18 +174,18 @@ contextBridge.exposeInMainWorld("serverInstaller", {
 
 contextBridge.exposeInMainWorld("serverInfo", {
 
-    load: () =>
-        ipcRenderer.invoke("serverinfo:load"),
+  load: () =>
+    ipcRenderer.invoke("serverinfo:load"),
 
-    save: (
-        serv: unknown,
-        revision: string
-    ) =>
-        ipcRenderer.invoke(
-            "serverinfo:save",
-            serv,
-            revision
-        )
+  save: (
+    serv: unknown,
+    revision: string
+  ) =>
+    ipcRenderer.invoke(
+      "serverinfo:save",
+      serv,
+      revision
+    )
 
 });
 
@@ -195,73 +195,73 @@ contextBridge.exposeInMainWorld("serverInfo", {
 
 contextBridge.exposeInMainWorld("serverProcess", {
 
-    getStatus: () =>
-        ipcRenderer.invoke("serverprocess:status"),
+  getStatus: () =>
+    ipcRenderer.invoke("serverprocess:status"),
 
-    start: () =>
-        ipcRenderer.invoke("serverprocess:start"),
+  start: () =>
+    ipcRenderer.invoke("serverprocess:start"),
 
-    stop: () =>
-        ipcRenderer.invoke("serverprocess:stop"),
+  stop: () =>
+    ipcRenderer.invoke("serverprocess:stop"),
 
-    restart: () =>
-        ipcRenderer.invoke("serverprocess:restart"),
+  restart: () =>
+    ipcRenderer.invoke("serverprocess:restart"),
 
-    onStatusChange: (
-        callback: (status: {
-            state: string;
-            pid: number | null;
-            startedAt: string | null;
-            lastExitCode: number | null;
-            message: string;
-        }) => void
-    ) => {
+  onStatusChange: (
+    callback: (status: {
+      state: string;
+      pid: number | null;
+      startedAt: string | null;
+      lastExitCode: number | null;
+      message: string;
+    }) => void
+  ) => {
 
-        const listener = (
-            _event: Electron.IpcRendererEvent,
-            status: {
-                state: string;
-                pid: number | null;
-                startedAt: string | null;
-                lastExitCode: number | null;
-                message: string;
-            }
-        ) => callback(status);
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      status: {
+        state: string;
+        pid: number | null;
+        startedAt: string | null;
+        lastExitCode: number | null;
+        message: string;
+      }
+    ) => callback(status);
 
-        ipcRenderer.on(
-            "serverprocess:status",
-            listener
-        );
+    ipcRenderer.on(
+      "serverprocess:status",
+      listener
+    );
 
-        return () => {
-            ipcRenderer.removeListener(
-                "serverprocess:status",
-                listener
-            );
-        };
-    },
+    return () => {
+      ipcRenderer.removeListener(
+        "serverprocess:status",
+        listener
+      );
+    };
+  },
 
-    onConsoleOutput: (
-        callback: (message: string) => void
-    ) => {
+  onConsoleOutput: (
+    callback: (message: string) => void
+  ) => {
 
-        const listener = (
-            _event: Electron.IpcRendererEvent,
-            message: string
-        ) => callback(message);
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      message: string
+    ) => callback(message);
 
-        ipcRenderer.on(
-            "serverprocess:console",
-            listener
-        );
+    ipcRenderer.on(
+      "serverprocess:console",
+      listener
+    );
 
-        return () => {
-            ipcRenderer.removeListener(
-                "serverprocess:console",
-                listener
-            );
-        };
-    }
+    return () => {
+      ipcRenderer.removeListener(
+        "serverprocess:console",
+        listener
+      );
+    };
+  }
 
 });
 
@@ -271,77 +271,80 @@ contextBridge.exposeInMainWorld("serverProcess", {
 
 contextBridge.exposeInMainWorld("serverConsole", {
 
-    getHistory: () =>
-        ipcRenderer.invoke("serverconsole:history"),
+  getStatistics: () =>
+    ipcRenderer.invoke("serverconsole:statistics"),
 
-    clearHistory: () =>
-        ipcRenderer.invoke("serverconsole:clear"),
+  getHistory: () =>
+    ipcRenderer.invoke("serverconsole:history"),
 
-    executeCommand: (command: string) =>
-        ipcRenderer.invoke(
-            "serverconsole:execute",
-            command
-        ),
+  clearHistory: () =>
+    ipcRenderer.invoke("serverconsole:clear"),
 
-    sendChat: (message: string) =>
-        ipcRenderer.invoke(
-            "serverconsole:chat",
-            message
-        ),
+  executeCommand: (command: string) =>
+    ipcRenderer.invoke(
+      "serverconsole:execute",
+      command
+    ),
 
-    getRconStatus: () =>
-        ipcRenderer.invoke("serverconsole:rconStatus"),
+  sendChat: (message: string) =>
+    ipcRenderer.invoke(
+      "serverconsole:chat",
+      message
+    ),
 
-    onOutput: (
-        callback: (entry: {
-            id: number;
-            timestamp: string;
-            source: "stdout" | "stderr" | "rcon" | "system";
-            message: string;
-        }) => void
-    ) => {
+  getRconStatus: () =>
+    ipcRenderer.invoke("serverconsole:rconStatus"),
 
-        const listener = (
-            _event: Electron.IpcRendererEvent,
-            entry: {
-                id: number;
-                timestamp: string;
-                source: "stdout" | "stderr" | "rcon" | "system";
-                message: string;
-            }
-        ) => callback(entry);
+  onOutput: (
+    callback: (entry: {
+      id: number;
+      timestamp: string;
+      source: "stdout" | "stderr" | "rcon" | "system";
+      message: string;
+    }) => void
+  ) => {
 
-        ipcRenderer.on(
-            "serverconsole:output",
-            listener
-        );
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      entry: {
+        id: number;
+        timestamp: string;
+        source: "stdout" | "stderr" | "rcon" | "system";
+        message: string;
+      }
+    ) => callback(entry);
 
-        return () => {
-            ipcRenderer.removeListener(
-                "serverconsole:output",
-                listener
-            );
-        };
-    },
+    ipcRenderer.on(
+      "serverconsole:output",
+      listener
+    );
 
-    onCleared: (
-        callback: () => void
-    ) => {
+    return () => {
+      ipcRenderer.removeListener(
+        "serverconsole:output",
+        listener
+      );
+    };
+  },
 
-        const listener = () => callback();
+  onCleared: (
+    callback: () => void
+  ) => {
 
-        ipcRenderer.on(
-            "serverconsole:cleared",
-            listener
-        );
+    const listener = () => callback();
 
-        return () => {
-            ipcRenderer.removeListener(
-                "serverconsole:cleared",
-                listener
-            );
-        };
-    }
+    ipcRenderer.on(
+      "serverconsole:cleared",
+      listener
+    );
+
+    return () => {
+      ipcRenderer.removeListener(
+        "serverconsole:cleared",
+        listener
+      );
+    };
+  }
 
 });
 

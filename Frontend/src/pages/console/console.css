@@ -5,7 +5,7 @@
 .console-page {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 6px;
     width: 95%;
     align-self: center;
     height: 100%;
@@ -64,6 +64,100 @@
     gap: 6px;
     font-size: 12px;
     cursor: pointer;
+}
+
+/* -------------------------------------------------------
+   LIVE SERVER STATISTICS
+------------------------------------------------------- */
+
+.console-statistics {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px 6px;
+    background: var(--panelBg);
+    color: var(--text);
+    flex-shrink: 0;
+}
+
+/*.console-statistics-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(6, minmax(0, 1fr));
+
+    gap: 6px;
+}*/
+
+.console-statistics-grid {
+    display: grid;
+
+    grid-template-columns:
+        2fr
+        repeat(9, minmax(0, 1fr));
+
+    gap: 2px;
+}
+
+
+.console-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+    width: auto;
+    padding: 4px 6px;
+    background: var(--panelBg);
+    border: 1px solid var(--panelBorder);
+    border-radius: 6px;
+}
+
+
+.console-stat-wide {
+    grid-column: span 1;
+}
+
+
+.console-stat-label {
+    font-size: 0.6rem;
+    opacity: 0.7;
+}
+
+
+.console-stat-value {
+    font-size: 0.65rem;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+
+/* -------------------------------------------------------
+   STATISTICS RESPONSIVE LAYOUT
+------------------------------------------------------- */
+
+@media (max-width: 1200px) {
+
+    .console-statistics-grid {
+        grid-template-columns:
+            repeat(4, minmax(0, 1fr));
+    }
+
+}
+
+
+@media (max-width: 700px) {
+
+    .console-statistics-grid {
+        grid-template-columns:
+            repeat(2, minmax(0, 1fr));
+    }
+
+    .console-stat-wide {
+        grid-column: span 2;
+    }
+
 }
 
 /* -------------------------------------------------------

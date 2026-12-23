@@ -29,7 +29,9 @@ interface PendingCommand {
     resolve: (response: RconResponse) => void;
     reject: (error: Error) => void;
     timeout: ReturnType<typeof setTimeout>;
+    silent: boolean;
 }
+
 
 // -------------------------------------------------------
 // CONNECTION STATE
@@ -156,13 +158,17 @@ function handleRconMessage(data: unknown): void {
     // FORWARD ALL RCON OUTPUT TO CONSOLE HISTORY
     // ---------------------------------------------------
 
-    if (response.Message.trim()) {
+    if (
+        response.Message.trim() &&
+        !pending?.silent
+    ) {
 
         addConsoleEntry(
             "rcon",
             response.Message
         );
     }
+
 
     // ---------------------------------------------------
     // HANDLE UNSOLICITED SERVER MESSAGES
@@ -317,7 +323,8 @@ async function openConnection(): Promise<void> {
 // -------------------------------------------------------
 
 export async function sendRconCommand(
-    command: string
+    command: string,
+    options: { silent?: boolean } = {}
 ): Promise<RconResponse> {
 
     const activeSocket = socket;
@@ -351,7 +358,8 @@ export async function sendRconCommand(
         pendingCommands.set(identifier, {
             resolve,
             reject,
-            timeout
+            timeout,
+            silent: options.silent === true
         });
 
         try {

@@ -1170,6 +1170,7 @@ function registerServerConfigHandlers() {
 // backend/serverProcessManager.ts
 var import_electron6 = require("electron");
 var import_node_child_process3 = require("node:child_process");
+var import_node_util = require("node:util");
 var import_node_fs4 = __toESM(require("node:fs"));
 var import_node_path4 = __toESM(require("node:path"));
 
@@ -1220,7 +1221,74 @@ function clearConsoleHistory() {
     }
   }
 }
+async function getServerStatistics() {
+  if (getServerProcessStatus().state !== "running") {
+    return null;
+  }
+  if (getRconStatus().state !== "connected") {
+    return null;
+  }
+  try {
+    const response = await sendRconCommand(
+      "serverinfo",
+      { silent: true }
+    );
+    const data = JSON.parse(response.Message);
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      return null;
+    }
+    const info = data;
+    const requiredNumbers = [
+      "MaxPlayers",
+      "Players",
+      "EntityCount",
+      "Uptime",
+      "Framerate",
+      "Collections",
+      "NetworkIn",
+      "NetworkOut",
+      "MemoryUsageSystem"
+    ];
+    if (typeof info.Hostname !== "string" || typeof info.GameTime !== "string" || typeof info.Map !== "string" || !requiredNumbers.every(
+      (key) => typeof info[key] === "number" && Number.isFinite(info[key])
+    )) {
+      return null;
+    }
+    let sleepers = null;
+    try {
+      const sleeperResponse = await sendRconCommand(
+        "global.sleepingusers",
+        { silent: true }
+      );
+      const match = sleeperResponse.Message.match(
+        /(?:^|\r?\n)\s*(\d+)\s+sleeping users\s*$/i
+      );
+      if (match) {
+        sleepers = Number(match[1]);
+      }
+    } catch (error) {
+      console.warn(
+        "[RSM] Sleeper count unavailable:",
+        error
+      );
+    }
+    return {
+      ...info,
+      Sleepers: sleepers
+    };
+  } catch (error) {
+    console.warn(
+      "[RSM] Server statistics unavailable:",
+      error
+    );
+    return null;
+  }
+}
 function registerServerConsoleHandlers() {
+  import_electron5.ipcMain.handle(
+    "serverconsole:statistics",
+    () => getServerStatistics()
+  );
   import_electron5.ipcMain.handle(
     "serverconsole:history",
     () => getConsoleHistory()
@@ -1312,7 +1380,7 @@ function handleRconMessage(data) {
   const pending = pendingCommands.get(
     response.Identifier
   );
-  if (response.Message.trim()) {
+  if (response.Message.trim() && !pending?.silent) {
     addConsoleEntry(
       "rcon",
       response.Message
@@ -1405,7 +1473,7 @@ async function openConnection() {
     });
   });
 }
-async function sendRconCommand(command) {
+async function sendRconCommand(command, options = {}) {
   const activeSocket = socket;
   if (!activeSocket || activeSocket.readyState !== WebSocket.OPEN) {
     throw new Error(
@@ -1425,7 +1493,8 @@ async function sendRconCommand(command) {
     pendingCommands.set(identifier, {
       resolve,
       reject,
-      timeout
+      timeout,
+      silent: options.silent === true
     });
     try {
       activeSocket.send(
@@ -1538,8 +1607,10 @@ async function sendServerChat(message) {
 }
 
 // backend/serverProcessManager.ts
+var execFileAsync = (0, import_node_util.promisify)(import_node_child_process3.execFile);
 var serverProcess = null;
 var nativeConsoleWrapperActive = false;
+var nativeRustPid = null;
 var currentState = "stopped";
 var startedAt = null;
 var lastExitCode = null;
@@ -1554,7 +1625,7 @@ var RCON_RETRY_INTERVAL = 3e3;
 function getServerProcessStatus() {
   return {
     state: currentState,
-    pid: nativeConsoleWrapperActive ? null : serverProcess?.pid ?? null,
+    pid: nativeConsoleWrapperActive ? nativeRustPid : serverProcess?.pid ?? null,
     startedAt,
     lastExitCode,
     message: statusMessage
@@ -1654,6 +1725,74 @@ function buildWindowsCmdCommand(executable, args) {
   const command = values.map((value) => `"${value}"`).join(" ");
   return `"${command}"`;
 }
+async function findNativeRustPid(wrapperPid) {
+  const script = `
+        $process = Get-CimInstance Win32_Process -Filter "ParentProcessId = ${wrapperPid} AND Name = 'RustDedicated.exe'" -ErrorAction Stop | Select-Object -First 1;
+
+        if ($process) {
+            Write-Output $process.ProcessId
+        }
+    `;
+  const { stdout } = await execFileAsync(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      script
+    ],
+    {
+      windowsHide: true,
+      timeout: 8e3
+    }
+  );
+  const pid = Number(stdout.trim());
+  return Number.isSafeInteger(pid) && pid > 0 ? pid : null;
+}
+async function captureNativeRustPid(child) {
+  const wrapperPid = child.pid;
+  if (!wrapperPid) {
+    return;
+  }
+  for (let attempt = 0; attempt < 20; attempt++) {
+    if (serverProcess !== child) {
+      return;
+    }
+    try {
+      const pid = await findNativeRustPid(
+        wrapperPid
+      );
+      if (serverProcess !== child) {
+        return;
+      }
+      if (pid !== null) {
+        nativeRustPid = pid;
+        console.log(
+          "[RSM] Native Rust process detected. PID:",
+          pid
+        );
+        broadcast(
+          "serverprocess:status",
+          getServerProcessStatus()
+        );
+        return;
+      }
+    } catch (error) {
+      console.warn(
+        "[RSM] Rust PID lookup attempt failed:",
+        error instanceof Error ? error.message : String(error)
+      );
+    }
+    await new Promise((resolve) => {
+      setTimeout(resolve, 1e3);
+    });
+  }
+  if (serverProcess === child) {
+    console.warn(
+      "[RSM] Could not identify the native Rust PID."
+    );
+  }
+}
 async function waitForNativeServerReady(child) {
   const started = Date.now();
   while (serverProcess === child) {
@@ -1744,6 +1883,7 @@ async function startServerInternal() {
   });
   serverProcess = child;
   nativeConsoleWrapperActive = showNativeConsole;
+  nativeRustPid = null;
   exitPromise = new Promise((resolve) => {
     resolveExit = resolve;
   });
@@ -1803,6 +1943,7 @@ async function startServerInternal() {
     lastExitCode = code;
     serverProcess = null;
     nativeConsoleWrapperActive = false;
+    nativeRustPid = null;
     startedAt = null;
     disconnectRcon();
     if (wasExpected) {
@@ -1838,6 +1979,9 @@ async function startServerInternal() {
       );
     });
     startedAt = (/* @__PURE__ */ new Date()).toISOString();
+    if (showNativeConsole) {
+      void captureNativeRustPid(child);
+    }
     updateStatus(
       "starting",
       showNativeConsole ? "Rust launched with native console. Waiting for WebRCON..." : "Rust process launched. Waiting for server startup."
@@ -1861,6 +2005,7 @@ async function startServerInternal() {
     if (serverProcess === child) {
       serverProcess = null;
       nativeConsoleWrapperActive = false;
+      nativeRustPid = null;
     }
     updateStatus(
       "failed",

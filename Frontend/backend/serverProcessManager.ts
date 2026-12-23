@@ -2,8 +2,13 @@ import { BrowserWindow, ipcMain } from "electron";
 
 import {
     spawn,
+    execFile,
     type ChildProcess
 } from "node:child_process";
+
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
 
 import fs from "node:fs";
 import path from "node:path";
@@ -59,6 +64,7 @@ type ProcessResult =
 
 let serverProcess: ChildProcess | null = null;
 let nativeConsoleWrapperActive = false;
+let nativeRustPid: number | null = null;
 
 let currentState: ServerProcessState = "stopped";
 
@@ -89,7 +95,7 @@ export function getServerProcessStatus(): ServerProcessStatus {
     return {
         state: currentState,
         pid: nativeConsoleWrapperActive
-            ? null
+            ? nativeRustPid
             : serverProcess?.pid ?? null,
 
         startedAt,
@@ -259,6 +265,119 @@ function buildWindowsCmdCommand(
 }
 
 // -------------------------------------------------------
+// NATIVE RUST PROCESS PID DETECTION
+// -------------------------------------------------------
+
+async function findNativeRustPid(
+    wrapperPid: number
+): Promise<number | null> {
+
+    const script = `
+        $process = Get-CimInstance Win32_Process `
+        + `-Filter "ParentProcessId = ${wrapperPid} AND Name = 'RustDedicated.exe'" `
+        + `-ErrorAction Stop | Select-Object -First 1;
+
+        if ($process) {
+            Write-Output $process.ProcessId
+        }
+    `;
+
+    const { stdout } = await execFileAsync(
+        "powershell.exe",
+        [
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            script
+        ],
+        {
+            windowsHide: true,
+            timeout: 8000
+        }
+    );
+
+    const pid = Number(stdout.trim());
+
+    return Number.isSafeInteger(pid) && pid > 0
+        ? pid
+        : null;
+}
+
+
+// -------------------------------------------------------
+// CAPTURE NATIVE RUST PID
+// -------------------------------------------------------
+
+async function captureNativeRustPid(
+    child: ChildProcess
+): Promise<void> {
+
+    const wrapperPid = child.pid;
+
+    if (!wrapperPid) {
+        return;
+    }
+
+    // Rust may take a moment to appear as a child
+    // of the CMD wrapper.
+
+    for (let attempt = 0; attempt < 20; attempt++) {
+
+        if (serverProcess !== child) {
+            return;
+        }
+
+        try {
+
+            const pid = await findNativeRustPid(
+                wrapperPid
+            );
+
+            if (serverProcess !== child) {
+                return;
+            }
+
+            if (pid !== null) {
+
+                nativeRustPid = pid;
+
+                console.log(
+                    "[RSM] Native Rust process detected. PID:",
+                    pid
+                );
+
+                broadcast(
+                    "serverprocess:status",
+                    getServerProcessStatus()
+                );
+
+                return;
+            }
+
+        } catch (error) {
+
+            console.warn(
+                "[RSM] Rust PID lookup attempt failed:",
+                error instanceof Error
+                    ? error.message
+                    : String(error)
+            );
+        }
+
+        await new Promise<void>(resolve => {
+            setTimeout(resolve, 1000);
+        });
+    }
+
+    if (serverProcess === child) {
+
+        console.warn(
+            "[RSM] Could not identify the native Rust PID."
+        );
+    }
+}
+
+// -------------------------------------------------------
 // NATIVE CONSOLE STARTUP MONITOR
 // -------------------------------------------------------
 
@@ -415,6 +534,7 @@ async function startServerInternal(): Promise<void> {
 
     serverProcess = child;
     nativeConsoleWrapperActive = showNativeConsole;
+    nativeRustPid = null;
 
     exitPromise = new Promise<void>(resolve => {
         resolveExit = resolve;
@@ -525,6 +645,7 @@ async function startServerInternal(): Promise<void> {
 
         serverProcess = null;
         nativeConsoleWrapperActive = false;
+        nativeRustPid = null;
         startedAt = null;
 
         disconnectRcon();
@@ -580,6 +701,12 @@ async function startServerInternal(): Promise<void> {
 
         startedAt = new Date().toISOString();
 
+        if (showNativeConsole) {
+
+            void captureNativeRustPid(child);
+
+        }
+
         updateStatus(
             "starting",
             showNativeConsole
@@ -615,6 +742,7 @@ async function startServerInternal(): Promise<void> {
 
             serverProcess = null;
             nativeConsoleWrapperActive = false;
+            nativeRustPid = null;
         }
 
         updateStatus(

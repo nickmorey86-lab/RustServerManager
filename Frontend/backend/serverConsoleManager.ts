@@ -5,8 +5,13 @@ import { BrowserWindow, ipcMain } from "electron";
 import {
     executeServerCommand,
     sendServerChat,
-    getRconStatus
+    getRconStatus,
+    sendRconCommand
 } from "./serverRconManager";
+
+import {
+    getServerProcessStatus
+} from "./serverProcessManager";
 
 // -------------------------------------------------------
 // TYPES
@@ -114,10 +119,134 @@ export function clearConsoleHistory(): void {
 }
 
 // -------------------------------------------------------
+// SERVER STATISTICS
+// -------------------------------------------------------
+
+export interface ServerStatistics {
+    Hostname: string;
+    MaxPlayers: number;
+    Players: number;
+    Sleepers: number | null;
+    EntityCount: number;
+    GameTime: string;
+    Uptime: number;
+    Map: string;
+    Framerate: number;
+    Collections: number;
+    NetworkIn: number;
+    NetworkOut: number;
+    MemoryUsageSystem: number;
+}
+
+export async function getServerStatistics():
+    Promise<ServerStatistics | null> {
+
+    if (getServerProcessStatus().state !== "running") {
+        return null;
+    }
+
+    if (getRconStatus().state !== "connected") {
+        return null;
+    }
+
+    try {
+
+        const response = await sendRconCommand(
+            "serverinfo",
+            { silent: true }
+        );
+
+        const data: unknown = JSON.parse(response.Message);
+
+        if (
+            !data ||
+            typeof data !== "object" ||
+            Array.isArray(data)
+        ) {
+            return null;
+        }
+
+        const info = data as Record<string, unknown>;
+
+        const requiredNumbers = [
+            "MaxPlayers",
+            "Players",
+            "EntityCount",
+            "Uptime",
+            "Framerate",
+            "Collections",
+            "NetworkIn",
+            "NetworkOut",
+            "MemoryUsageSystem"
+        ];
+
+        if (
+            typeof info.Hostname !== "string" ||
+            typeof info.GameTime !== "string" ||
+            typeof info.Map !== "string" ||
+            !requiredNumbers.every(
+                key =>
+                    typeof info[key] === "number" &&
+                    Number.isFinite(info[key])
+            )
+        ) {
+            return null;
+        }
+
+        // Retrieve the sleeping player count separately.
+// Keep the response out of the console history.
+
+let sleepers: number | null = null;
+
+try {
+
+    const sleeperResponse = await sendRconCommand(
+        "global.sleepingusers",
+        { silent: true }
+    );
+
+    const match = sleeperResponse.Message.match(
+        /(?:^|\r?\n)\s*(\d+)\s+sleeping users\s*$/i
+    );
+
+    if (match) {
+        sleepers = Number(match[1]);
+    }
+
+} catch (error) {
+
+    console.warn(
+        "[RSM] Sleeper count unavailable:",
+        error
+    );
+}
+
+return {
+    ...(info as unknown as Omit<ServerStatistics, "Sleepers">),
+    Sleepers: sleepers
+};
+
+    } catch (error) {
+
+        console.warn(
+            "[RSM] Server statistics unavailable:",
+            error
+        );
+
+        return null;
+    }
+}
+
+// -------------------------------------------------------
 // ELECTRON IPC HANDLERS
 // -------------------------------------------------------
 
 export function registerServerConsoleHandlers(): void {
+
+    ipcMain.handle(
+        "serverconsole:statistics",
+        () => getServerStatistics()
+    );
 
     ipcMain.handle(
         "serverconsole:history",

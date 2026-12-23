@@ -73,7 +73,7 @@ type ServerInfoIPCResult =
         error: string;
     };
 
-    // -------------------------------------------------------
+// -------------------------------------------------------
 // SERVER CONSOLE TYPES
 // -------------------------------------------------------
 
@@ -90,12 +90,29 @@ export interface ServerConsoleEntry {
     message: string;
 }
 
+export interface ServerStatistics {
+    Hostname: string;
+    MaxPlayers: number;
+    Players: number;
+    Sleepers: number;
+    EntityCount: number;
+    GameTime: string;
+    Uptime: number;
+    Map: string;
+    Framerate: number;
+    Collections: number;
+    NetworkIn: number;
+    NetworkOut: number;
+    MemoryUsageSystem: number;
+}
+
+
 export interface ServerRconStatus {
     state:
-        | "disconnected"
-        | "connecting"
-        | "connected"
-        | "failed";
+    | "disconnected"
+    | "connecting"
+    | "connected"
+    | "failed";
     message: string;
 }
 
@@ -141,32 +158,35 @@ declare global {
 
         serverConsole: {
 
-    getHistory: () =>
-        Promise<ServerConsoleEntry[]>;
+            getStatistics: () =>
+                Promise<ServerStatistics | null>;
 
-    clearHistory: () =>
-        Promise<{ success: boolean }>;
+            getHistory: () =>
+                Promise<ServerConsoleEntry[]>;
 
-    executeCommand: (
-        command: string
-    ) => Promise<ServerConsoleResult>;
+            clearHistory: () =>
+                Promise<{ success: boolean }>;
 
-    sendChat: (
-        message: string
-    ) => Promise<ServerConsoleResult>;
+            executeCommand: (
+                command: string
+            ) => Promise<ServerConsoleResult>;
 
-    getRconStatus: () =>
-        Promise<ServerRconStatus>;
+            sendChat: (
+                message: string
+            ) => Promise<ServerConsoleResult>;
 
-    onOutput: (
-        callback: (entry: ServerConsoleEntry) => void
-    ) => () => void;
+            getRconStatus: () =>
+                Promise<ServerRconStatus>;
 
-    onCleared: (
-        callback: () => void
-    ) => () => void;
+            onOutput: (
+                callback: (entry: ServerConsoleEntry) => void
+            ) => () => void;
 
-};
+            onCleared: (
+                callback: () => void
+            ) => () => void;
+
+        };
         serverProcess: {
 
             getStatus: () =>

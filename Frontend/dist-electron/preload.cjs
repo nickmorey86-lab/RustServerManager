@@ -115,6 +115,7 @@ import_electron.contextBridge.exposeInMainWorld("serverProcess", {
   }
 });
 import_electron.contextBridge.exposeInMainWorld("serverConsole", {
+  getStatistics: () => import_electron.ipcRenderer.invoke("serverconsole:statistics"),
   getHistory: () => import_electron.ipcRenderer.invoke("serverconsole:history"),
   clearHistory: () => import_electron.ipcRenderer.invoke("serverconsole:clear"),
   executeCommand: (command) => import_electron.ipcRenderer.invoke(
