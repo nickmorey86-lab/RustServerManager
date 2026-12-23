@@ -2265,6 +2265,26 @@ function registerServerProcessHandlers() {
 var import_node_fs5 = __toESM(require("node:fs"));
 var import_node_path5 = __toESM(require("node:path"));
 var import_node_crypto3 = require("node:crypto");
+var adminOperationInProgress = false;
+var AdminRecoveryRequiredError = class extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "AdminRecoveryRequiredError";
+  }
+};
+async function runAdminOperation(operation) {
+  if (adminOperationInProgress) {
+    throw new Error(
+      "Another administrator change is already in progress. Please wait for it to finish before trying again."
+    );
+  }
+  adminOperationInProgress = true;
+  try {
+    return await operation();
+  } finally {
+    adminOperationInProgress = false;
+  }
+}
 function calculateRevision(content) {
   return (0, import_node_crypto3.createHash)("sha256").update(content).digest("hex");
 }
@@ -2544,6 +2564,249 @@ function removeServerAdmin(steamID, expectedRevision) {
     expectedRevision
   );
   return loadServerAdmins();
+}
+async function addServerAdminLive(input, expectedRevision) {
+  const admin = validateAdmin(input);
+  if (getServerProcessStatus().state !== "running") {
+    throw new Error(
+      "Rust must be running before using live administrator management."
+    );
+  }
+  const content = readUsersCfg();
+  assertValidAdminEntries(content);
+  if (calculateRevision(content) !== expectedRevision) {
+    throw new Error(
+      "users.cfg has changed. Refresh the Admin list before saving."
+    );
+  }
+  const existing = loadServerAdmins().entries.some(
+    (entry) => entry.steamID === admin.steamID
+  );
+  if (existing) {
+    throw new Error(
+      "An administrator with this SteamID already exists."
+    );
+  }
+  await connectRcon();
+  if (getServerProcessStatus().state !== "running") {
+    throw new Error(
+      "Rust is no longer in the running state. Administrator creation was cancelled."
+    );
+  }
+  if (calculateRevision(readUsersCfg()) !== expectedRevision) {
+    throw new Error(
+      "users.cfg changed while connecting to WebRCON. Refresh before saving."
+    );
+  }
+  const command = formatAdminLine(admin);
+  await sendRconCommand(command);
+  await sendRconCommand("server.writecfg");
+  const updated = loadServerAdmins();
+  const saved = updated.entries.find(
+    (entry) => entry.steamID === admin.steamID
+  );
+  if (!saved || saved.role !== admin.role || saved.username !== admin.username || saved.reason !== admin.reason) {
+    throw new Error(
+      "Rust received the administrator command, but the saved users.cfg entry could not be verified. Refresh the Admin list and inspect users.cfg before trying again."
+    );
+  }
+  return updated;
+}
+async function addServerAdminManaged(input, expectedRevision) {
+  return runAdminOperation(async () => {
+    const status = getServerProcessStatus();
+    if (status.state === "stopped") {
+      return addServerAdmin(
+        input,
+        expectedRevision
+      );
+    }
+    if (status.state === "running") {
+      return addServerAdminLive(
+        input,
+        expectedRevision
+      );
+    }
+    throw new Error(
+      `Administrator changes are unavailable while Rust is ${status.state}. Wait until the server is running or stopped.`
+    );
+  });
+}
+async function updateServerAdminLive(originalSteamID, input, expectedRevision) {
+  const admin = validateAdmin(input);
+  if (getServerProcessStatus().state !== "running") {
+    throw new Error(
+      "Rust must be running before using live administrator management."
+    );
+  }
+  const current = loadServerAdmins();
+  if (current.revision !== expectedRevision) {
+    throw new Error(
+      "users.cfg has changed. Refresh the Admin list before saving."
+    );
+  }
+  const original = current.entries.find(
+    (entry) => entry.steamID === originalSteamID
+  );
+  if (!original) {
+    throw new Error(
+      "The original administrator could not be found."
+    );
+  }
+  const duplicate = current.entries.some(
+    (entry) => entry.steamID === admin.steamID && entry.steamID !== originalSteamID
+  );
+  if (duplicate) {
+    throw new Error(
+      "Another administrator already uses that SteamID."
+    );
+  }
+  await connectRcon();
+  if (getServerProcessStatus().state !== "running") {
+    throw new Error(
+      "Rust is no longer running. The administrator update was cancelled."
+    );
+  }
+  if (calculateRevision(readUsersCfg()) !== expectedRevision) {
+    throw new Error(
+      "users.cfg changed while connecting to WebRCON. Refresh before saving."
+    );
+  }
+  const removeCommand = original.role === "owner" ? "removeowner" : "removemoderator";
+  const removeOriginal = `${removeCommand} ${originalSteamID}`;
+  const addReplacement = formatAdminLine(admin);
+  let modificationStarted = false;
+  try {
+    modificationStarted = true;
+    await sendRconCommand(removeOriginal);
+    await sendRconCommand(addReplacement);
+    await sendRconCommand("server.writecfg");
+    const updated = loadServerAdmins();
+    const saved = updated.entries.find(
+      (entry) => entry.steamID === admin.steamID
+    );
+    const oldEntryStillExists = originalSteamID !== admin.steamID && updated.entries.some(
+      (entry) => entry.steamID === originalSteamID
+    );
+    if (!saved || saved.role !== admin.role || saved.username !== admin.username || saved.reason !== admin.reason || oldEntryStillExists) {
+      throw new Error(
+        "The updated administrator could not be verified in users.cfg."
+      );
+    }
+    return updated;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (modificationStarted) {
+      throw new AdminRecoveryRequiredError(
+        `The live administrator update could not be confirmed. Some Rust permissions may already have changed. RSM will reload users.cfg. Review the administrator list before attempting another change. Details: ${message}`
+      );
+    }
+    throw error;
+  }
+}
+async function updateServerAdminManaged(originalSteamID, input, expectedRevision) {
+  return runAdminOperation(async () => {
+    const status = getServerProcessStatus();
+    if (status.state === "stopped") {
+      return updateServerAdmin(
+        originalSteamID,
+        input,
+        expectedRevision
+      );
+    }
+    if (status.state === "running") {
+      return updateServerAdminLive(
+        originalSteamID,
+        input,
+        expectedRevision
+      );
+    }
+    throw new Error(
+      `Administrator changes are unavailable while Rust is ${status.state}. Wait until the server is running or stopped.`
+    );
+  });
+}
+async function removeServerAdminLive(steamID, expectedRevision) {
+  if (getServerProcessStatus().state !== "running") {
+    throw new Error(
+      "Rust must be running before using live administrator management."
+    );
+  }
+  if (!/^\d{17}$/.test(steamID)) {
+    throw new Error(
+      "SteamID must contain exactly 17 digits."
+    );
+  }
+  const current = loadServerAdmins();
+  if (current.revision !== expectedRevision) {
+    throw new Error(
+      "users.cfg has changed. Refresh the Admin list before deleting."
+    );
+  }
+  const existing = current.entries.find(
+    (entry) => entry.steamID === steamID
+  );
+  if (!existing) {
+    throw new Error(
+      "The administrator could not be found."
+    );
+  }
+  await connectRcon();
+  if (getServerProcessStatus().state !== "running") {
+    throw new Error(
+      "Rust is no longer running. Administrator removal was cancelled."
+    );
+  }
+  if (calculateRevision(readUsersCfg()) !== expectedRevision) {
+    throw new Error(
+      "users.cfg changed while connecting to WebRCON. Refresh before deleting."
+    );
+  }
+  const command = existing.role === "owner" ? `removeowner ${steamID}` : `removemoderator ${steamID}`;
+  let modificationStarted = false;
+  try {
+    modificationStarted = true;
+    await sendRconCommand(command);
+    await sendRconCommand("server.writecfg");
+    const updated = loadServerAdmins();
+    const stillExists = updated.entries.some(
+      (entry) => entry.steamID === steamID
+    );
+    if (stillExists) {
+      throw new Error(
+        "The administrator is still present in users.cfg."
+      );
+    }
+    return updated;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (modificationStarted) {
+      throw new AdminRecoveryRequiredError(
+        `The live administrator removal could not be confirmed. Rust may already have changed the administrator's permissions. RSM will reload users.cfg. Review the administrator list before attempting another change. Details: ${message}`
+      );
+    }
+    throw error;
+  }
+}
+async function removeServerAdminManaged(steamID, expectedRevision) {
+  return runAdminOperation(async () => {
+    const status = getServerProcessStatus();
+    if (status.state === "stopped") {
+      return removeServerAdmin(
+        steamID,
+        expectedRevision
+      );
+    }
+    if (status.state === "running") {
+      return removeServerAdminLive(
+        steamID,
+        expectedRevision
+      );
+    }
+    throw new Error(
+      `Administrator changes are unavailable while Rust is ${status.state}. Wait until the server is running or stopped.`
+    );
+  });
 }
 
 // electron.ts
@@ -3151,9 +3414,9 @@ import_electron7.ipcMain.handle("AdminUser:load", () => {
 });
 import_electron7.ipcMain.handle(
   "AdminUser:add",
-  (_event, user, revision2) => {
+  async (_event, user, revision2) => {
     try {
-      const settings = addServerAdmin(
+      const settings = await addServerAdminManaged(
         user,
         revision2
       );
@@ -3175,9 +3438,9 @@ import_electron7.ipcMain.handle(
 );
 import_electron7.ipcMain.handle(
   "AdminUser:update",
-  (_event, originalSteamID, user, revision2) => {
+  async (_event, originalSteamID, user, revision2) => {
     try {
-      const settings = updateServerAdmin(
+      const settings = await updateServerAdminManaged(
         originalSteamID,
         user,
         revision2
@@ -3193,16 +3456,17 @@ import_electron7.ipcMain.handle(
       );
       return {
         success: false,
-        error: error instanceof Error ? error.message : String(error)
+        error: error instanceof Error ? error.message : String(error),
+        recoveryRequired: error instanceof AdminRecoveryRequiredError
       };
     }
   }
 );
 import_electron7.ipcMain.handle(
   "AdminUser:remove",
-  (_event, steamID, revision2) => {
+  async (_event, steamID, revision2) => {
     try {
-      const settings = removeServerAdmin(
+      const settings = await removeServerAdminManaged(
         steamID,
         revision2
       );
@@ -3217,7 +3481,8 @@ import_electron7.ipcMain.handle(
       );
       return {
         success: false,
-        error: error instanceof Error ? error.message : String(error)
+        error: error instanceof Error ? error.message : String(error),
+        recoveryRequired: error instanceof AdminRecoveryRequiredError
       };
     }
   }

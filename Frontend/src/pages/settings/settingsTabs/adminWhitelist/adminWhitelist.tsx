@@ -60,6 +60,7 @@ export function AdminWhitelist() {
     const closeWarning = () => setWarningMessage(null);
     const [confirmDelete, setConfirmDelete] = useState<DeleteTarget | null>(null);
     const [saving, setSaving] = useState(false);
+    const [adminRecoveryBlocked, setAdminRecoveryBlocked] = useState(false);
 
     useEffect(() => {
 
@@ -154,12 +155,59 @@ export function AdminWhitelist() {
     };
 
     // -------------------------------------------------------
+    // RECOVER FROM INTERRUPTED ADMIN OPERATION
+    // -------------------------------------------------------
+
+    const recoverAdminSettings = async (
+        originalError: string
+    ): Promise<void> => {
+
+        // Close any Admin editing or deletion dialogs.
+        setShowAdminModal(false);
+        setEditingAdmin(null);
+        setConfirmDelete(null);
+
+        // Prevent further changes until recovery succeeds.
+        setAdminRecoveryBlocked(true);
+
+        try {
+
+            const refreshed = await loadAdminUser();
+
+            setAdminSettings(refreshed);
+
+            // The latest file contents are now available.
+            setAdminRecoveryBlocked(false);
+
+            setErrorMessage(
+                originalError +
+                "\n\nThe administrator list has been refreshed from users.cfg. " +
+                "Please review the current permissions before trying again."
+            );
+
+        } catch (reloadError) {
+
+            console.error(
+                "[RSM] Failed to recover administrator settings:",
+                reloadError
+            );
+
+            setErrorMessage(
+                originalError +
+                "\n\nRSM could not reload users.cfg. " +
+                "Administrator modifications have been disabled until " +
+                "the configuration can be loaded successfully."
+            );
+        }
+    };
+
+    // -------------------------------------------------------
     // SAVE ADMINISTRATOR
     // -------------------------------------------------------
 
     const handleSaveAdmin = async (user: AdminUser) => {
 
-        if (saving) return;
+        if (saving || adminRecoveryBlocked) return;
 
         // ---------------------------------------------------
         // IDENTIFY ADD OR EDIT
@@ -227,6 +275,13 @@ export function AdminWhitelist() {
             // ------------------------------------------------
 
             if (!result.success) {
+
+                if (result.recoveryRequired) {
+
+                    await recoverAdminSettings(result.error);
+
+                    return;
+                }
 
                 throw new Error(
                     result.error ??
@@ -394,6 +449,13 @@ export function AdminWhitelist() {
 
         if (!confirmDelete || saving) return;
 
+        if (
+            confirmDelete.type === "admin" &&
+            adminRecoveryBlocked
+        ) {
+            return;
+        }
+
         setSaving(true);
 
         try {
@@ -412,6 +474,13 @@ export function AdminWhitelist() {
 
 
                 if (!result.success) {
+
+                    if (result.recoveryRequired) {
+
+                        await recoverAdminSettings(result.error);
+
+                        return;
+                    }
 
                     throw new Error(
                         result.error ??
@@ -552,7 +621,7 @@ export function AdminWhitelist() {
                         type="button"
                         className="btn btn-primary"
                         onClick={openAddAdmin}
-                        disabled={saving}
+                        disabled={saving || adminRecoveryBlocked}
                     >
                         Add Admin
                     </button>
@@ -588,7 +657,7 @@ export function AdminWhitelist() {
                                     <button
                                         type="button"
                                         className="btn btn-secondary"
-                                        disabled={saving}
+                                        disabled={saving || adminRecoveryBlocked}
                                         onClick={() =>
                                             openEditAdmin(user)
                                         }
@@ -602,7 +671,7 @@ export function AdminWhitelist() {
                                     <button
                                         type="button"
                                         className="btn btn-del"
-                                        disabled={saving}
+                                        disabled={saving || adminRecoveryBlocked}
                                         onClick={() =>
                                             requestDeleteAdmin(user)
                                         }
@@ -629,6 +698,61 @@ export function AdminWhitelist() {
                     </tbody>
 
                 </table>
+
+                {adminRecoveryBlocked && (
+
+                    <div className="rsm-field">
+
+                        <p>
+                            Administrator management is temporarily unavailable
+                            because the latest users.cfg could not be loaded.
+                        </p>
+
+                        <button
+                            type="button"
+                            className="btn btn-secondary"
+                            disabled={saving}
+                            onClick={() => {
+
+                                void (async () => {
+
+                                    setSaving(true);
+
+                                    try {
+
+                                        const refreshed = await loadAdminUser();
+
+                                        setAdminSettings(refreshed);
+                                        setAdminRecoveryBlocked(false);
+
+                                        setSaveMessage(
+                                            "Administrator configuration reloaded successfully."
+                                        );
+
+                                    } catch (error) {
+
+                                        setErrorMessage(
+                                            error instanceof Error
+                                                ? error.message
+                                                : "Failed to reload administrator configuration."
+                                        );
+
+                                    } finally {
+
+                                        setSaving(false);
+                                    }
+
+                                })();
+
+                            }}
+                        >
+                            Retry Loading Administrators
+                        </button>
+
+                    </div>
+
+                )}
+
 
             </section>
 

@@ -31,6 +31,7 @@ export type AdminOperationResult =
     | {
         success: false;
         error: string;
+        recoveryRequired?: boolean;
     };
 
 

@@ -17,11 +17,12 @@ import {
   registerServerConsoleHandlers
 } from "./backend/serverConsoleManager";
 import {
-    loadServerAdmins,
-    addServerAdmin,
-    updateServerAdmin,
-    removeServerAdmin,
-    type ServerAdmin
+  loadServerAdmins,
+  addServerAdminManaged,
+  updateServerAdminManaged,
+  removeServerAdminManaged,
+  AdminRecoveryRequiredError,
+  type ServerAdmin
 } from "./backend/serverAdminManager";
 
 
@@ -830,56 +831,64 @@ ipcMain.handle("apiServices:save", async (_event, settings: unknown) => {
 
 ipcMain.handle("AdminUser:load", () => {
 
-    try {
+  try {
 
-        return loadServerAdmins();
+    return loadServerAdmins();
 
-    } catch (error) {
+  } catch (error) {
 
-        console.error(
-            "[RSM] Failed to load Rust administrators:",
-            error
-        );
+    console.error(
+      "[RSM] Failed to load Rust administrators:",
+      error
+    );
 
-        throw error;
-    }
+    throw error;
+  }
 });
 
 // -------------------------------------------------------
 // Admin: Add
 // -------------------------------------------------------
 
+// -------------------------------------------------------
+// Admin: Add
+// -------------------------------------------------------
+
 ipcMain.handle(
-    "AdminUser:add",
-    (_event, user: ServerAdmin, revision: string) => {
+  "AdminUser:add",
+  async (
+    _event,
+    user: ServerAdmin,
+    revision: string
+  ) => {
 
-        try {
+    try {
 
-            const settings = addServerAdmin(
-                user,
-                revision
-            );
+      const settings = await addServerAdminManaged(
+        user,
+        revision
+      );
 
-            return {
-                success: true,
-                settings
-            };
+      return {
+        success: true,
+        settings
+      };
 
-        } catch (error) {
+    } catch (error) {
 
-            console.error(
-                "[RSM] Failed to add administrator:",
-                error
-            );
+      console.error(
+        "[RSM] Failed to add administrator:",
+        error
+      );
 
-            return {
-                success: false,
-                error: error instanceof Error
-                    ? error.message
-                    : String(error)
-            };
-        }
+      return {
+        success: false,
+        error: error instanceof Error
+          ? error.message
+          : String(error)
+      };
     }
+  }
 );
 
 
@@ -887,43 +896,50 @@ ipcMain.handle(
 // Admin: Update
 // -------------------------------------------------------
 
+// -------------------------------------------------------
+// Admin: Update
+// -------------------------------------------------------
+
 ipcMain.handle(
-    "AdminUser:update",
-    (
-        _event,
-        originalSteamID: string,
-        user: ServerAdmin,
-        revision: string
-    ) => {
+  "AdminUser:update",
+  async (
+    _event,
+    originalSteamID: string,
+    user: ServerAdmin,
+    revision: string
+  ) => {
 
-        try {
+    try {
 
-            const settings = updateServerAdmin(
-                originalSteamID,
-                user,
-                revision
-            );
+      const settings = await updateServerAdminManaged(
+        originalSteamID,
+        user,
+        revision
+      );
 
-            return {
-                success: true,
-                settings
-            };
+      return {
+        success: true,
+        settings
+      };
 
-        } catch (error) {
+    } catch (error) {
 
-            console.error(
-                "[RSM] Failed to update administrator:",
-                error
-            );
+      console.error(
+        "[RSM] Failed to update administrator:",
+        error
+      );
 
-            return {
-                success: false,
-                error: error instanceof Error
-                    ? error.message
-                    : String(error)
-            };
-        }
+      return {
+        success: false,
+        error: error instanceof Error
+          ? error.message
+          : String(error),
+
+        recoveryRequired:
+          error instanceof AdminRecoveryRequiredError
+      };
     }
+  }
 );
 
 
@@ -932,40 +948,43 @@ ipcMain.handle(
 // -------------------------------------------------------
 
 ipcMain.handle(
-    "AdminUser:remove",
-    (
-        _event,
-        steamID: string,
-        revision: string
-    ) => {
+  "AdminUser:remove",
+  async (
+    _event,
+    steamID: string,
+    revision: string
+  ) => {
 
-        try {
+    try {
 
-            const settings = removeServerAdmin(
-                steamID,
-                revision
-            );
+      const settings = await removeServerAdminManaged(
+        steamID,
+        revision
+      );
 
-            return {
-                success: true,
-                settings
-            };
+      return {
+        success: true,
+        settings
+      };
 
-        } catch (error) {
+    } catch (error) {
 
-            console.error(
-                "[RSM] Failed to remove administrator:",
-                error
-            );
+      console.error(
+        "[RSM] Failed to remove administrator:",
+        error
+      );
 
-            return {
-                success: false,
-                error: error instanceof Error
-                    ? error.message
-                    : String(error)
-            };
-        }
+      return {
+        success: false,
+        error: error instanceof Error
+          ? error.message
+          : String(error),
+
+        recoveryRequired:
+          error instanceof AdminRecoveryRequiredError
+      };
     }
+  }
 );
 
 
