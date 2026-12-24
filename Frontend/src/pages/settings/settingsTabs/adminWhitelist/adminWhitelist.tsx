@@ -39,7 +39,7 @@ const defaultAdminSettings: AdminSettings = {
 };
 
 const defaultWhitelistSettings: WhitelistSettings = {
-    enable: true,
+    enable: false,
     kickReason: "",
     entries: []
 };
@@ -755,7 +755,7 @@ export function AdminWhitelist() {
 
 
             </section>
-
+           
             <section className="rsm-section">
 
                 <div className="rsm-section-header">

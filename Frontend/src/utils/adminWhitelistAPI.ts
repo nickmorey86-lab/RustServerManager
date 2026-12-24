@@ -18,6 +18,56 @@ type SettingsBridge<T> = {
     save: (settings: T) => Promise<SaveResult>;
 };
 
+// -------------------------------------------------------
+// WHITELIST PLAYER DETECTION
+// -------------------------------------------------------
+
+export interface ConnectedRustPlayer {
+    steamID: string;
+    username: string;
+    connectedSeconds: number;
+}
+
+
+export type ConnectedPlayersResult =
+    | {
+        success: true;
+        players: ConnectedRustPlayer[];
+    }
+    | {
+        success: false;
+        error: string;
+    };
+
+
+export interface WhitelistPlayerCheck extends ConnectedRustPlayer {
+    authorised: boolean;
+}
+
+export type WhitelistCheckResponse =
+    | {
+        success: true;
+        result: {
+            enabled: boolean;
+            players: WhitelistPlayerCheck[];
+        };
+    }
+    | {
+        success: false;
+        error: string;
+    };
+
+type WhitelistBridge =
+    SettingsBridge<WhitelistSettings> & {
+
+        connectedPlayers:
+            () => Promise<ConnectedPlayersResult>;
+
+        checkPlayers:
+            () => Promise<WhitelistCheckResponse>;
+
+    };
+
 
 // -------------------------------------------------------
 // ADMIN OPERATION RESULT
@@ -64,7 +114,7 @@ type AdminBridge = {
 declare global {
     interface Window {
         AdminUser: AdminBridge;
-        WhitelistUser: SettingsBridge<WhitelistSettings>;
+        WhitelistUser: WhitelistBridge;
     }
 }
 
@@ -140,7 +190,7 @@ export async function loadWhitelistUser(): Promise<WhitelistSettings> {
     const loaded = await window.WhitelistUser.load();
 
     return loaded ?? {
-        enable: true,
+        enable: false,
         kickReason: "",
         entries: [],
     };
@@ -150,4 +200,24 @@ export async function saveWhitelistUser(
     settings: WhitelistSettings
 ): Promise<SaveResult> {
     return window.WhitelistUser.save(settings);
+}
+
+// -------------------------------------------------------
+// GET CONNECTED RUST PLAYERS
+// -------------------------------------------------------
+
+export async function loadConnectedRustPlayers():
+    Promise<ConnectedPlayersResult> {
+
+    return window.WhitelistUser.connectedPlayers();
+}
+
+// -------------------------------------------------------
+// CHECK CONNECTED PLAYER AUTHORISATION
+// -------------------------------------------------------
+
+export async function checkWhitelistPlayers():
+    Promise<WhitelistCheckResponse> {
+
+    return window.WhitelistUser.checkPlayers();
 }

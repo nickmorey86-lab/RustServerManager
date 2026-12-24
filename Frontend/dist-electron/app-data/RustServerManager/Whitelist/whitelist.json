@@ -1,5 +1,11 @@
 {
   "enable": true,
-  "kickReason": "test kick reason",
-  "entries": []
+  "kickReason": "This is a test",
+  "entries": [
+    {
+      "id": "82780c18-3ace-4e73-8fce-c29659208b79",
+      "steamID": "76561198016063501",
+      "username": "MelodicGenius"
+    }
+  ]
 }

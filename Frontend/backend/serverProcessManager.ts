@@ -21,6 +21,7 @@ import { getServerLaunchConfig } from "./serverConfigManager";
 import {
     connectRcon,
     disconnectRcon,
+    getRconStatus,
     sendRconCommand,
     sendRconCommandWithoutResponse
 } from "./serverRconManager";
@@ -86,6 +87,17 @@ let resolveExit: (() => void) | null = null;
 const SHUTDOWN_TIMEOUT = 90000;
 const RCON_STARTUP_TIMEOUT = 180000;
 const RCON_RETRY_INTERVAL = 3000;
+
+// -------------------------------------------------------
+// WEBRCON CONNECTION RECOVERY
+// -------------------------------------------------------
+
+const RCON_RECOVERY_INTERVAL = 10000;
+
+let rconRecoveryTimer:
+    ReturnType<typeof setInterval> | null = null;
+
+let rconRecoveryInProgress = false;
 
 // -------------------------------------------------------
 // STATUS
@@ -230,6 +242,107 @@ function broadcast(
     }
 }
 
+// -------------------------------------------------------
+// STOP WEBRCON RECOVERY
+// -------------------------------------------------------
+
+function stopRconRecovery(): void {
+
+    if (rconRecoveryTimer !== null) {
+
+        clearInterval(rconRecoveryTimer);
+
+        rconRecoveryTimer = null;
+    }
+}
+
+
+// -------------------------------------------------------
+// START WEBRCON RECOVERY
+// -------------------------------------------------------
+
+function startRconRecovery(): void {
+
+    if (rconRecoveryTimer !== null) {
+        return;
+    }
+
+    rconRecoveryTimer = setInterval(() => {
+
+        // Only recover connections for a running server.
+
+        if (
+            currentState !== "running" ||
+            serverProcess === null
+        ) {
+            return;
+        }
+
+        // Don't interfere with an existing connection
+        // or another recovery attempt.
+
+        const rconStatus = getRconStatus();
+
+        if (
+            rconStatus.state === "connected" ||
+            rconStatus.state === "connecting" ||
+            rconRecoveryInProgress
+        ) {
+            return;
+        }
+
+        rconRecoveryInProgress = true;
+
+        void (async () => {
+
+            try {
+
+                console.log(
+                    "[RSM WebRCON] Attempting connection recovery..."
+                );
+
+                await connectRcon();
+
+                // The server may have stopped while
+                // the connection attempt was running.
+
+                if (
+                    currentState !== "running" ||
+                    serverProcess === null
+                ) {
+
+                    disconnectRcon();
+                    return;
+                }
+
+                addConsoleEntry(
+                    "system",
+                    "[WebRCON] Connection restored successfully."
+                );
+
+            } catch (error) {
+
+                console.warn(
+                    "[RSM WebRCON] Recovery attempt failed:",
+                    error instanceof Error
+                        ? error.message
+                        : String(error)
+                );
+
+            } finally {
+
+                rconRecoveryInProgress = false;
+            }
+
+        })();
+
+    }, RCON_RECOVERY_INTERVAL);
+
+    console.log(
+        "[RSM WebRCON] Connection recovery monitoring started."
+    );
+}
+
 function updateStatus(
     state: ServerProcessState,
     message: string
@@ -238,11 +351,29 @@ function updateStatus(
     currentState = state;
     statusMessage = message;
 
+    // ---------------------------------------------------
+    // MANAGE WEBRCON RECOVERY
+    // ---------------------------------------------------
+
+    if (state === "running") {
+
+        startRconRecovery();
+
+    } else {
+
+        stopRconRecovery();
+    }
+
+    // ---------------------------------------------------
+    // BROADCAST SERVER STATUS
+    // ---------------------------------------------------
+
     broadcast(
         "serverprocess:status",
         getServerProcessStatus()
     );
 }
+
 
 function sendConsoleOutput(message: string): void {
 

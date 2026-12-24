@@ -1622,6 +1622,9 @@ var resolveExit = null;
 var SHUTDOWN_TIMEOUT = 9e4;
 var RCON_STARTUP_TIMEOUT = 18e4;
 var RCON_RETRY_INTERVAL = 3e3;
+var RCON_RECOVERY_INTERVAL = 1e4;
+var rconRecoveryTimer = null;
+var rconRecoveryInProgress = false;
 function getServerProcessStatus() {
   return {
     state: currentState,
@@ -1707,9 +1710,61 @@ function broadcast(channel, payload) {
     }
   }
 }
+function stopRconRecovery() {
+  if (rconRecoveryTimer !== null) {
+    clearInterval(rconRecoveryTimer);
+    rconRecoveryTimer = null;
+  }
+}
+function startRconRecovery() {
+  if (rconRecoveryTimer !== null) {
+    return;
+  }
+  rconRecoveryTimer = setInterval(() => {
+    if (currentState !== "running" || serverProcess === null) {
+      return;
+    }
+    const rconStatus = getRconStatus();
+    if (rconStatus.state === "connected" || rconStatus.state === "connecting" || rconRecoveryInProgress) {
+      return;
+    }
+    rconRecoveryInProgress = true;
+    void (async () => {
+      try {
+        console.log(
+          "[RSM WebRCON] Attempting connection recovery..."
+        );
+        await connectRcon();
+        if (currentState !== "running" || serverProcess === null) {
+          disconnectRcon();
+          return;
+        }
+        addConsoleEntry(
+          "system",
+          "[WebRCON] Connection restored successfully."
+        );
+      } catch (error) {
+        console.warn(
+          "[RSM WebRCON] Recovery attempt failed:",
+          error instanceof Error ? error.message : String(error)
+        );
+      } finally {
+        rconRecoveryInProgress = false;
+      }
+    })();
+  }, RCON_RECOVERY_INTERVAL);
+  console.log(
+    "[RSM WebRCON] Connection recovery monitoring started."
+  );
+}
 function updateStatus(state, message) {
   currentState = state;
   statusMessage = message;
+  if (state === "running") {
+    startRconRecovery();
+  } else {
+    stopRconRecovery();
+  }
   broadcast(
     "serverprocess:status",
     getServerProcessStatus()
@@ -2809,6 +2864,331 @@ async function removeServerAdminManaged(steamID, expectedRevision) {
   });
 }
 
+// backend/serverWhitelistManager.ts
+async function kickUnauthorisedPlayer(steamID, loadSettings) {
+  if (!isValidSteamID(steamID)) {
+    throw new Error(
+      "Cannot kick player: invalid SteamID64."
+    );
+  }
+  const settings = loadSettings();
+  if (!settings || !settings.enable) {
+    throw new Error(
+      "Cannot kick player: whitelist is disabled."
+    );
+  }
+  if (!Array.isArray(settings.entries) || settings.entries.length === 0 || !settings.kickReason?.trim()) {
+    throw new Error(
+      "Cannot kick player: whitelist configuration is incomplete."
+    );
+  }
+  for (const entry of settings.entries) {
+    if (!isValidSteamID(entry?.steamID)) {
+      throw new Error(
+        "Cannot kick player: whitelist contains an invalid SteamID64."
+      );
+    }
+  }
+  if (settings.entries.some(
+    (entry) => entry.steamID === steamID
+  )) {
+    throw new Error(
+      "Cannot kick player: SteamID is authorised."
+    );
+  }
+  if (getRconStatus().state !== "connected") {
+    throw new Error(
+      "Cannot kick player: WebRCON is disconnected."
+    );
+  }
+  const players = await getConnectedRustPlayers();
+  if (!players.some((player) => player.steamID === steamID)) {
+    throw new Error(
+      "Cannot kick player: player is no longer connected."
+    );
+  }
+  const latestSettings = loadSettings();
+  if (!latestSettings || JSON.stringify(latestSettings) !== JSON.stringify(settings)) {
+    throw new Error(
+      "Cannot kick player: whitelist settings changed during verification."
+    );
+  }
+  if (getRconStatus().state !== "connected") {
+    throw new Error(
+      "Cannot kick player: WebRCON disconnected during verification."
+    );
+  }
+  const escapedReason = settings.kickReason.trim().replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\r\n]+/g, " ");
+  const command = `kick "${steamID}" "${escapedReason}"`;
+  const response = await sendRconCommand(
+    command,
+    { silent: true }
+  );
+  addConsoleEntry(
+    "system",
+    `[Whitelist] Kick command submitted for ${steamID}. Server response: ${response.Message || "(empty)"}`
+  );
+}
+function isValidSteamID(value) {
+  return typeof value === "string" && /^\d{17}$/.test(value);
+}
+async function getConnectedRustPlayers() {
+  const status = getRconStatus();
+  if (status.state !== "connected") {
+    throw new Error(
+      "Cannot retrieve players because WebRCON is disconnected."
+    );
+  }
+  const response = await sendRconCommand(
+    "playerlist",
+    { silent: true }
+  );
+  let parsed;
+  try {
+    parsed = JSON.parse(response.Message);
+  } catch {
+    throw new Error(
+      "Rust returned an invalid player list."
+    );
+  }
+  if (!Array.isArray(parsed)) {
+    throw new Error(
+      "Rust returned an unexpected player list format."
+    );
+  }
+  const players = [];
+  for (const player of parsed) {
+    if (typeof player !== "object" || player === null || !isValidSteamID(player.SteamID)) {
+      throw new Error(
+        "Rust returned a player record without a valid SteamID64."
+      );
+    }
+    players.push({
+      steamID: player.SteamID,
+      username: typeof player.DisplayName === "string" ? player.DisplayName : "",
+      connectedSeconds: typeof player.ConnectedSeconds === "number" ? player.ConnectedSeconds : 0,
+      entityId: typeof player.EntityId === "number" && Number.isSafeInteger(player.EntityId) ? player.EntityId : null
+    });
+  }
+  return players;
+}
+async function checkConnectedPlayerWhitelist(settings) {
+  const players = await getConnectedRustPlayers();
+  if (!settings.enable) {
+    return {
+      enabled: false,
+      players: players.map((player) => ({
+        ...player,
+        authorised: true
+      }))
+    };
+  }
+  if (!Array.isArray(settings.entries) || settings.entries.length === 0 || !settings.kickReason?.trim()) {
+    throw new Error(
+      "Whitelist is enabled but its configuration is incomplete."
+    );
+  }
+  const permittedSteamIDs = /* @__PURE__ */ new Set();
+  for (const entry of settings.entries) {
+    if (!isValidSteamID(entry?.steamID)) {
+      throw new Error(
+        "Whitelist contains an invalid SteamID64."
+      );
+    }
+    permittedSteamIDs.add(entry.steamID);
+  }
+  return {
+    enabled: true,
+    players: players.map((player) => ({
+      ...player,
+      authorised: permittedSteamIDs.has(
+        player.steamID
+      )
+    }))
+  };
+}
+var WHITELIST_CHECK_INTERVAL = 5e3;
+var WHITELIST_ENFORCEMENT_ENABLED = true;
+var whitelistMonitorTimer = null;
+var whitelistCheckInProgress = false;
+var whitelistMonitorGeneration = 0;
+var reportedUnauthorisedPlayers = /* @__PURE__ */ new Set();
+var attemptedWhitelistKicks = /* @__PURE__ */ new Set();
+var WHITELIST_KICK_RETRY_DELAY = 3e4;
+var whitelistKickRetryAt = /* @__PURE__ */ new Map();
+var playerConnectionSnapshots = /* @__PURE__ */ new Map();
+async function runWhitelistMonitorCheck(loadSettings, generation) {
+  if (whitelistCheckInProgress) {
+    return;
+  }
+  if (getRconStatus().state !== "connected") {
+    reportedUnauthorisedPlayers.clear();
+    return;
+  }
+  whitelistCheckInProgress = true;
+  try {
+    const settings = loadSettings();
+    if (!settings || !settings.enable) {
+      reportedUnauthorisedPlayers.clear();
+      return;
+    }
+    const result = await checkConnectedPlayerWhitelist(settings);
+    if (generation !== whitelistMonitorGeneration) {
+      return;
+    }
+    const latestSettings = loadSettings();
+    if (!latestSettings || !latestSettings.enable || JSON.stringify(latestSettings) !== JSON.stringify(settings) || getRconStatus().state !== "connected") {
+      reportedUnauthorisedPlayers.clear();
+      return;
+    }
+    const currentlyUnauthorised = /* @__PURE__ */ new Set();
+    for (const player of result.players) {
+      const previous = playerConnectionSnapshots.get(
+        player.steamID
+      );
+      const connectionTimeReset = previous !== void 0 && player.connectedSeconds < previous.connectedSeconds;
+      const entityChanged = previous !== void 0 && previous.entityId !== null && player.entityId !== null && previous.entityId !== player.entityId;
+      if (connectionTimeReset || entityChanged) {
+        reportedUnauthorisedPlayers.delete(
+          player.steamID
+        );
+        attemptedWhitelistKicks.delete(
+          player.steamID
+        );
+        whitelistKickRetryAt.delete(
+          player.steamID
+        );
+        console.log(
+          `[RSM Whitelist] New connection detected: ${player.username} (${player.steamID}).`
+        );
+      }
+      playerConnectionSnapshots.set(
+        player.steamID,
+        {
+          connectedSeconds: player.connectedSeconds,
+          entityId: player.entityId
+        }
+      );
+    }
+    for (const player of result.players) {
+      if (player.authorised) {
+        reportedUnauthorisedPlayers.delete(player.steamID);
+        attemptedWhitelistKicks.delete(player.steamID);
+        whitelistKickRetryAt.delete(player.steamID);
+        continue;
+      }
+      currentlyUnauthorised.add(player.steamID);
+      if (!reportedUnauthorisedPlayers.has(player.steamID)) {
+        reportedUnauthorisedPlayers.add(player.steamID);
+        if (!WHITELIST_ENFORCEMENT_ENABLED) {
+          addConsoleEntry(
+            "system",
+            `[Whitelist] Unauthorised player detected: ${player.username} (${player.steamID}). Monitoring only. No kick issued.`
+          );
+        }
+      }
+      if (!WHITELIST_ENFORCEMENT_ENABLED) {
+        continue;
+      }
+      if (attemptedWhitelistKicks.has(player.steamID)) {
+        continue;
+      }
+      const retryAt = whitelistKickRetryAt.get(
+        player.steamID
+      );
+      if (retryAt !== void 0 && Date.now() < retryAt) {
+        continue;
+      }
+      try {
+        await kickUnauthorisedPlayer(
+          player.steamID,
+          loadSettings
+        );
+        attemptedWhitelistKicks.add(player.steamID);
+        whitelistKickRetryAt.delete(player.steamID);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.warn(
+          "[RSM Whitelist] Kick attempt was not completed:",
+          message
+        );
+        attemptedWhitelistKicks.delete(player.steamID);
+        whitelistKickRetryAt.set(
+          player.steamID,
+          Date.now() + WHITELIST_KICK_RETRY_DELAY
+        );
+        addConsoleEntry(
+          "system",
+          `[Whitelist] Kick attempt could not be confirmed for ${player.username} (${player.steamID}): ${message}. Retry eligible after 30 seconds if still unauthorised.`
+        );
+      }
+    }
+    for (const steamID of reportedUnauthorisedPlayers) {
+      if (!currentlyUnauthorised.has(steamID)) {
+        reportedUnauthorisedPlayers.delete(steamID);
+      }
+    }
+    const connectedSteamIDs = new Set(
+      result.players.map((player) => player.steamID)
+    );
+    for (const steamID of attemptedWhitelistKicks) {
+      if (!connectedSteamIDs.has(steamID)) {
+        attemptedWhitelistKicks.delete(steamID);
+      }
+    }
+    for (const steamID of whitelistKickRetryAt.keys()) {
+      if (!connectedSteamIDs.has(steamID)) {
+        whitelistKickRetryAt.delete(steamID);
+      }
+    }
+    for (const steamID of playerConnectionSnapshots.keys()) {
+      if (!connectedSteamIDs.has(steamID)) {
+        playerConnectionSnapshots.delete(steamID);
+      }
+    }
+  } catch (error) {
+    console.warn(
+      "[RSM Whitelist] Monitoring check failed:",
+      error instanceof Error ? error.message : String(error)
+    );
+  } finally {
+    whitelistCheckInProgress = false;
+  }
+}
+function startWhitelistMonitor(loadSettings) {
+  if (whitelistMonitorTimer !== null) {
+    return;
+  }
+  const generation = ++whitelistMonitorGeneration;
+  reportedUnauthorisedPlayers.clear();
+  attemptedWhitelistKicks.clear();
+  whitelistKickRetryAt.clear();
+  playerConnectionSnapshots.clear();
+  whitelistMonitorTimer = setInterval(() => {
+    void runWhitelistMonitorCheck(
+      loadSettings,
+      generation
+    );
+  }, WHITELIST_CHECK_INTERVAL);
+  console.log(
+    "[RSM Whitelist] Monitoring started (5-second interval)."
+  );
+}
+function stopWhitelistMonitor() {
+  ++whitelistMonitorGeneration;
+  if (whitelistMonitorTimer !== null) {
+    clearInterval(whitelistMonitorTimer);
+    whitelistMonitorTimer = null;
+  }
+  reportedUnauthorisedPlayers.clear();
+  attemptedWhitelistKicks.clear();
+  whitelistKickRetryAt.clear();
+  playerConnectionSnapshots.clear();
+  console.log(
+    "[RSM Whitelist] Monitoring stopped."
+  );
+}
+
 // electron.ts
 var isDev = !import_electron7.app.isPackaged;
 var consolidatedDataRoot = import_path2.default.join(import_electron7.app.getAppPath(), "app-data", "RustServerManager");
@@ -2817,8 +3197,6 @@ var userApiServicesDirBase = import_path2.default.join(consolidatedDataRoot, "ap
 var userApiServicesPath = import_path2.default.join(userApiServicesDirBase, "apiServices.json");
 var userserverMessagesDir = import_path2.default.join(consolidatedDataRoot, "serverMessages");
 var userserverMessagesPath = import_path2.default.join(userserverMessagesDir, "serverMessages.json");
-var userAdminUserDir = import_path2.default.join(consolidatedDataRoot, "Admin");
-var userAdminUserPath = import_path2.default.join(userAdminUserDir, "admin.json");
 var userWhitelistUserDir = import_path2.default.join(consolidatedDataRoot, "Whitelist");
 var userWhitelistUserPath = import_path2.default.join(userWhitelistUserDir, "whitelist.json");
 var userRulesDir = import_path2.default.join(consolidatedDataRoot, "rules");
@@ -2835,7 +3213,6 @@ for (const dir of [
   userThemesDir,
   userApiServicesDirBase,
   userserverMessagesDir,
-  userAdminUserDir,
   userWhitelistUserDir,
   userRulesDir,
   userLanguageFilterDir,
@@ -2843,6 +3220,22 @@ for (const dir of [
   userOtherStuffDir
 ]) {
   if (!import_fs2.default.existsSync(dir)) import_fs2.default.mkdirSync(dir, { recursive: true });
+}
+function loadWhitelistMonitorSettings() {
+  if (!import_fs2.default.existsSync(userWhitelistUserPath)) {
+    return null;
+  }
+  const raw = import_fs2.default.readFileSync(
+    userWhitelistUserPath,
+    "utf8"
+  );
+  const settings = JSON.parse(raw);
+  if (typeof settings !== "object" || settings === null || !("enable" in settings) || typeof settings.enable !== "boolean" || !("entries" in settings) || !Array.isArray(settings.entries) || !("kickReason" in settings) || typeof settings.kickReason !== "string") {
+    throw new Error(
+      "Saved whitelist configuration is invalid."
+    );
+  }
+  return settings;
 }
 var sourceThemesDir = isDev ? import_path2.default.join(__dirname, "../src/pages/settings/settingsTabs/themes") : import_path2.default.join(process.resourcesPath, "themes");
 function migrateThemesOnStartup() {
@@ -3487,6 +3880,65 @@ import_electron7.ipcMain.handle(
     }
   }
 );
+import_electron7.ipcMain.handle(
+  "WhitelistUser:connectedPlayers",
+  async () => {
+    try {
+      const players = await getConnectedRustPlayers();
+      return {
+        success: true,
+        players
+      };
+    } catch (error) {
+      console.error(
+        "[RSM Whitelist] Failed to retrieve connected players:",
+        error
+      );
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : String(error)
+      };
+    }
+  }
+);
+import_electron7.ipcMain.handle(
+  "WhitelistUser:checkPlayers",
+  async () => {
+    try {
+      if (!import_fs2.default.existsSync(userWhitelistUserPath)) {
+        throw new Error(
+          "Whitelist configuration has not been saved."
+        );
+      }
+      const raw = import_fs2.default.readFileSync(
+        userWhitelistUserPath,
+        "utf8"
+      );
+      const settings = JSON.parse(
+        raw
+      );
+      if (!settings || typeof settings.enable !== "boolean") {
+        throw new Error(
+          "Saved whitelist configuration is invalid."
+        );
+      }
+      const result = await checkConnectedPlayerWhitelist(settings);
+      return {
+        success: true,
+        result
+      };
+    } catch (error) {
+      console.error(
+        "[RSM Whitelist] Authorisation check failed:",
+        error
+      );
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : String(error)
+      };
+    }
+  }
+);
 import_electron7.ipcMain.handle("WhitelistUser:load", () => {
   try {
     if (!import_fs2.default.existsSync(userWhitelistUserPath)) {
@@ -3608,6 +4060,9 @@ import_electron7.app.whenReady().then(() => {
   registerServerProcessHandlers();
   registerServerConsoleHandlers();
   createWindow();
+  startWhitelistMonitor(
+    loadWhitelistMonitorSettings
+  );
   import_electron7.app.on("activate", () => {
     if (import_electron7.BrowserWindow.getAllWindows().length === 0) createWindow();
   });
@@ -3627,7 +4082,9 @@ import_electron7.app.on("before-quit", (event) => {
       buttons: ["OK"],
       defaultId: 0
     });
+    return;
   }
+  stopWhitelistMonitor();
 });
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {

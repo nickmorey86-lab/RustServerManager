@@ -24,7 +24,13 @@ import {
   AdminRecoveryRequiredError,
   type ServerAdmin
 } from "./backend/serverAdminManager";
-
+import {
+  getConnectedRustPlayers,
+  checkConnectedPlayerWhitelist,
+  startWhitelistMonitor,
+  stopWhitelistMonitor,
+  type ServerWhitelistSettings
+} from "./backend/serverWhitelistManager";
 
 const isDev = !app.isPackaged;
 
@@ -41,11 +47,10 @@ const userApiServicesPath = path.join(userApiServicesDirBase, "apiServices.json"
 const userserverMessagesDir = path.join(consolidatedDataRoot, "serverMessages");
 const userserverMessagesPath = path.join(userserverMessagesDir, "serverMessages.json");
 
-const userAdminUserDir = path.join(consolidatedDataRoot, "Admin");
-const userAdminUserPath = path.join(userAdminUserDir, "admin.json");
-
 const userWhitelistUserDir = path.join(consolidatedDataRoot, "Whitelist");
 const userWhitelistUserPath = path.join(userWhitelistUserDir, "whitelist.json");
+
+
 
 const userRulesDir = path.join(consolidatedDataRoot, "rules");
 
@@ -68,7 +73,6 @@ for (const dir of [
   userThemesDir,
   userApiServicesDirBase,
   userserverMessagesDir,
-  userAdminUserDir,
   userWhitelistUserDir,
   userRulesDir,
   userLanguageFilterDir,
@@ -76,6 +80,42 @@ for (const dir of [
   userOtherStuffDir,
 ]) {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+}
+
+// -------------------------------------------------------
+// LOAD WHITELIST CONFIGURATION FOR MONITORING
+// -------------------------------------------------------
+
+function loadWhitelistMonitorSettings():
+  ServerWhitelistSettings | null {
+
+  if (!fs.existsSync(userWhitelistUserPath)) {
+    return null;
+  }
+
+  const raw = fs.readFileSync(
+    userWhitelistUserPath,
+    "utf8"
+  );
+
+  const settings: unknown = JSON.parse(raw);
+
+  if (
+    typeof settings !== "object" ||
+    settings === null ||
+    !("enable" in settings) ||
+    typeof settings.enable !== "boolean" ||
+    !("entries" in settings) ||
+    !Array.isArray(settings.entries) ||
+    !("kickReason" in settings) ||
+    typeof settings.kickReason !== "string"
+  ) {
+    throw new Error(
+      "Saved whitelist configuration is invalid."
+    );
+  }
+
+  return settings as ServerWhitelistSettings;
 }
 
 // -------------------------------------------------------
@@ -987,6 +1027,103 @@ ipcMain.handle(
   }
 );
 
+// -------------------------------------------------------
+// WHITELIST: GET CONNECTED PLAYERS
+// -------------------------------------------------------
+
+ipcMain.handle(
+  "WhitelistUser:connectedPlayers",
+  async () => {
+
+    try {
+
+      const players = await getConnectedRustPlayers();
+
+      return {
+        success: true,
+        players
+      };
+
+    } catch (error) {
+
+      console.error(
+        "[RSM Whitelist] Failed to retrieve connected players:",
+        error
+      );
+
+      return {
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : String(error)
+      };
+    }
+  }
+);
+
+// -------------------------------------------------------
+// WHITELIST: CHECK PLAYER AUTHORISATION
+// READ-ONLY
+// -------------------------------------------------------
+
+ipcMain.handle(
+  "WhitelistUser:checkPlayers",
+  async () => {
+
+    try {
+
+      if (!fs.existsSync(userWhitelistUserPath)) {
+
+        throw new Error(
+          "Whitelist configuration has not been saved."
+        );
+      }
+
+      const raw = fs.readFileSync(
+        userWhitelistUserPath,
+        "utf8"
+      );
+
+      const settings = JSON.parse(
+        raw
+      ) as ServerWhitelistSettings;
+
+      if (
+        !settings ||
+        typeof settings.enable !== "boolean"
+      ) {
+
+        throw new Error(
+          "Saved whitelist configuration is invalid."
+        );
+      }
+
+      const result =
+        await checkConnectedPlayerWhitelist(settings);
+
+      return {
+        success: true,
+        result
+      };
+
+    } catch (error) {
+
+      console.error(
+        "[RSM Whitelist] Authorisation check failed:",
+        error
+      );
+
+      return {
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : String(error)
+      };
+    }
+  }
+);
 
 // -------------------------------------------------------
 // Whitelist: Load
@@ -1191,6 +1328,15 @@ app.whenReady().then(() => {
   registerServerConsoleHandlers();
   createWindow();
 
+  // ---------------------------------------------------
+  // START READ-ONLY WHITELIST MONITORING
+  // ---------------------------------------------------
+
+  startWhitelistMonitor(
+    loadWhitelistMonitorSettings
+  );
+
+
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
@@ -1228,6 +1374,10 @@ app.on("before-quit", event => {
       defaultId: 0
     });
 
+    return;
+
   }
+
+  stopWhitelistMonitor();
 });
 

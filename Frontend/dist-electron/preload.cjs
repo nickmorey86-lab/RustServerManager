@@ -56,11 +56,9 @@ import_electron.contextBridge.exposeInMainWorld("AdminUser", {
 });
 import_electron.contextBridge.exposeInMainWorld("WhitelistUser", {
   load: () => import_electron.ipcRenderer.invoke("WhitelistUser:load"),
-  save: (settings) => import_electron.ipcRenderer.invoke("WhitelistUser:save", settings)
-});
-import_electron.contextBridge.exposeInMainWorld("serverMessages", {
-  load: () => import_electron.ipcRenderer.invoke("serverMessages:load"),
-  save: (settings) => import_electron.ipcRenderer.invoke("serverMessages:save", settings)
+  save: (settings) => import_electron.ipcRenderer.invoke("WhitelistUser:save", settings),
+  connectedPlayers: () => import_electron.ipcRenderer.invoke("WhitelistUser:connectedPlayers"),
+  checkPlayers: () => import_electron.ipcRenderer.invoke("WhitelistUser:checkPlayers")
 });
 import_electron.contextBridge.exposeInMainWorld("serverInstaller", {
   getStatus: () => import_electron.ipcRenderer.invoke(

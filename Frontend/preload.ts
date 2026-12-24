@@ -59,42 +59,42 @@ contextBridge.exposeInMainWorld("OtherStuff", {
 
 contextBridge.exposeInMainWorld("AdminUser", {
 
-    load: () =>
-        ipcRenderer.invoke(
-            "AdminUser:load"
-        ),
+  load: () =>
+    ipcRenderer.invoke(
+      "AdminUser:load"
+    ),
 
-    add: (
-        user: unknown,
-        revision: string
-    ) =>
-        ipcRenderer.invoke(
-            "AdminUser:add",
-            user,
-            revision
-        ),
+  add: (
+    user: unknown,
+    revision: string
+  ) =>
+    ipcRenderer.invoke(
+      "AdminUser:add",
+      user,
+      revision
+    ),
 
-    update: (
-        originalSteamID: string,
-        user: unknown,
-        revision: string
-    ) =>
-        ipcRenderer.invoke(
-            "AdminUser:update",
-            originalSteamID,
-            user,
-            revision
-        ),
+  update: (
+    originalSteamID: string,
+    user: unknown,
+    revision: string
+  ) =>
+    ipcRenderer.invoke(
+      "AdminUser:update",
+      originalSteamID,
+      user,
+      revision
+    ),
 
-    remove: (
-        steamID: string,
-        revision: string
-    ) =>
-        ipcRenderer.invoke(
-            "AdminUser:remove",
-            steamID,
-            revision
-        )
+  remove: (
+    steamID: string,
+    revision: string
+  ) =>
+    ipcRenderer.invoke(
+      "AdminUser:remove",
+      steamID,
+      revision
+    )
 
 });
 
@@ -108,19 +108,20 @@ contextBridge.exposeInMainWorld("WhitelistUser", {
   load: (): Promise<Record<string, unknown> | null> =>
     ipcRenderer.invoke("WhitelistUser:load"),
 
+
   save: (
     settings: Record<string, unknown>
   ): Promise<{ success: boolean; error?: string }> =>
-    ipcRenderer.invoke("WhitelistUser:save", settings)
+    ipcRenderer.invoke("WhitelistUser:save", settings),
+
+
+  connectedPlayers: () =>
+    ipcRenderer.invoke("WhitelistUser:connectedPlayers"),
+
+  checkPlayers: () =>
+    ipcRenderer.invoke("WhitelistUser:checkPlayers")
 
 });
-
-contextBridge.exposeInMainWorld("serverMessages", {
-  load: (): Promise<Record<string, unknown> | null> => ipcRenderer.invoke("serverMessages:load"),
-  save: (settings: Record<string, unknown>): Promise<{ success: boolean; error?: string }> =>
-    ipcRenderer.invoke("serverMessages:save", settings)
-
-})
 
 // -------------------------------------------------------
 // SERVER INSTALLATION API
