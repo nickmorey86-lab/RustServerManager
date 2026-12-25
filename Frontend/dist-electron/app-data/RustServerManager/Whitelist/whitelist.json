@@ -1,11 +1,16 @@
 {
   "enable": true,
-  "kickReason": "This is a test",
+  "kickReason": "This is a test server, you are not on the whitelist",
   "entries": [
     {
       "id": "82780c18-3ace-4e73-8fce-c29659208b79",
       "steamID": "76561198016063501",
       "username": "MelodicGenius"
+    },
+    {
+      "id": "aee08944-8c14-4d5f-a96d-1fa6f86198fb",
+      "steamID": "76561197995368045",
+      "username": "BauerComplex"
     }
   ]
 }
