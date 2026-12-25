@@ -18,11 +18,11 @@
 }
 
 .rsm-main-container {
-    width: 100%;
     display: flex;
     flex-direction: column;
     flex: 1;
     min-height: 0;
+    
 }
 
 .rsm-general-container {
@@ -102,6 +102,8 @@
 }
 
 .rsm-inner-container {
+    width: 95%;
+    align-self: center;
     flex: 1;
     min-height: 0;
     display: flex;

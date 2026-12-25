@@ -101,318 +101,319 @@ export function ServerInfo({
 
   return (
     <div className="serv-settings">
-      <section className="rsm-section">
-        <div className="rsm-section-header">Server config and info</div>
-      </section>
+        <section className="rsm-section">
+          <div className="rsm-section-header">Server config and info</div>
+        </section>
 
-      <section className="rsm-section">
+        <section className="rsm-section">
 
-        <div className="rsm-section-header">
-          Server Status
-        </div>
+          <div className="rsm-section-header">
+            Server Status
+          </div>
 
-        <table className="rsm-table">
+          <table className="rsm-table">
 
-          <thead>
-            <tr>
-              <th>Name</th>
+            <thead>
+              <tr>
+                <th>Name</th>
 
-              <th style={{ textAlign: "center" }}>
-                Status
-              </th>
+                <th style={{ textAlign: "center" }}>
+                  Status
+                </th>
 
-              <th style={{ textAlign: "center" }}>
-                Start / Stop
-              </th>
+                <th style={{ textAlign: "center" }}>
+                  Start / Stop
+                </th>
 
-              <th style={{ textAlign: "center" }}>
-                Restart
-              </th>
-            </tr>
-          </thead>
+                <th style={{ textAlign: "center" }}>
+                  Restart
+                </th>
+              </tr>
+            </thead>
 
-          <tbody>
+            <tbody>
 
-            {servers.map(server => {
+              {servers.map(server => {
 
-              const state =
-                processStatus?.state ?? "stopped";
+                const state =
+                  processStatus?.state ?? "stopped";
 
-              const isStopped =
-                state === "stopped" ||
-                state === "failed";
+                const isStopped =
+                  state === "stopped" ||
+                  state === "failed";
 
-              const isRunning =
-                state === "running";
+                const isRunning =
+                  state === "running";
 
-              const canStart =
-                isStopped && !processBusy;
+                const canStart =
+                  isStopped && !processBusy;
 
-              const canStop =
-                isRunning && !processBusy;
+                const canStop =
+                  isRunning && !processBusy;
 
-              const canRestart =
-                isRunning && !processBusy;
+                const canRestart =
+                  isRunning && !processBusy;
 
-              return (
+                return (
 
-                <tr
-                  key={server.id}
-                  className="server-row"
-                >
-
-                  <td className="server-name">
-
-                    {server.name}
-
-                  </td>
-
-                  <td
-                    style={{ textAlign: "center" }}
-                    className={`server-status ${server.status}`}
+                  <tr
+                    key={server.id}
+                    className="server-row"
                   >
 
-                    {state}
+                    <td className="server-name">
 
-                  </td>
+                      {server.name}
 
-                  <td style={{ textAlign: "center" }}>
+                    </td>
 
-                    {isStopped ? (
-
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        disabled={!canStart}
-                        onClick={() =>
-                          onStartServer(server.id)
-                        }
-                      >
-                        Start
-                      </button>
-
-                    ) : (
-
-                      <button
-                        type="button"
-                        className="btn btn-del"
-                        disabled={!canStop}
-                        onClick={() =>
-                          onStopServer(server.id)
-                        }
-                      >
-                        Stop
-                      </button>
-
-                    )}
-
-                  </td>
-
-                  <td style={{ textAlign: "center" }}>
-
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      disabled={!canRestart}
-                      onClick={() =>
-                        onRestartServer(server.id)
-                      }
+                    <td
+                      style={{ textAlign: "center" }}
+                      className={`server-status ${server.status}`}
                     >
-                      Restart
-                    </button>
 
-                  </td>
+                      {state}
 
-                </tr>
+                    </td>
 
-              );
+                    <td style={{ textAlign: "center" }}>
 
-            })}
+                      {isStopped ? (
 
-          </tbody>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          disabled={!canStart}
+                          onClick={() =>
+                            onStartServer(server.id)
+                          }
+                        >
+                          Start
+                        </button>
 
-        </table>
+                      ) : (
 
-        {processStatus && (
+                        <button
+                          type="button"
+                          className="btn btn-del"
+                          disabled={!canStop}
+                          onClick={() =>
+                            onStopServer(server.id)
+                          }
+                        >
+                          Stop
+                        </button>
+
+                      )}
+
+                    </td>
+
+                    <td style={{ textAlign: "center" }}>
+
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        disabled={!canRestart}
+                        onClick={() =>
+                          onRestartServer(server.id)
+                        }
+                      >
+                        Restart
+                      </button>
+
+                    </td>
+
+                  </tr>
+
+                );
+
+              })}
+
+            </tbody>
+
+          </table>
+
+          {processStatus && (
+
+            <div className="rsm-field">
+
+              <small>
+                {processStatus.message}
+              </small>
+
+              {processStatus.pid !== null && (
+
+                <small>
+                  {" "}Process ID: {processStatus.pid}
+                </small>
+
+              )}
+
+            </div>
+
+          )}
+
+        </section>
+
+        <section className="rsm-section">
+          <div className="rsm-section-header">Server Config</div>
+        </section>
+
+        {loading && <section className="rsm-section">
+          <div className="rsm-field">Loading server configuration...</div>
+        </section>}
+        <section className="rsm-section">
+          <div className="rsm-section-title">Server details</div>
+          <div className="rsm-section-grid">
+            <div className="rsm-field"><label>Server Name</label>
+              <input type="text" value={serv.serverName} onChange={e => setText("serverName", e.target.value)} placeholder="My Server Name" />
+            </div>
+            <div className="rsm-field"><label>Server Tags</label>
+              <textarea className="rsm-textarea" value={serverTagsText} onChange={e => setServerTagsText(e.target.value)} placeholder="pve,monthly" />
+            </div>
+            <div className="rsm-field"><label>Server Description</label>
+              <textarea className="rsm-textarea" value={serv.serverDescription} onChange={e => setText("serverDescription", e.target.value)} placeholder="Describe your server" />
+            </div>
+            <div className="rsm-field"><label>Game mode</label>
+              <select value={serv.gameMode} onChange={e => setText("gameMode", e.target.value)}>
+                <option value="">Vanilla / survival (default)</option>
+                <option value="softcore">Softcore</option><option value="hardcore">Hardcore</option>
+                <option value="weapontest">Weapon Test</option><option value="primitive">Primitive</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <section className="rsm-section">
+          <div className="rsm-section-title">URLs</div>
+          <div className="rsm-section-subtitle">Website and image URLs</div>
+          <div className="rsm-section-grid">
+            <div className="rsm-field"><label>Server URL</label>
+              <input type="url" value={serv.serverURL} onChange={e => setText("serverURL", e.target.value)} />
+            </div>
+            <div className="rsm-field"><label>Banner URL</label>
+              <input type="url" value={serv.serverBannerURL} onChange={e => setText("serverBannerURL", e.target.value)} />
+            </div>
+            <div className="rsm-field"><label>Rust+ app logo URL</label>
+              <input type="url" value={serv.rustPlusLogo} onChange={e => setText("rustPlusLogo", e.target.value)} />
+            </div>
+          </div>
+        </section>
+
+        <section className="rsm-section">
+          <div className="rsm-section-title">Map details</div>
+          <div className="rsm-section-grid">
+            <div className="rsm-field"><label>Map type</label>
+              <select value={serv.serverMap} onChange={e => setText("serverMap", e.target.value)}>
+                <option value="Procedural Map">Procedural Map</option>
+                <option value="Barren" disabled>Barren (retired)</option>
+                <option value="Craggy Island" disabled>Craggy Island (not yet verified)</option>
+                <option value="Custom Map">Custom Map</option>
+              </select>
+            </div>
+            <div className="rsm-field"><label>Custom map URL</label>
+              <input type="url" value={serv.customMapURL} disabled={serv.serverMap !== "Custom Map"}
+                onChange={e => setText("customMapURL", e.target.value)} />
+            </div>
+            <div className="rsm-field"><label>Map size</label>
+              <input type="number" min={1000} max={6000} step={1} value={serv.mapSize}
+                disabled={serv.serverMap === "Custom Map"} onChange={e => setNumber("mapSize", e.target.value)} />
+            </div>
+            <div className="rsm-field"><label>Map seed</label>
+              <input type="number" min={0} max={2147483647} step={1} value={serv.mapSeed}
+                disabled={serv.serverMap === "Custom Map"} onChange={e => setNumber("mapSeed", e.target.value)} />
+            </div>
+            <div className="rsm-field"><label>Max players</label>
+              <input type="number" min={1} step={1} value={serv.maxPlayers} onChange={e => setNumber("maxPlayers", e.target.value)} />
+            </div>
+          </div>
+        </section>
+
+        <section className="rsm-section">
+          <div className="rsm-section-title">IP addresses and ports</div>
+          <div className="rsm-section-grid">
+            <div className="rsm-field"><label>Server IP</label>
+              <input type="text" value={serv.serverIP} onChange={e => setText("serverIP", e.target.value)} />
+            </div>
+            <div className="rsm-field"><label>RCON IP</label>
+              <input type="text" value={serv.rconIP} onChange={e => setText("rconIP", e.target.value)} />
+            </div>
+            <div className="rsm-field"><label>Application IP</label>
+              <input type="text" value={serv.appIP} onChange={e => setText("appIP", e.target.value)} />
+            </div>
+            <div className="rsm-field"><label>Server Port</label>
+              <input type="number" min={1} max={65535} value={serv.serverPort} onChange={e => setNumber("serverPort", e.target.value)} />
+            </div>
+            <div className="rsm-field"><label>RCON port</label>
+              <input type="number" min={1} max={65535} value={serv.rconPort} onChange={e => setNumber("rconPort", e.target.value)} />
+            </div>
+            <div className="rsm-field"><label>Application port</label>
+              <input type="number" min={10000} max={65535} value={serv.appPort} onChange={e => setNumber("appPort", e.target.value)} />
+            </div>
+            <div className="rsm-field"><label>Query port</label>
+              <input type="number" min={1} max={65535} value={serv.queryPort} onChange={e => setNumber("queryPort", e.target.value)} />
+            </div>
+            <div className="rsm-field"><label>App public IP</label>
+              <input type="text" value={serv.appPubIP} onChange={e => setText("appPubIP", e.target.value)} />
+            </div>
+          </div>
+        </section>
+
+        <section className="rsm-section">
+          <div className="rsm-section-title">RCON password</div>
+          <div className="rsm-field"><label>Password</label>
+            <input type="password" autoComplete="new-password" value={serv.rconPassword}
+              onChange={e => setText("rconPassword", e.target.value)} placeholder={rconPasswordConfigured ? "Leave blank to keep saved password" : "Enter a new RCON password"} />
+            <small>{rconPasswordConfigured ? "Password securely stored. Leave blank to keep it." : "A password is required before saving."}</small>
+          </div>
+        </section>
+
+        <section className="rsm-section">
+
+          <div className="rsm-section-title">
+            Console Options
+          </div>
 
           <div className="rsm-field">
 
-            <small>
-              {processStatus.message}
-            </small>
+            <label className="rsm-inline">
 
-            {processStatus.pid !== null && (
+              <input
+                type="checkbox"
+                checked={serv.showNativeConsole}
+                onChange={event =>
+                  setServ(previous => ({
+                    ...previous,
+                    showNativeConsole: event.target.checked
+                  }))
+                }
+              />
 
-              <small>
-                {" "}Process ID: {processStatus.pid}
-              </small>
+              Show Native Rust Console on Startup
 
-            )}
+            </label>
+
+            <div className="rsm-help-text">
+              Opens the native Windows console when starting
+              Rust Dedicated Server. This preference takes
+              effect on the next server startup.
+            </div>
 
           </div>
 
-        )}
+        </section>
 
-      </section>
-
-      <section className="rsm-section"><div className="rsm-section-header">Server Config</div></section>
-      {loading && <section className="rsm-section"><div className="rsm-field">Loading server configuration...</div></section>}
-      <section className="rsm-section">
-        <div className="rsm-section-title">Server details</div>
-        <div className="rsm-section-grid">
-          <div className="rsm-field"><label>Server Name</label>
-            <input type="text" value={serv.serverName} onChange={e => setText("serverName", e.target.value)} placeholder="My Server Name" />
+        <section className="rsm-section">
+          <div className="rsm-section-title">Fav list Endpoint</div>
+          <div className="rsm-field"><label>Address (DNS hostname)</label>
+            <input type="text" value={serv.favListendpoint} onChange={e => setText("favListendpoint", e.target.value)} placeholder="play.example.com" />
           </div>
-          <div className="rsm-field"><label>Server Tags</label>
-            <textarea className="rsm-textarea" value={serverTagsText} onChange={e => setServerTagsText(e.target.value)} placeholder="pve,monthly" />
-          </div>
-          <div className="rsm-field"><label>Server Description</label>
-            <textarea className="rsm-textarea" value={serv.serverDescription} onChange={e => setText("serverDescription", e.target.value)} placeholder="Describe your server" />
-          </div>
-          <div className="rsm-field"><label>Game mode</label>
-            <select value={serv.gameMode} onChange={e => setText("gameMode", e.target.value)}>
-              <option value="">Vanilla / survival (default)</option>
-              <option value="softcore">Softcore</option><option value="hardcore">Hardcore</option>
-              <option value="weapontest">Weapon Test</option><option value="primitive">Primitive</option>
-            </select>
-          </div>
-        </div>
-      </section>
-
-      <section className="rsm-section">
-        <div className="rsm-section-title">URLs</div>
-        <div className="rsm-section-subtitle">Website and image URLs</div>
-        <div className="rsm-section-grid">
-          <div className="rsm-field"><label>Server URL</label>
-            <input type="url" value={serv.serverURL} onChange={e => setText("serverURL", e.target.value)} />
-          </div>
-          <div className="rsm-field"><label>Banner URL</label>
-            <input type="url" value={serv.serverBannerURL} onChange={e => setText("serverBannerURL", e.target.value)} />
-          </div>
-          <div className="rsm-field"><label>Rust+ app logo URL</label>
-            <input type="url" value={serv.rustPlusLogo} onChange={e => setText("rustPlusLogo", e.target.value)} />
-          </div>
-        </div>
-      </section>
-
-      <section className="rsm-section">
-        <div className="rsm-section-title">Map details</div>
-        <div className="rsm-section-grid">
-          <div className="rsm-field"><label>Map type</label>
-            <select value={serv.serverMap} onChange={e => setText("serverMap", e.target.value)}>
-              <option value="Procedural Map">Procedural Map</option>
-              <option value="Barren" disabled>Barren (retired)</option>
-              <option value="Craggy Island" disabled>Craggy Island (not yet verified)</option>
-              <option value="Custom Map">Custom Map</option>
-            </select>
-          </div>
-          <div className="rsm-field"><label>Custom map URL</label>
-            <input type="url" value={serv.customMapURL} disabled={serv.serverMap !== "Custom Map"}
-              onChange={e => setText("customMapURL", e.target.value)} />
-          </div>
-          <div className="rsm-field"><label>Map size</label>
-            <input type="number" min={1000} max={6000} step={1} value={serv.mapSize}
-              disabled={serv.serverMap === "Custom Map"} onChange={e => setNumber("mapSize", e.target.value)} />
-          </div>
-          <div className="rsm-field"><label>Map seed</label>
-            <input type="number" min={0} max={2147483647} step={1} value={serv.mapSeed}
-              disabled={serv.serverMap === "Custom Map"} onChange={e => setNumber("mapSeed", e.target.value)} />
-          </div>
-          <div className="rsm-field"><label>Max players</label>
-            <input type="number" min={1} step={1} value={serv.maxPlayers} onChange={e => setNumber("maxPlayers", e.target.value)} />
-          </div>
-        </div>
-      </section>
-
-      <section className="rsm-section">
-        <div className="rsm-section-title">IP addresses and ports</div>
-        <div className="rsm-section-grid">
-          <div className="rsm-field"><label>Server IP</label>
-            <input type="text" value={serv.serverIP} onChange={e => setText("serverIP", e.target.value)} />
-          </div>
-          <div className="rsm-field"><label>RCON IP</label>
-            <input type="text" value={serv.rconIP} onChange={e => setText("rconIP", e.target.value)} />
-          </div>
-          <div className="rsm-field"><label>Application IP</label>
-            <input type="text" value={serv.appIP} onChange={e => setText("appIP", e.target.value)} />
-          </div>
-          <div className="rsm-field"><label>Server Port</label>
-            <input type="number" min={1} max={65535} value={serv.serverPort} onChange={e => setNumber("serverPort", e.target.value)} />
-          </div>
-          <div className="rsm-field"><label>RCON port</label>
-            <input type="number" min={1} max={65535} value={serv.rconPort} onChange={e => setNumber("rconPort", e.target.value)} />
-          </div>
-          <div className="rsm-field"><label>Application port</label>
-            <input type="number" min={10000} max={65535} value={serv.appPort} onChange={e => setNumber("appPort", e.target.value)} />
-          </div>
-          <div className="rsm-field"><label>Query port</label>
-            <input type="number" min={1} max={65535} value={serv.queryPort} onChange={e => setNumber("queryPort", e.target.value)} />
-          </div>
-          <div className="rsm-field"><label>App public IP</label>
-            <input type="text" value={serv.appPubIP} onChange={e => setText("appPubIP", e.target.value)} />
-          </div>
-        </div>
-      </section>
-
-      <section className="rsm-section">
-        <div className="rsm-section-title">RCON password</div>
-        <div className="rsm-field"><label>Password</label>
-          <input type="password" autoComplete="new-password" value={serv.rconPassword}
-            onChange={e => setText("rconPassword", e.target.value)} placeholder={rconPasswordConfigured ? "Leave blank to keep saved password" : "Enter a new RCON password"} />
-          <small>{rconPasswordConfigured ? "Password securely stored. Leave blank to keep it." : "A password is required before saving."}</small>
-        </div>
-      </section>
-
-      {/* -------------------------------------------------------
-    CONSOLE OPTIONS
-------------------------------------------------------- */}
-
-      <section className="rsm-section">
-
-        <div className="rsm-section-title">
-          Console Options
-        </div>
-
-        <div className="rsm-field">
-
-          <label className="rsm-inline">
-
-            <input
-              type="checkbox"
-              checked={serv.showNativeConsole}
-              onChange={event =>
-                setServ(previous => ({
-                  ...previous,
-                  showNativeConsole: event.target.checked
-                }))
-              }
-            />
-
-            Show Native Rust Console on Startup
-
-          </label>
-
-          <div className="rsm-help-text">
-            Opens the native Windows console when starting
-            Rust Dedicated Server. This preference takes
-            effect on the next server startup.
-          </div>
-
-        </div>
-
-      </section>
-
-      <section className="rsm-section">
-        <div className="rsm-section-title">Fav list Endpoint</div>
-        <div className="rsm-field"><label>Address (DNS hostname)</label>
-          <input type="text" value={serv.favListendpoint} onChange={e => setText("favListendpoint", e.target.value)} placeholder="play.example.com" />
-        </div>
-      </section>
-      <section className="rsm-footer"><div className="rsm-inline">
-        <button type="button" className="btn btn-primary" onClick={handleSave} disabled={loading || saving}>
-          {saving ? "Saving..." : "Save"}
-        </button>
-      </div></section>
-    </div>
+        </section>
+        <section className="rsm-footer"><div className="rsm-inline">
+          <button type="button" className="btn btn-primary" onClick={handleSave} disabled={loading || saving}>
+            {saving ? "Saving..." : "Save"}
+          </button>
+        </div></section>
+      </div>
   );
 }

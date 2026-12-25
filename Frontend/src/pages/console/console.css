@@ -39,6 +39,7 @@
     background: var(--panelBg);
     border: 1px solid var(--panelBorder);
     border-radius: 10px;
+    margin-bottom: 6px;
 }
 
 .console-toolbar {
@@ -79,15 +80,6 @@
     color: var(--text);
     flex-shrink: 0;
 }
-
-/*.console-statistics-grid {
-    display: grid;
-
-    grid-template-columns:
-        repeat(6, minmax(0, 1fr));
-
-    gap: 6px;
-}*/
 
 .console-statistics-grid {
     display: grid;

@@ -568,365 +568,365 @@ export function Console({
 
   return (
 
-    <div className="console-page">
-      <section className="rsm-section">
-        <div className="rsm-section-header">
-          Console
-          <div className="console-status-group">
-            <span>
-              Server: {serverStatus?.state ?? "unknown"}
-            </span>
-            <span>
-              RCON: {rconStatus.state}
-            </span>
-          </div>
-        </div>
-      </section>
-
-
-      <div className="console-output-panel">
-
-        <div className="console-toolbar">
-
-          <span>Server Output</span>
-
-          <div className="console-toolbar-actions">
-
-            <label className="console-autoscroll">
-
-              <input
-                type="checkbox"
-                checked={autoScroll}
-                onChange={event =>
-                  setAutoScroll(event.target.checked)
-                }
-              />
-
-              Auto-scroll
-
-            </label>
-
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={clearConsole}
-            >
-              Clear
-            </button>
-
-          </div>
-
-        </div>
-
-        <div
-          ref={outputRef}
-          className="console-output"
-        >
-
-          {logs.length === 0 ? (
-
-            <div className="console-empty">
-              No console output available.
-            </div>
-
-          ) : (
-
-            logs.map(entry => (
-
-              <div
-                key={entry.id}
-                className={`console-entry console-source-${entry.source}`}
-              >
-
-                <span className="console-entry-time">
-                  [{formatTime(entry.timestamp)}]
-                </span>
-
-                <span className="console-entry-source">
-                  [{formatSource(entry.source)}]
-                </span>
-
-                <span className="console-entry-message">
-                  {entry.message}
-                </span>
-
-              </div>
-
-            ))
-
-          )}
-
-        </div>
-
-        {/* ---------------------------------------------------
-    LIVE SERVER STATISTICS
---------------------------------------------------- */}
-
-        <div className="console-statistics">
-
-          <div className="console-statistics-grid">
-
-            <div className="console-stat console-stat-wide">
-              <span className="console-stat-label">
-                Server
+    <div className="rsm-main-container">
+      <div className="rsm-inner-container">
+        <section className="rsm-section">
+          <div className="rsm-section-header">
+            Console
+            <div className="console-status-group">
+              <span>
+                Server: {serverStatus?.state ?? "unknown"}
               </span>
-              <span className="console-stat-value">
-                {statistics?.Hostname ?? "—"} ({statistics?.Map ?? "—"})
-              </span>
-            </div>
-
-            <div className="console-stat">
-              <span className="console-stat-label">
-                Game Time
-              </span>
-              <span className="console-stat-value">
-                {formatGameTime(statistics?.GameTime)}
-              </span>
-            </div>
-
-            <div className="console-stat">
-              <span className="console-stat-label">
-                Players
-              </span>
-              <span className="console-stat-value">
-                {statistics
-                  ? `${formatNumber(statistics.Players)} / ${formatNumber(statistics.MaxPlayers)}`
-                  : "—"}
-              </span>
-            </div>
-
-            <div className="console-stat">
-              <span className="console-stat-label">
-                Sleepers
-              </span>
-              <span className="console-stat-value">
-                {formatNumber(statistics?.Sleepers ?? undefined)}
-              </span>
-            </div>
-
-            <div className="console-stat">
-              <span className="console-stat-label">
-                Server FPS
-              </span>
-              <span className="console-stat-value">
-                {formatNumber(statistics?.Framerate)}
-              </span>
-            </div>
-
-            <div className="console-stat">
-              <span className="console-stat-label">
-                Entities
-              </span>
-              <span className="console-stat-value">
-                {formatNumber(statistics?.EntityCount)}
-              </span>
-            </div>
-            <div className="console-stat">
-              <span className="console-stat-label">
-                GC Collections
-              </span>
-              <span className="console-stat-value">
-                {formatNumber(statistics?.Collections)}
-              </span>
-            </div>
-
-            <div className="console-stat">
-              <span className="console-stat-label">
-                Uptime
-              </span>
-              <span className="console-stat-value">
-                {formatUptime(statistics?.Uptime)}
-              </span>
-            </div>
-
-            <div className="console-stat">
-              <span className="console-stat-label">
-                System Memory
-              </span>
-              <span className="console-stat-value">
-                {formatMemory(statistics?.MemoryUsageSystem)}
-              </span>
-            </div>
-
-            <div className="console-stat">
-              <span className="console-stat-label">
-                Network In - out
-              </span>
-              <span className="console-stat-value">
-                {formatNetwork(statistics?.NetworkIn)} / {formatNetwork(statistics?.NetworkOut)}
+              <span>
+                RCON: {rconStatus.state}
               </span>
             </div>
           </div>
-
-        </div>
-
-      </div>
-      <section className="rsm-section">
-
-        <div className="console-controls">
+        </section>
 
 
-          <div className="console-control-section">
+        <section className="console-output-panel">
 
-            <h3>Server Command</h3>
+          <div className="console-toolbar">
 
-            <div className="console-input-row">
+            <span>Server Output</span>
 
-              <input
-                type="text"
-                value={command}
-                placeholder="Enter server command..."
-                disabled={!canSend || commandBusy}
-                onChange={event =>
-                  setCommand(event.target.value)
-                }
-                onKeyDown={event => {
+            <div className="console-toolbar-actions">
 
-                  if (event.key === "Enter") {
-                    void executeCommand();
+              <label className="console-autoscroll">
+
+                <input
+                  type="checkbox"
+                  checked={autoScroll}
+                  onChange={event =>
+                    setAutoScroll(event.target.checked)
                   }
-                }}
-              />
+                />
 
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={!canSend || commandBusy || !command.trim()}
-                onClick={() => void executeCommand()}
-              >
-                Execute
-              </button>
+                Auto-scroll
 
-            </div>
-
-          </div>
-
-          <div className="console-control-section">
-
-            <h3>Server Chat</h3>
-
-            <div className="console-input-row">
-
-              <input
-                type="text"
-                value={chatMessage}
-                placeholder="Message connected players..."
-                disabled={!canSend || chatBusy}
-                onChange={event =>
-                  setChatMessage(event.target.value)
-                }
-                onKeyDown={event => {
-
-                  if (event.key === "Enter") {
-                    void sendChat();
-                  }
-                }}
-              />
-
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={!canSend || chatBusy || !chatMessage.trim()}
-                onClick={() => void sendChat()}
-              >
-                Send
-              </button>
-
-            </div>
-
-          </div>
-
-
-        </div>
-      </section>
-
-      <section className="rsm-footer">
-
-        {servers.map(server => {
-
-          const state =
-            processStatus?.state ?? "stopped";
-
-          const isStopped =
-            state === "stopped" ||
-            state === "failed";
-
-          const isRunning =
-            state === "running";
-
-          const canStart =
-            isStopped && !processBusy;
-
-          const canStop =
-            isRunning && !processBusy;
-
-          const canRestart =
-            isRunning && !processBusy;
-
-          return (
-
-            <div
-              key={server.id}
-              className="console-server-actions"
-            >
-
-              {isStopped ? (
-
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={!canStart}
-                  onClick={() =>
-                    onStartServer(server.id)
-                  }
-                >
-                  Start server
-                </button>
-
-              ) : (
-
-                <button
-                  type="button"
-                  className="btn btn-del"
-                  disabled={!canStop}
-                  onClick={() =>
-                    onStopServer(server.id)
-                  }
-                >
-                  Stop server
-                </button>
-
-              )}
+              </label>
 
               <button
                 type="button"
                 className="btn btn-secondary"
-                disabled={!canRestart}
-                onClick={() =>
-                  onRestartServer(server.id)
-                }
+                onClick={clearConsole}
               >
-                Restart server
+                Clear
               </button>
 
             </div>
 
-          );
-        })}
-
-      </section>
-
-      {
-        feedback && (
-
-          <div className="console-feedback" role="alert">
-            {feedback}
           </div>
 
-        )
-      }
+          <div
+            ref={outputRef}
+            className="console-output"
+          >
+
+            {logs.length === 0 ? (
+
+              <div className="console-empty">
+                No console output available.
+              </div>
+
+            ) : (
+
+              logs.map(entry => (
+
+                <div
+                  key={entry.id}
+                  className={`console-entry console-source-${entry.source}`}
+                >
+
+                  <span className="console-entry-time">
+                    [{formatTime(entry.timestamp)}]
+                  </span>
+
+                  <span className="console-entry-source">
+                    [{formatSource(entry.source)}]
+                  </span>
+
+                  <span className="console-entry-message">
+                    {entry.message}
+                  </span>
+
+                </div>
+
+              ))
+
+            )}
+
+          </div>
 
 
-    </div >
+
+          <div className="console-statistics">
+
+            <div className="console-statistics-grid">
+
+              <div className="console-stat console-stat-wide">
+                <span className="console-stat-label">
+                  Server
+                </span>
+                <span className="console-stat-value">
+                  {statistics?.Hostname ?? "—"} ({statistics?.Map ?? "—"})
+                </span>
+              </div>
+
+              <div className="console-stat">
+                <span className="console-stat-label">
+                  Game Time
+                </span>
+                <span className="console-stat-value">
+                  {formatGameTime(statistics?.GameTime)}
+                </span>
+              </div>
+
+              <div className="console-stat">
+                <span className="console-stat-label">
+                  Players
+                </span>
+                <span className="console-stat-value">
+                  {statistics
+                    ? `${formatNumber(statistics.Players)} / ${formatNumber(statistics.MaxPlayers)}`
+                    : "—"}
+                </span>
+              </div>
+
+              <div className="console-stat">
+                <span className="console-stat-label">
+                  Sleepers
+                </span>
+                <span className="console-stat-value">
+                  {formatNumber(statistics?.Sleepers ?? undefined)}
+                </span>
+              </div>
+
+              <div className="console-stat">
+                <span className="console-stat-label">
+                  Server FPS
+                </span>
+                <span className="console-stat-value">
+                  {formatNumber(statistics?.Framerate)}
+                </span>
+              </div>
+
+              <div className="console-stat">
+                <span className="console-stat-label">
+                  Entities
+                </span>
+                <span className="console-stat-value">
+                  {formatNumber(statistics?.EntityCount)}
+                </span>
+              </div>
+              <div className="console-stat">
+                <span className="console-stat-label">
+                  GC Collections
+                </span>
+                <span className="console-stat-value">
+                  {formatNumber(statistics?.Collections)}
+                </span>
+              </div>
+
+              <div className="console-stat">
+                <span className="console-stat-label">
+                  Uptime
+                </span>
+                <span className="console-stat-value">
+                  {formatUptime(statistics?.Uptime)}
+                </span>
+              </div>
+
+              <div className="console-stat">
+                <span className="console-stat-label">
+                  System Memory
+                </span>
+                <span className="console-stat-value">
+                  {formatMemory(statistics?.MemoryUsageSystem)}
+                </span>
+              </div>
+
+              <div className="console-stat">
+                <span className="console-stat-label">
+                  Network In - out
+                </span>
+                <span className="console-stat-value">
+                  {formatNetwork(statistics?.NetworkIn)} / {formatNetwork(statistics?.NetworkOut)}
+                </span>
+              </div>
+            </div>
+
+          </div>
+
+        </section>
+        <section className="rsm-section">
+
+          <div className="console-controls">
+
+
+            <div className="console-control-section">
+
+              <h3>Server Command</h3>
+
+              <div className="console-input-row">
+
+                <input
+                  type="text"
+                  value={command}
+                  placeholder="Enter server command..."
+                  disabled={!canSend || commandBusy}
+                  onChange={event =>
+                    setCommand(event.target.value)
+                  }
+                  onKeyDown={event => {
+
+                    if (event.key === "Enter") {
+                      void executeCommand();
+                    }
+                  }}
+                />
+
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={!canSend || commandBusy || !command.trim()}
+                  onClick={() => void executeCommand()}
+                >
+                  Execute
+                </button>
+
+              </div>
+
+            </div>
+
+            <div className="console-control-section">
+
+              <h3>Server Chat</h3>
+
+              <div className="console-input-row">
+
+                <input
+                  type="text"
+                  value={chatMessage}
+                  placeholder="Message connected players..."
+                  disabled={!canSend || chatBusy}
+                  onChange={event =>
+                    setChatMessage(event.target.value)
+                  }
+                  onKeyDown={event => {
+
+                    if (event.key === "Enter") {
+                      void sendChat();
+                    }
+                  }}
+                />
+
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={!canSend || chatBusy || !chatMessage.trim()}
+                  onClick={() => void sendChat()}
+                >
+                  Send
+                </button>
+
+              </div>
+
+            </div>
+
+
+          </div>
+        </section>
+
+        <section className="rsm-footer">
+
+          {servers.map(server => {
+
+            const state =
+              processStatus?.state ?? "stopped";
+
+            const isStopped =
+              state === "stopped" ||
+              state === "failed";
+
+            const isRunning =
+              state === "running";
+
+            const canStart =
+              isStopped && !processBusy;
+
+            const canStop =
+              isRunning && !processBusy;
+
+            const canRestart =
+              isRunning && !processBusy;
+
+            return (
+
+              <div
+                key={server.id}
+                className="console-server-actions"
+              >
+
+                {isStopped ? (
+
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={!canStart}
+                    onClick={() =>
+                      onStartServer(server.id)
+                    }
+                  >
+                    Start server
+                  </button>
+
+                ) : (
+
+                  <button
+                    type="button"
+                    className="btn btn-del"
+                    disabled={!canStop}
+                    onClick={() =>
+                      onStopServer(server.id)
+                    }
+                  >
+                    Stop server
+                  </button>
+
+                )}
+
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={!canRestart}
+                  onClick={() =>
+                    onRestartServer(server.id)
+                  }
+                >
+                  Restart server
+                </button>
+
+              </div>
+
+            );
+          })}
+
+        </section>
+
+        {
+          feedback && (
+
+            <div className="console-feedback" role="alert">
+              {feedback}
+            </div>
+
+          )
+        }
+
+
+      </div >
+    </div>
   );
 }

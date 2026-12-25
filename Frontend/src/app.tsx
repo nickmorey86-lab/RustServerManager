@@ -143,7 +143,15 @@ export default function App() {
             />
           )}
 
-          {activePage === "dashboard" && <Dashboard />}
+          {activePage === "dashboard" && (
+            <Dashboard
+              processStatus={processStatus}
+              processBusy={processBusy}
+              onStartServer={() => void handleServerAction("start")}
+              onStopServer={() => void handleServerAction("stop")}
+              onRestartServer={() => void handleServerAction("restart")}
+            />
+          )}
           {activePage === "players" && <Players />}
           {activePage === "carbon" && <Carbon />}
           {activePage === "oxideinstaller" && <OxideInstaller />}

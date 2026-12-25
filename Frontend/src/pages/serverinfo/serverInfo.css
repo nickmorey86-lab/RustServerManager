@@ -1,9 +1,5 @@
 .serv-settings {
   display: flex;
   flex-direction: column;
-  padding: 16px;
   color: var(--text);
-  overflow-y: auto;
-  align-self: center;
-  box-sizing: border-box;
 }
