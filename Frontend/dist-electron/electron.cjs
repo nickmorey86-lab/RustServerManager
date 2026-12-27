@@ -32,7 +32,7 @@ __export(electron_exports, {
   resolveThemeUrl: () => resolveThemeUrl
 });
 module.exports = __toCommonJS(electron_exports);
-var import_electron7 = require("electron");
+var import_electron8 = require("electron");
 var import_crypto = __toESM(require("crypto"));
 var import_fs2 = __toESM(require("fs"));
 var import_path2 = __toESM(require("path"));
@@ -2316,10 +2316,697 @@ function registerServerProcessHandlers() {
   );
 }
 
-// backend/serverAdminManager.ts
+// backend/apiServicesManager.ts
 var import_node_fs5 = __toESM(require("node:fs"));
 var import_node_path5 = __toESM(require("node:path"));
-var import_node_crypto3 = require("node:crypto");
+var import_electron7 = require("electron");
+var import_node_crypto3 = __toESM(require("node:crypto"));
+var apiServicesPath = null;
+function configureApiServicesStorage(filePath) {
+  if (!filePath.trim()) {
+    throw new Error(
+      "API Services storage path cannot be empty."
+    );
+  }
+  apiServicesPath = filePath;
+}
+function getStoragePath() {
+  if (!apiServicesPath) {
+    throw new Error(
+      "API Services storage has not been configured."
+    );
+  }
+  return apiServicesPath;
+}
+function createDefaultSettings() {
+  return {
+    api: {
+      steamKey: "",
+      rustMapsKey: "",
+      codeflingKey: "",
+      umodLoggedIn: false
+    },
+    rsmApi: {
+      enabled: false,
+      listenIp: "0.0.0.0",
+      port: "7744",
+      apiKey: "",
+      tlsEnabled: false,
+      certFile: "",
+      keyFile: ""
+    },
+    manager: {
+      trayEnabled: true,
+      trayTitle: "Rust Server Manager"
+    }
+  };
+}
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function isApiServicesSettings(value) {
+  if (!isRecord(value)) return false;
+  const { api, rsmApi, manager } = value;
+  if (!isRecord(api) || !isRecord(rsmApi) || !isRecord(manager)) {
+    return false;
+  }
+  return typeof api.steamKey === "string" && typeof api.rustMapsKey === "string" && typeof api.codeflingKey === "string" && typeof api.umodLoggedIn === "boolean" && typeof rsmApi.enabled === "boolean" && typeof rsmApi.listenIp === "string" && typeof rsmApi.port === "string" && typeof rsmApi.apiKey === "string" && typeof rsmApi.tlsEnabled === "boolean" && typeof rsmApi.certFile === "string" && typeof rsmApi.keyFile === "string" && typeof manager.trayEnabled === "boolean" && typeof manager.trayTitle === "string";
+}
+function loadApiServicesFromDisk() {
+  const filePath = getStoragePath();
+  if (!import_node_fs5.default.existsSync(filePath)) {
+    return createDefaultSettings();
+  }
+  const raw = import_node_fs5.default.readFileSync(
+    filePath,
+    "utf8"
+  );
+  const parsed = JSON.parse(raw);
+  if (!isApiServicesSettings(parsed)) {
+    throw new Error(
+      "Saved API Services configuration is invalid."
+    );
+  }
+  return parsed;
+}
+function saveApiServicesToDisk(settings) {
+  if (!isApiServicesSettings(settings)) {
+    throw new Error(
+      "Cannot save invalid API Services settings."
+    );
+  }
+  const filePath = getStoragePath();
+  import_node_fs5.default.mkdirSync(
+    import_node_path5.default.dirname(filePath),
+    { recursive: true }
+  );
+  const temporaryPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    import_node_fs5.default.writeFileSync(
+      temporaryPath,
+      JSON.stringify(settings, null, 2),
+      "utf8"
+    );
+    import_node_fs5.default.renameSync(
+      temporaryPath,
+      filePath
+    );
+  } catch (error) {
+    try {
+      if (import_node_fs5.default.existsSync(temporaryPath)) {
+        import_node_fs5.default.unlinkSync(temporaryPath);
+      }
+    } catch {
+    }
+    throw error;
+  }
+}
+function getSteamCredentialPath() {
+  const settingsPath = getStoragePath();
+  return import_node_path5.default.join(
+    import_node_path5.default.dirname(settingsPath),
+    "steamCredential.dat"
+  );
+}
+function requireEncryption() {
+  if (!import_electron7.safeStorage.isEncryptionAvailable()) {
+    throw new Error(
+      "Secure credential storage is unavailable."
+    );
+  }
+}
+async function saveProtectedSteamKey(key) {
+  if (typeof key !== "string" || !key.trim()) {
+    throw new Error(
+      "A Steam API key is required."
+    );
+  }
+  requireEncryption();
+  const cleanKey = key.trim();
+  const filePath = getSteamCredentialPath();
+  if (import_node_fs5.default.existsSync(filePath)) {
+    try {
+      const existingEncrypted = import_node_fs5.default.readFileSync(filePath);
+      import_electron7.safeStorage.decryptString(
+        existingEncrypted
+      );
+    } catch {
+      throw new Error(
+        "The existing Steam credential cannot be decrypted. It has not been overwritten."
+      );
+    }
+  }
+  const encrypted = import_electron7.safeStorage.encryptString(cleanKey);
+  const verification = import_electron7.safeStorage.decryptString(encrypted);
+  if (verification !== cleanKey) {
+    throw new Error(
+      "Steam credential encryption verification failed."
+    );
+  }
+  import_node_fs5.default.mkdirSync(
+    import_node_path5.default.dirname(filePath),
+    { recursive: true }
+  );
+  const temporaryPath = `${filePath}.${process.pid}.${import_node_crypto3.default.randomUUID()}.tmp`;
+  try {
+    import_node_fs5.default.writeFileSync(
+      temporaryPath,
+      encrypted,
+      { flag: "wx" }
+    );
+    const savedEncrypted = import_node_fs5.default.readFileSync(temporaryPath);
+    const savedDecrypted = import_electron7.safeStorage.decryptString(savedEncrypted);
+    if (savedDecrypted !== cleanKey) {
+      throw new Error(
+        "Saved Steam credential verification failed."
+      );
+    }
+    import_node_fs5.default.renameSync(
+      temporaryPath,
+      filePath
+    );
+  } catch (error) {
+    try {
+      if (import_node_fs5.default.existsSync(temporaryPath)) {
+        import_node_fs5.default.unlinkSync(temporaryPath);
+      }
+    } catch {
+    }
+    throw error;
+  }
+}
+async function loadProtectedSteamKey() {
+  const filePath = getSteamCredentialPath();
+  if (!import_node_fs5.default.existsSync(filePath)) {
+    return null;
+  }
+  requireEncryption();
+  const encrypted = import_node_fs5.default.readFileSync(filePath);
+  const decrypted = import_electron7.safeStorage.decryptString(encrypted);
+  return decrypted;
+}
+function hasProtectedSteamKey() {
+  return import_node_fs5.default.existsSync(
+    getSteamCredentialPath()
+  );
+}
+async function migrateSteamCredential() {
+  const settingsPath = getStoragePath();
+  if (!import_node_fs5.default.existsSync(settingsPath)) {
+    return false;
+  }
+  const settings = loadApiServicesFromDisk();
+  const legacyKey = settings.api.steamKey.trim();
+  if (!legacyKey) {
+    return false;
+  }
+  if (hasProtectedSteamKey()) {
+    const existingKey = await loadProtectedSteamKey();
+    if (existingKey !== legacyKey) {
+      throw new Error(
+        "Steam credential migration stopped: the plaintext and encrypted credentials differ. Neither credential has been changed."
+      );
+    }
+  }
+  const backupPath = `${settingsPath}.migration-backup`;
+  if (import_node_fs5.default.existsSync(backupPath)) {
+    throw new Error(
+      "An API Services migration backup already exists. Migration has been stopped to protect existing data."
+    );
+  }
+  import_node_fs5.default.copyFileSync(
+    settingsPath,
+    backupPath,
+    import_node_fs5.default.constants.COPYFILE_EXCL
+  );
+  import_node_fs5.default.chmodSync(backupPath, 384);
+  try {
+    if (!hasProtectedSteamKey()) {
+      await saveProtectedSteamKey(legacyKey);
+    }
+    const verifiedKey = await loadProtectedSteamKey();
+    if (verifiedKey !== legacyKey) {
+      throw new Error(
+        "Steam credential verification failed."
+      );
+    }
+    const updatedSettings = {
+      ...settings,
+      api: {
+        ...settings.api,
+        steamKey: ""
+      }
+    };
+    saveApiServicesToDisk(updatedSettings);
+    const verifiedSettings = loadApiServicesFromDisk();
+    if (verifiedSettings.api.steamKey !== "") {
+      throw new Error(
+        "Plaintext Steam credential removal failed."
+      );
+    }
+    import_node_fs5.default.unlinkSync(backupPath);
+    return true;
+  } catch (error) {
+    console.error(
+      "[RSM Security] Steam credential migration failed."
+    );
+    throw error;
+  }
+}
+async function loadPublicApiServicesSettings() {
+  requireHealthySteamCredentialStorage();
+  await migrateSteamCredential();
+  const settings = loadApiServicesFromDisk();
+  let steamKeyConfigured = false;
+  if (hasProtectedSteamKey()) {
+    const protectedKey = await loadProtectedSteamKey();
+    if (!protectedKey) {
+      throw new Error(
+        "The stored Steam API credential is empty or invalid."
+      );
+    }
+    steamKeyConfigured = true;
+  }
+  const publicSettings = {
+    ...settings,
+    api: {
+      ...settings.api,
+      // Never expose the actual Steam API key.
+      steamKey: "",
+      // Tell the UI whether a key exists.
+      steamKeyConfigured
+    }
+  };
+  return publicSettings;
+}
+async function savePublicApiServicesSettings(request) {
+  requireHealthySteamCredentialStorage();
+  if (!request || !isRecord(request) || !isApiServicesSettings(request.settings)) {
+    throw new Error(
+      "Invalid API Services save request."
+    );
+  }
+  const credential = request.steamCredential;
+  if (!credential || credential.action !== "keep" && credential.action !== "replace" && credential.action !== "remove") {
+    throw new Error(
+      "Invalid Steam credential action."
+    );
+  }
+  let replacementKey = null;
+  if (credential.action === "replace") {
+    if (typeof credential.newKey !== "string" || !credential.newKey.trim()) {
+      throw new Error(
+        "A new Steam API key is required."
+      );
+    }
+    replacementKey = credential.newKey.trim();
+  }
+  await migrateSteamCredential();
+  if (hasProtectedSteamKey()) {
+    const existingKey = await loadProtectedSteamKey();
+    if (!existingKey) {
+      throw new Error(
+        "The existing Steam credential is invalid."
+      );
+    }
+  }
+  const safeSettings = {
+    ...request.settings,
+    api: {
+      ...request.settings.api,
+      steamKey: ""
+    }
+  };
+  if (!isApiServicesSettings(safeSettings)) {
+    throw new Error(
+      "API Services settings validation failed."
+    );
+  }
+  const credentialPath = getSteamCredentialPath();
+  const previousCredential = import_node_fs5.default.existsSync(credentialPath) ? import_node_fs5.default.readFileSync(credentialPath) : null;
+  const removalBackupPath = `${credentialPath}.${import_node_crypto3.default.randomUUID()}.removal`;
+  let credentialChanged = false;
+  let credentialStagedForRemoval = false;
+  try {
+    if (replacementKey !== null) {
+      credentialChanged = true;
+      await saveProtectedSteamKey(replacementKey);
+      const verifiedKey = await loadProtectedSteamKey();
+      if (verifiedKey !== replacementKey) {
+        throw new Error(
+          "Steam credential verification failed after saving."
+        );
+      }
+    }
+    if (credential.action === "remove") {
+      if (previousCredential !== null) {
+        import_node_fs5.default.renameSync(
+          credentialPath,
+          removalBackupPath
+        );
+        credentialStagedForRemoval = true;
+      }
+    }
+    saveApiServicesToDisk(safeSettings);
+  } catch (error) {
+    if (credentialChanged) {
+      try {
+        if (previousCredential !== null) {
+          import_node_fs5.default.writeFileSync(
+            credentialPath,
+            previousCredential
+          );
+        } else if (import_node_fs5.default.existsSync(credentialPath)) {
+          import_node_fs5.default.unlinkSync(credentialPath);
+        }
+      } catch (rollbackError) {
+        throw new Error(
+          "API Services saving failed and the previous Steam credential could not be restored.",
+          {
+            cause: {
+              saveError: error,
+              rollbackError
+            }
+          }
+        );
+      }
+    }
+    if (credentialStagedForRemoval) {
+      try {
+        import_node_fs5.default.renameSync(
+          removalBackupPath,
+          credentialPath
+        );
+      } catch (rollbackError) {
+        throw new Error(
+          "API Services saving failed and the removed Steam credential could not be restored. Manual recovery may be required.",
+          {
+            cause: {
+              saveError: error,
+              rollbackError
+            }
+          }
+        );
+      }
+    }
+    throw error;
+  }
+  if (credentialStagedForRemoval) {
+    try {
+      import_node_fs5.default.unlinkSync(removalBackupPath);
+    } catch {
+      throw new Error(
+        "API Services settings were saved, but the staged Steam credential could not be deleted. Manual cleanup is required."
+      );
+    }
+  }
+}
+function inspectSteamCredentialRecovery() {
+  const credentialPath = getSteamCredentialPath();
+  const credentialDirectory = import_node_path5.default.dirname(credentialPath);
+  const credentialName = import_node_path5.default.basename(credentialPath);
+  const settingsPath = getStoragePath();
+  const recoveryFiles = [];
+  if (import_node_fs5.default.existsSync(credentialDirectory)) {
+    const files = import_node_fs5.default.readdirSync(credentialDirectory);
+    for (const file of files) {
+      if (file.startsWith(`${credentialName}.`) && file.endsWith(".removal")) {
+        recoveryFiles.push(file);
+      }
+    }
+  }
+  const migrationBackup = `${settingsPath}.migration-backup`;
+  if (import_node_fs5.default.existsSync(migrationBackup)) {
+    recoveryFiles.push(
+      import_node_path5.default.basename(migrationBackup)
+    );
+  }
+  if (recoveryFiles.length > 0) {
+    return {
+      recoveryRequired: true,
+      reason: "An interrupted Steam credential operation has been detected. Recovery must be completed before API Services settings can be modified.",
+      files: recoveryFiles
+    };
+  }
+  return {
+    recoveryRequired: false,
+    reason: null,
+    files: []
+  };
+}
+function requireHealthySteamCredentialStorage() {
+  const recovery = inspectSteamCredentialRecovery();
+  if (recovery.recoveryRequired) {
+    throw new Error(
+      recovery.reason ?? "Steam credential recovery is required."
+    );
+  }
+}
+
+// backend/steamAPIManager.ts
+var STEAM_API_BASE = "https://api.steampowered.com";
+var TEST_STEAM_ID = "76561197960435530";
+var STEAM_CACHE_DURATION = 15 * 60 * 1e3;
+var steamPlayerCache = /* @__PURE__ */ new Map();
+var steamPlayerRequests = /* @__PURE__ */ new Map();
+async function testSteamApiConnection() {
+  let steamKey;
+  try {
+    steamKey = await loadProtectedSteamKey();
+  } catch {
+    return {
+      success: false,
+      message: "RSM could not access the protected Steam API key."
+    };
+  }
+  if (!steamKey) {
+    return {
+      success: false,
+      message: "No Steam Web API key is configured."
+    };
+  }
+  const endpoint = `${STEAM_API_BASE}/ISteamUser/GetPlayerBans/v1/`;
+  const url = new URL(endpoint);
+  url.searchParams.set(
+    "steamids",
+    TEST_STEAM_ID
+  );
+  try {
+    const response = await fetch(url, {
+      method: "GET",
+      headers: {
+        "x-webapi-key": steamKey,
+        "Accept": "application/json"
+      },
+      signal: AbortSignal.timeout(1e4)
+    });
+    if (response.status === 401 || response.status === 403) {
+      return {
+        success: false,
+        message: "Steam rejected the API request. Check that your API key is valid and authorised."
+      };
+    }
+    if (response.status === 429) {
+      return {
+        success: false,
+        message: "Steam is temporarily limiting API requests. Please try again later."
+      };
+    }
+    if (!response.ok) {
+      return {
+        success: false,
+        message: `Steam API returned HTTP ${response.status}.`
+      };
+    }
+    const data = await response.json();
+    if (typeof data !== "object" || data === null || !("players" in data) || !Array.isArray(data.players)) {
+      return {
+        success: false,
+        message: "Steam returned an unexpected API response."
+      };
+    }
+    const validPlayer = data.players.some(
+      (player) => {
+        if (typeof player !== "object" || player === null || !("SteamId" in player)) {
+          return false;
+        }
+        return player.SteamId === TEST_STEAM_ID;
+      }
+    );
+    if (!validPlayer) {
+      return {
+        success: false,
+        message: "Steam responded, but the expected test player was not found."
+      };
+    }
+    return {
+      success: true,
+      message: "Steam Web API connection successful. Your configured API key was accepted."
+    };
+  } catch (error) {
+    if (error instanceof Error && error.name === "TimeoutError") {
+      return {
+        success: false,
+        message: "The Steam API request timed out."
+      };
+    }
+    return {
+      success: false,
+      message: "Unable to contact Steam. Check your internet connection and try again."
+    };
+  }
+}
+function isRecord2(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function readString(value) {
+  return typeof value === "string" ? value : null;
+}
+function readNumber(value) {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+function readBoolean(value) {
+  return typeof value === "boolean" ? value : null;
+}
+async function requestSteamPlayerData(endpoint, steamID, steamKey) {
+  const url = new URL(
+    `${STEAM_API_BASE}${endpoint}`
+  );
+  url.searchParams.set(
+    "steamids",
+    steamID
+  );
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      "x-webapi-key": steamKey,
+      "Accept": "application/json"
+    },
+    signal: AbortSignal.timeout(1e4)
+  });
+  if (response.status === 401 || response.status === 403) {
+    throw new Error(
+      "Steam rejected the configured API key."
+    );
+  }
+  if (response.status === 429) {
+    throw new Error(
+      "Steam API rate limit reached. Try again later."
+    );
+  }
+  if (!response.ok) {
+    throw new Error(
+      `Steam API returned HTTP ${response.status}.`
+    );
+  }
+  return response.json();
+}
+async function fetchSteamPlayerInformation(steamID) {
+  try {
+    const steamKey = await loadProtectedSteamKey();
+    if (!steamKey) {
+      throw new Error(
+        "No Steam Web API key is configured."
+      );
+    }
+    const [profileResponse, bansResponse] = await Promise.all([
+      requestSteamPlayerData(
+        "/ISteamUser/GetPlayerSummaries/v2/",
+        steamID,
+        steamKey
+      ),
+      requestSteamPlayerData(
+        "/ISteamUser/GetPlayerBans/v1/",
+        steamID,
+        steamKey
+      )
+    ]);
+    if (!isRecord2(profileResponse) || !isRecord2(profileResponse.response) || !Array.isArray(profileResponse.response.players)) {
+      throw new Error(
+        "Steam returned an invalid player profile response."
+      );
+    }
+    const profile = profileResponse.response.players.find(
+      (item) => isRecord2(item) && item.steamid === steamID
+    );
+    if (!isRecord2(bansResponse) || !Array.isArray(bansResponse.players)) {
+      throw new Error(
+        "Steam returned an invalid player ban response."
+      );
+    }
+    const bans = bansResponse.players.find(
+      (item) => isRecord2(item) && item.SteamId === steamID
+    );
+    const player = {
+      steamID,
+      profile: {
+        displayName: isRecord2(profile) ? readString(profile.personaname) : null,
+        avatarUrl: isRecord2(profile) ? readString(profile.avatarfull) : null,
+        profileUrl: isRecord2(profile) ? readString(profile.profileurl) : null,
+        visibility: isRecord2(profile) ? readNumber(profile.communityvisibilitystate) : null,
+        countryCode: isRecord2(profile) ? readString(profile.loccountrycode) : null
+      },
+      bans: {
+        communityBanned: isRecord2(bans) ? readBoolean(bans.CommunityBanned) : null,
+        vacBanned: isRecord2(bans) ? readBoolean(bans.VACBanned) : null,
+        vacBanCount: isRecord2(bans) ? readNumber(bans.NumberOfVACBans) : null,
+        gameBanCount: isRecord2(bans) ? readNumber(bans.NumberOfGameBans) : null,
+        daysSinceLastBan: isRecord2(bans) ? readNumber(bans.DaysSinceLastBan) : null
+      },
+      fetchedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    steamPlayerCache.set(steamID, {
+      data: player,
+      expiresAt: Date.now() + STEAM_CACHE_DURATION
+    });
+    return {
+      success: true,
+      player
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Unable to retrieve Steam player information."
+    };
+  }
+}
+async function getSteamPlayerInformation(steamID) {
+  if (typeof steamID !== "string" || !/^\d{17}$/.test(steamID)) {
+    return {
+      success: false,
+      error: "A valid SteamID64 is required."
+    };
+  }
+  const cached = steamPlayerCache.get(steamID);
+  if (cached && cached.expiresAt > Date.now()) {
+    return {
+      success: true,
+      player: cached.data
+    };
+  }
+  if (cached) {
+    steamPlayerCache.delete(steamID);
+  }
+  const existingRequest = steamPlayerRequests.get(steamID);
+  if (existingRequest) {
+    return existingRequest;
+  }
+  const request = fetchSteamPlayerInformation(steamID);
+  steamPlayerRequests.set(
+    steamID,
+    request
+  );
+  try {
+    return await request;
+  } finally {
+    steamPlayerRequests.delete(steamID);
+  }
+}
+
+// backend/serverAdminManager.ts
+var import_node_fs6 = __toESM(require("node:fs"));
+var import_node_path6 = __toESM(require("node:path"));
+var import_node_crypto4 = require("node:crypto");
 var adminOperationInProgress = false;
 var AdminRecoveryRequiredError = class extends Error {
   constructor(message) {
@@ -2341,12 +3028,12 @@ async function runAdminOperation(operation) {
   }
 }
 function calculateRevision(content) {
-  return (0, import_node_crypto3.createHash)("sha256").update(content).digest("hex");
+  return (0, import_node_crypto4.createHash)("sha256").update(content).digest("hex");
 }
 function readUsersCfg() {
   const filePath = getUsersCfgPath();
   try {
-    return import_node_fs5.default.readFileSync(filePath, "utf8");
+    return import_node_fs6.default.readFileSync(filePath, "utf8");
   } catch (error) {
     if (error.code === "ENOENT") {
       return "";
@@ -2362,7 +3049,7 @@ function getUsersCfgPath() {
     );
   }
   const config = getServerLaunchConfig();
-  return import_node_path5.default.join(
+  return import_node_path6.default.join(
     installation.serverPath,
     "server",
     config.identity,
@@ -2493,13 +3180,13 @@ function writeUsersCfg(content, expectedRevision) {
       "users.cfg has changed since the Admin list was loaded. Refresh the list before saving."
     );
   }
-  const directory = import_node_path5.default.dirname(filePath);
-  import_node_fs5.default.mkdirSync(directory, {
+  const directory = import_node_path6.default.dirname(filePath);
+  import_node_fs6.default.mkdirSync(directory, {
     recursive: true
   });
   const temporaryPath = `${filePath}.rsm-tmp`;
   try {
-    import_node_fs5.default.writeFileSync(
+    import_node_fs6.default.writeFileSync(
       temporaryPath,
       content,
       "utf8"
@@ -2510,13 +3197,13 @@ function writeUsersCfg(content, expectedRevision) {
         "users.cfg changed during the save. Nothing was overwritten."
       );
     }
-    import_node_fs5.default.renameSync(
+    import_node_fs6.default.renameSync(
       temporaryPath,
       filePath
     );
   } finally {
-    if (import_node_fs5.default.existsSync(temporaryPath)) {
-      import_node_fs5.default.unlinkSync(temporaryPath);
+    if (import_node_fs6.default.existsSync(temporaryPath)) {
+      import_node_fs6.default.unlinkSync(temporaryPath);
     }
   }
 }
@@ -2964,10 +3651,25 @@ async function getConnectedRustPlayers() {
       );
     }
     players.push({
+      // ---------------------------------------------------
+      // PLAYER IDENTIFICATION
+      // ---------------------------------------------------
       steamID: player.SteamID,
       username: typeof player.DisplayName === "string" ? player.DisplayName : "",
-      connectedSeconds: typeof player.ConnectedSeconds === "number" ? player.ConnectedSeconds : 0,
-      entityId: typeof player.EntityId === "number" && Number.isSafeInteger(player.EntityId) ? player.EntityId : null
+      // ---------------------------------------------------
+      // CONNECTION INFORMATION
+      // ---------------------------------------------------
+      connectedSeconds: typeof player.ConnectedSeconds === "number" && Number.isFinite(player.ConnectedSeconds) && player.ConnectedSeconds >= 0 ? player.ConnectedSeconds : 0,
+      entityId: typeof player.EntityId === "number" && Number.isSafeInteger(player.EntityId) ? player.EntityId : null,
+      // ---------------------------------------------------
+      // NETWORK INFORMATION
+      // ---------------------------------------------------
+      ipAddress: typeof player.Address === "string" && player.Address.trim().length > 0 ? player.Address.trim() : null,
+      ping: typeof player.Ping === "number" && Number.isFinite(player.Ping) && player.Ping >= 0 ? player.Ping : null,
+      // ---------------------------------------------------
+      // PLAYER HEALTH
+      // ---------------------------------------------------
+      health: typeof player.Health === "number" && Number.isFinite(player.Health) && player.Health >= 0 ? player.Health : null
     });
   }
   return players;
@@ -3189,9 +3891,785 @@ function stopWhitelistMonitor() {
   );
 }
 
+// backend/serverPlayerManager.ts
+var import_node_fs7 = __toESM(require("node:fs"));
+var import_node_path7 = __toESM(require("node:path"));
+async function loadConnectedServerPlayers() {
+  try {
+    const players = await getConnectedRustPlayers();
+    const sortedPlayers = [...players].sort(
+      (a, b) => a.username.localeCompare(
+        b.username,
+        void 0,
+        { sensitivity: "base" }
+      )
+    );
+    return {
+      success: true,
+      players: sortedPlayers
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(
+      "[RSM Player Admin] Failed to retrieve connected players:",
+      message
+    );
+    return {
+      success: false,
+      error: message
+    };
+  }
+}
+var playerHistoryPath = null;
+function configurePlayerHistoryStorage(filePath) {
+  if (!filePath.trim()) {
+    throw new Error(
+      "Player history storage path cannot be empty."
+    );
+  }
+  playerHistoryPath = filePath;
+}
+function getPlayerHistoryPath() {
+  if (!playerHistoryPath) {
+    throw new Error(
+      "Player history storage has not been configured."
+    );
+  }
+  return playerHistoryPath;
+}
+function isPlayerHistoryRecord(value) {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const record = value;
+  return typeof record.steamID === "string" && /^\d{17}$/.test(record.steamID) && typeof record.username === "string" && typeof record.firstSeen === "string" && Number.isFinite(Date.parse(record.firstSeen)) && typeof record.lastSeen === "string" && Number.isFinite(Date.parse(record.lastSeen)) && (record.lastIP === null || typeof record.lastIP === "string") && (record.lastPing === null || typeof record.lastPing === "number" && Number.isFinite(record.lastPing)) && typeof record.lastConnectedSeconds === "number" && Number.isFinite(record.lastConnectedSeconds) && record.lastConnectedSeconds >= 0;
+}
+function loadPlayerHistory() {
+  const filePath = getPlayerHistoryPath();
+  if (!import_node_fs7.default.existsSync(filePath)) {
+    return [];
+  }
+  const raw = import_node_fs7.default.readFileSync(
+    filePath,
+    "utf8"
+  );
+  const parsed = JSON.parse(raw);
+  if (!Array.isArray(parsed)) {
+    throw new Error(
+      "Player history file contains an invalid format."
+    );
+  }
+  if (!parsed.every(isPlayerHistoryRecord)) {
+    throw new Error(
+      "Player history contains invalid records."
+    );
+  }
+  const steamIDs = /* @__PURE__ */ new Set();
+  for (const record of parsed) {
+    if (steamIDs.has(record.steamID)) {
+      throw new Error(
+        "Player history contains duplicate SteamIDs."
+      );
+    }
+    steamIDs.add(record.steamID);
+  }
+  return parsed;
+}
+function savePlayerHistory(records) {
+  if (!Array.isArray(records)) {
+    throw new Error(
+      "Cannot save invalid player history."
+    );
+  }
+  if (!records.every(isPlayerHistoryRecord)) {
+    throw new Error(
+      "Cannot save player history containing invalid records."
+    );
+  }
+  const steamIDs = new Set(
+    records.map((record) => record.steamID)
+  );
+  if (steamIDs.size !== records.length) {
+    throw new Error(
+      "Cannot save duplicate player history records."
+    );
+  }
+  const filePath = getPlayerHistoryPath();
+  const directory = import_node_path7.default.dirname(filePath);
+  import_node_fs7.default.mkdirSync(directory, {
+    recursive: true
+  });
+  const temporaryPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    import_node_fs7.default.writeFileSync(
+      temporaryPath,
+      JSON.stringify(records, null, 2),
+      "utf8"
+    );
+    import_node_fs7.default.renameSync(
+      temporaryPath,
+      filePath
+    );
+  } catch (error) {
+    try {
+      if (import_node_fs7.default.existsSync(temporaryPath)) {
+        import_node_fs7.default.unlinkSync(temporaryPath);
+      }
+    } catch {
+    }
+    throw error;
+  }
+}
+var PLAYER_HISTORY_INTERVAL = 3e4;
+var playerHistoryTimer = null;
+var playerHistoryCheckInProgress = false;
+var playerHistoryGeneration = 0;
+async function collectPlayerHistory(generation) {
+  if (playerHistoryCheckInProgress) {
+    return;
+  }
+  if (getRconStatus().state !== "connected") {
+    return;
+  }
+  playerHistoryCheckInProgress = true;
+  try {
+    const players = await getConnectedRustPlayers();
+    if (generation !== playerHistoryGeneration || getRconStatus().state !== "connected") {
+      return;
+    }
+    const history = loadPlayerHistory();
+    const records = new Map(
+      history.map((record) => [
+        record.steamID,
+        record
+      ])
+    );
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    let changed = false;
+    for (const player of players) {
+      const existing = records.get(player.steamID);
+      const address = player.ipAddress;
+      let ipAddress = null;
+      if (address) {
+        if (address.startsWith("[")) {
+          const closingBracket = address.indexOf("]");
+          ipAddress = closingBracket > 0 ? address.slice(1, closingBracket) : address;
+        } else {
+          const lastColon = address.lastIndexOf(":");
+          ipAddress = lastColon >= 0 ? address.slice(0, lastColon) : address;
+        }
+      }
+      if (!existing) {
+        records.set(player.steamID, {
+          steamID: player.steamID,
+          username: player.username,
+          firstSeen: now,
+          lastSeen: now,
+          lastIP: ipAddress,
+          lastPing: player.ping,
+          lastConnectedSeconds: player.connectedSeconds
+        });
+        changed = true;
+        continue;
+      }
+      records.set(player.steamID, {
+        ...existing,
+        username: player.username || existing.username,
+        lastSeen: now,
+        lastIP: ipAddress ?? existing.lastIP,
+        lastPing: player.ping ?? existing.lastPing,
+        lastConnectedSeconds: player.connectedSeconds
+      });
+      changed = true;
+    }
+    if (changed) {
+      if (generation !== playerHistoryGeneration || getRconStatus().state !== "connected") {
+        return;
+      }
+      savePlayerHistory(
+        [...records.values()]
+      );
+    }
+  } catch (error) {
+    console.warn(
+      "[RSM Player Admin] History collection failed:",
+      error instanceof Error ? error.message : String(error)
+    );
+  } finally {
+    playerHistoryCheckInProgress = false;
+  }
+}
+function startPlayerHistoryCollector() {
+  if (playerHistoryTimer !== null) {
+    return;
+  }
+  const generation = ++playerHistoryGeneration;
+  playerHistoryTimer = setInterval(() => {
+    void collectPlayerHistory(generation);
+  }, PLAYER_HISTORY_INTERVAL);
+  console.log(
+    "[RSM Player Admin] Player history collector started."
+  );
+}
+function stopPlayerHistoryCollector() {
+  ++playerHistoryGeneration;
+  if (playerHistoryTimer !== null) {
+    clearInterval(playerHistoryTimer);
+    playerHistoryTimer = null;
+  }
+  console.log(
+    "[RSM Player Admin] Player history collector stopped."
+  );
+}
+async function loadDisconnectedServerPlayers() {
+  try {
+    if (getRconStatus().state !== "connected") {
+      throw new Error(
+        "Cannot determine disconnected players because WebRCON is disconnected."
+      );
+    }
+    const history = loadPlayerHistory();
+    const connectedPlayers = await getConnectedRustPlayers();
+    if (getRconStatus().state !== "connected") {
+      throw new Error(
+        "WebRCON disconnected while retrieving player information."
+      );
+    }
+    const connectedSteamIDs = new Set(
+      connectedPlayers.map((player) => player.steamID)
+    );
+    const disconnectedPlayers = history.filter(
+      (player) => !connectedSteamIDs.has(player.steamID)
+    );
+    disconnectedPlayers.sort(
+      (a, b) => Date.parse(b.lastSeen) - Date.parse(a.lastSeen)
+    );
+    return {
+      success: true,
+      players: disconnectedPlayers
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(
+      "[RSM Player Admin] Failed to retrieve disconnected players:",
+      message
+    );
+    return {
+      success: false,
+      error: message
+    };
+  }
+}
+async function clearDisconnectedPlayerHistory() {
+  try {
+    if (getRconStatus().state !== "connected") {
+      throw new Error(
+        "Cannot clear disconnected-player history while WebRCON is disconnected."
+      );
+    }
+    const connectedPlayers = await getConnectedRustPlayers();
+    if (getRconStatus().state !== "connected") {
+      throw new Error(
+        "WebRCON disconnected during player-history verification. No records were removed."
+      );
+    }
+    const connectedSteamIDs = new Set(
+      connectedPlayers.map((player) => player.steamID)
+    );
+    const history = loadPlayerHistory();
+    const remainingRecords = history.filter(
+      (record) => connectedSteamIDs.has(record.steamID)
+    );
+    const removed = history.length - remainingRecords.length;
+    if (removed === 0) {
+      return {
+        success: true,
+        removed: 0,
+        remaining: history.length
+      };
+    }
+    if (getRconStatus().state !== "connected") {
+      throw new Error(
+        "WebRCON connection became unavailable. Player history was not modified."
+      );
+    }
+    savePlayerHistory(remainingRecords);
+    console.log(
+      `[RSM Player Admin] Cleared ${removed} disconnected-player history records.`
+    );
+    return {
+      success: true,
+      removed,
+      remaining: remainingRecords.length
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(
+      "[RSM Player Admin] Failed to clear disconnected-player history:",
+      message
+    );
+    return {
+      success: false,
+      error: message
+    };
+  }
+}
+var kickOperationInProgress = false;
+async function kickServerPlayer(steamID, reason) {
+  if (kickOperationInProgress) {
+    return {
+      success: false,
+      error: "Another kick operation is already in progress."
+    };
+  }
+  kickOperationInProgress = true;
+  try {
+    if (typeof steamID !== "string" || !/^\d{17}$/.test(steamID)) {
+      throw new Error(
+        "A valid 17-digit SteamID64 is required."
+      );
+    }
+    if (typeof reason !== "string") {
+      throw new Error(
+        "A kick reason is required."
+      );
+    }
+    const trimmedReason = reason.trim();
+    if (!trimmedReason) {
+      throw new Error(
+        "Kick reason cannot be empty."
+      );
+    }
+    if (trimmedReason.length > 500) {
+      throw new Error(
+        "Kick reason cannot exceed 500 characters."
+      );
+    }
+    const containsControlCharacters = [...trimmedReason].some(
+      (character) => {
+        const code = character.charCodeAt(0);
+        return code <= 31 || code === 127;
+      }
+    );
+    if (containsControlCharacters) {
+      throw new Error(
+        "Kick reason contains unsupported characters."
+      );
+    }
+    await connectRcon();
+    const connectedPlayers = await getConnectedRustPlayers();
+    const target = connectedPlayers.find(
+      (player) => player.steamID === steamID
+    );
+    if (!target) {
+      throw new Error(
+        "This player is no longer connected."
+      );
+    }
+    const safeReason = trimmedReason.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    const command = `kick ${steamID} "${safeReason}"`;
+    const response = await sendRconCommand(
+      command,
+      { silent: true }
+    );
+    if (/\b(error|invalid|failed|unknown command)\b/i.test(
+      response.Message
+    )) {
+      throw new Error(
+        `Rust rejected the kick: ${response.Message}`
+      );
+    }
+    const verification = await getConnectedRustPlayers();
+    const stillConnected = verification.some(
+      (player) => player.steamID === steamID
+    );
+    if (stillConnected) {
+      throw new Error(
+        "Rust still reports this player as connected."
+      );
+    }
+    console.log(
+      `[RSM Player Admin] Kicked ${steamID}.`
+    );
+    return {
+      success: true,
+      steamID,
+      username: target.username
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(
+      "[RSM Player Admin] Failed to kick player:",
+      message
+    );
+    return {
+      success: false,
+      error: message
+    };
+  } finally {
+    kickOperationInProgress = false;
+  }
+}
+
+// backend/serverBanManager.ts
+var banModificationInProgress = false;
+function parseBanResponse(message) {
+  const safeJson = message.replace(
+    /("steamid"\s*:\s*)(\d{17})(?=\s*[,}])/g,
+    '$1"$2"'
+  );
+  const parsed = JSON.parse(safeJson);
+  if (!Array.isArray(parsed)) {
+    throw new Error(
+      "Rust returned an invalid ban list."
+    );
+  }
+  const bans = [];
+  const steamIDs = /* @__PURE__ */ new Set();
+  for (const value of parsed) {
+    if (typeof value !== "object" || value === null) {
+      throw new Error(
+        "Rust returned an invalid ban record."
+      );
+    }
+    const record = value;
+    if (typeof record.steamid !== "string" || !/^\d{17}$/.test(record.steamid) || typeof record.username !== "string" || typeof record.notes !== "string" || typeof record.expiry !== "number" || !Number.isFinite(record.expiry) || record.group !== "Banned") {
+      throw new Error(
+        "Rust returned an incomplete ban record."
+      );
+    }
+    if (steamIDs.has(record.steamid)) {
+      throw new Error(
+        "Rust returned duplicate banned SteamIDs."
+      );
+    }
+    steamIDs.add(record.steamid);
+    const permanent = record.expiry === -1;
+    if (!permanent && record.expiry <= 0) {
+      throw new Error(
+        "Rust returned an invalid ban expiration."
+      );
+    }
+    bans.push({
+      steamID: record.steamid,
+      username: record.username,
+      reason: record.notes,
+      banType: permanent ? "permanent" : "temporary",
+      expiresAt: permanent ? null : record.expiry
+    });
+  }
+  bans.sort((a, b) => {
+    if (a.expiresAt === null) return 1;
+    if (b.expiresAt === null) return -1;
+    return b.expiresAt - a.expiresAt;
+  });
+  return bans;
+}
+async function loadServerBans() {
+  try {
+    await connectRcon();
+    const response = await sendRconCommand(
+      "bans",
+      { silent: true }
+    );
+    const bans = parseBanResponse(
+      response.Message
+    );
+    return {
+      success: true,
+      bans
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(
+      "[RSM Player Admin] Failed to load server bans:",
+      message
+    );
+    return {
+      success: false,
+      error: message
+    };
+  }
+}
+function formatBanDuration(duration, unit) {
+  if (!Number.isSafeInteger(duration) || duration <= 0) {
+    throw new Error(
+      "Ban duration must be a positive whole number."
+    );
+  }
+  const units = {
+    seconds: "s",
+    minutes: "m",
+    hours: "h",
+    days: "d",
+    weeks: "w",
+    months: "M",
+    years: "Y"
+  };
+  const suffix = units[unit];
+  if (!suffix) {
+    throw new Error(
+      "Invalid ban duration unit."
+    );
+  }
+  return `${duration}${suffix}`;
+}
+function escapeBanArgument(value) {
+  return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\r\n\t]+/g, " ");
+}
+async function addServerBan(request) {
+  if (banModificationInProgress) {
+    return {
+      success: false,
+      error: "Another ban operation is already in progress."
+    };
+  }
+  banModificationInProgress = true;
+  try {
+    if (!request || typeof request !== "object") {
+      throw new Error(
+        "Invalid ban request."
+      );
+    }
+    const steamID = request.steamID;
+    if (typeof steamID !== "string" || !/^\d{17}$/.test(steamID)) {
+      throw new Error(
+        "A valid 17-digit SteamID64 is required."
+      );
+    }
+    if (typeof request.username !== "string") {
+      throw new Error(
+        "A username is required."
+      );
+    }
+    if (typeof request.reason !== "string") {
+      throw new Error(
+        "A ban reason is required."
+      );
+    }
+    const username = request.username.trim();
+    const reason = request.reason.trim();
+    if (!username) {
+      throw new Error(
+        "Player username cannot be empty."
+      );
+    }
+    if (!reason) {
+      throw new Error(
+        "Ban reason cannot be empty."
+      );
+    }
+    if (username.length > 128 || reason.length > 500) {
+      throw new Error(
+        "Username or ban reason exceeds the allowed length."
+      );
+    }
+    if (request.banType !== "permanent" && request.banType !== "temporary") {
+      throw new Error(
+        "Invalid ban type."
+      );
+    }
+    let durationArgument = "";
+    if (request.banType === "temporary") {
+      if (request.duration === void 0 || request.durationUnit === void 0) {
+        throw new Error(
+          "Temporary bans require a duration and time unit."
+        );
+      }
+      durationArgument = formatBanDuration(
+        request.duration,
+        request.durationUnit
+      );
+    }
+    await connectRcon();
+    const existingResult = await loadServerBans();
+    if (!existingResult.success) {
+      throw new Error(existingResult.error);
+    }
+    const alreadyBanned = existingResult.bans.some(
+      (ban) => ban.steamID === steamID
+    );
+    if (alreadyBanned) {
+      throw new Error(
+        "This SteamID64 is already banned."
+      );
+    }
+    const safeUsername = escapeBanArgument(username);
+    const safeReason = escapeBanArgument(reason);
+    const command = [
+      "banid",
+      steamID,
+      `"${safeUsername}"`,
+      `"${safeReason}"`,
+      durationArgument
+    ].filter(Boolean).join(" ");
+    const response = await sendRconCommand(
+      command,
+      { silent: true }
+    );
+    if (/\b(error|invalid|failed|unknown command)\b/i.test(
+      response.Message
+    )) {
+      throw new Error(
+        `Rust rejected the ban: ${response.Message}`
+      );
+    }
+    const verification = await loadServerBans();
+    if (!verification.success) {
+      throw new Error(
+        `Ban command was sent, but verification failed: ${verification.error}`
+      );
+    }
+    const createdBan = verification.bans.find(
+      (ban) => ban.steamID === steamID
+    );
+    if (!createdBan) {
+      throw new Error(
+        "Rust did not confirm that the player was banned."
+      );
+    }
+    if (createdBan.banType !== request.banType) {
+      throw new Error(
+        "Rust created a ban with an unexpected ban type."
+      );
+    }
+    await sendRconCommand(
+      "server.writecfg",
+      { silent: true }
+    );
+    const finalResult = await loadServerBans();
+    if (!finalResult.success) {
+      throw new Error(
+        `Ban was saved, but final verification failed: ${finalResult.error}`
+      );
+    }
+    const savedBan = finalResult.bans.find(
+      (ban) => ban.steamID === steamID
+    );
+    if (!savedBan) {
+      throw new Error(
+        "The ban could not be confirmed after saving."
+      );
+    }
+    console.log(
+      `[RSM Player Admin] Ban created for ${steamID}.`
+    );
+    return {
+      success: true,
+      ban: savedBan
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(
+      "[RSM Player Admin] Failed to add server ban:",
+      message
+    );
+    return {
+      success: false,
+      error: message
+    };
+  } finally {
+    banModificationInProgress = false;
+  }
+}
+async function removeServerBan(steamID) {
+  if (banModificationInProgress) {
+    return {
+      success: false,
+      error: "Another ban operation is already in progress."
+    };
+  }
+  banModificationInProgress = true;
+  try {
+    if (typeof steamID !== "string" || !/^\d{17}$/.test(steamID)) {
+      throw new Error(
+        "A valid 17-digit SteamID64 is required."
+      );
+    }
+    await connectRcon();
+    const existingResult = await loadServerBans();
+    if (!existingResult.success) {
+      throw new Error(
+        existingResult.error
+      );
+    }
+    const existingBan = existingResult.bans.find(
+      (ban) => ban.steamID === steamID
+    );
+    if (!existingBan) {
+      throw new Error(
+        "This player is no longer banned. Refresh the ban list."
+      );
+    }
+    const response = await sendRconCommand(
+      `unban ${steamID}`,
+      { silent: true }
+    );
+    if (/\b(error|invalid|failed|unknown command)\b/i.test(
+      response.Message
+    )) {
+      throw new Error(
+        `Rust rejected the unban: ${response.Message}`
+      );
+    }
+    const verification = await loadServerBans();
+    if (!verification.success) {
+      throw new Error(
+        `Unban command was sent, but verification failed: ${verification.error}`
+      );
+    }
+    const stillBanned = verification.bans.some(
+      (ban) => ban.steamID === steamID
+    );
+    if (stillBanned) {
+      throw new Error(
+        "Rust still reports this player as banned."
+      );
+    }
+    await sendRconCommand(
+      "server.writecfg",
+      { silent: true }
+    );
+    const finalResult = await loadServerBans();
+    if (!finalResult.success) {
+      throw new Error(
+        `Unban was saved, but final verification failed: ${finalResult.error}`
+      );
+    }
+    const remainsBanned = finalResult.bans.some(
+      (ban) => ban.steamID === steamID
+    );
+    if (remainsBanned) {
+      throw new Error(
+        "Rust still reports the player as banned after saving."
+      );
+    }
+    console.log(
+      `[RSM Player Admin] Removed ban for ${steamID}.`
+    );
+    return {
+      success: true,
+      steamID,
+      username: existingBan.username
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(
+      "[RSM Player Admin] Failed to remove server ban:",
+      message
+    );
+    return {
+      success: false,
+      error: message
+    };
+  } finally {
+    banModificationInProgress = false;
+  }
+}
+
 // electron.ts
-var isDev = !import_electron7.app.isPackaged;
-var consolidatedDataRoot = import_path2.default.join(import_electron7.app.getAppPath(), "app-data", "RustServerManager");
+var isDev = !import_electron8.app.isPackaged;
+var consolidatedDataRoot = import_path2.default.join(import_electron8.app.getAppPath(), "app-data", "RustServerManager");
 var userThemesDir = import_path2.default.join(consolidatedDataRoot, "themes");
 var userApiServicesDirBase = import_path2.default.join(consolidatedDataRoot, "apiServices");
 var userApiServicesPath = import_path2.default.join(userApiServicesDirBase, "apiServices.json");
@@ -3199,6 +4677,8 @@ var userserverMessagesDir = import_path2.default.join(consolidatedDataRoot, "ser
 var userserverMessagesPath = import_path2.default.join(userserverMessagesDir, "serverMessages.json");
 var userWhitelistUserDir = import_path2.default.join(consolidatedDataRoot, "Whitelist");
 var userWhitelistUserPath = import_path2.default.join(userWhitelistUserDir, "whitelist.json");
+var userPlayerHistoryDir = import_path2.default.join(consolidatedDataRoot, "playerHistory");
+var userPlayerHistoryPath = import_path2.default.join(userPlayerHistoryDir, "players.json");
 var userRulesDir = import_path2.default.join(consolidatedDataRoot, "rules");
 var userLanguageFilterDir = import_path2.default.join(consolidatedDataRoot, "languageFilter");
 var userLanguageFilterPath = import_path2.default.join(userLanguageFilterDir, "languageFilter.json");
@@ -3214,6 +4694,7 @@ for (const dir of [
   userApiServicesDirBase,
   userserverMessagesDir,
   userWhitelistUserDir,
+  userPlayerHistoryDir,
   userRulesDir,
   userLanguageFilterDir,
   userAntiCheatDir,
@@ -3327,7 +4808,7 @@ if (import_fs2.default.existsSync(sourceThemesDir)) {
   }
 }
 function registerThemeProtocol() {
-  import_electron7.protocol.registerFileProtocol("theme", (request, callback) => {
+  import_electron8.protocol.registerFileProtocol("theme", (request, callback) => {
     try {
       let url = request.url;
       if (!url.startsWith("theme://")) return callback({ path: "" });
@@ -3409,7 +4890,7 @@ function loadThemesFromDisk() {
   }
   return themes;
 }
-import_electron7.ipcMain.handle("themes:save", async (_event, theme) => {
+import_electron8.ipcMain.handle("themes:save", async (_event, theme) => {
   if (!theme.id) theme.id = slugify(theme.name || import_crypto.default.randomUUID());
   const themeFolder = import_path2.default.join(userThemesDir, theme.id);
   if (!import_fs2.default.existsSync(themeFolder)) import_fs2.default.mkdirSync(themeFolder, { recursive: true });
@@ -3536,8 +5017,8 @@ import_electron7.ipcMain.handle("themes:save", async (_event, theme) => {
   import_fs2.default.writeFileSync(import_path2.default.join(themeFolder, "theme.json"), JSON.stringify(finalTheme, null, 2));
   return true;
 });
-import_electron7.ipcMain.handle("themes:loadAll", () => loadThemesFromDisk());
-import_electron7.ipcMain.handle("fonts:list", () => {
+import_electron8.ipcMain.handle("themes:loadAll", () => loadThemesFromDisk());
+import_electron8.ipcMain.handle("fonts:list", () => {
   try {
     const devFontsDir = import_path2.default.join(__dirname, "../public/fonts");
     const prodFontsDir = import_path2.default.join(process.resourcesPath, "fonts");
@@ -3553,7 +5034,7 @@ import_electron7.ipcMain.handle("fonts:list", () => {
     return [];
   }
 });
-import_electron7.ipcMain.handle("theme:saveIcon", async (_event, args) => {
+import_electron8.ipcMain.handle("theme:saveIcon", async (_event, args) => {
   const { themeId, filename, buffer } = args;
   const themeIconDir = import_path2.default.join(userThemesDir, themeId, "icons");
   await import_fs2.default.promises.mkdir(themeIconDir, { recursive: true });
@@ -3561,7 +5042,7 @@ import_electron7.ipcMain.handle("theme:saveIcon", async (_event, args) => {
   await import_fs2.default.promises.writeFile(filePath, buffer);
   return `theme://${themeId}/icons/${filename}`;
 });
-import_electron7.ipcMain.handle("theme:saveLogo", async (_event, args) => {
+import_electron8.ipcMain.handle("theme:saveLogo", async (_event, args) => {
   const { themeId, filename, buffer } = args;
   const dir = import_path2.default.join(userThemesDir, themeId, "images");
   await import_fs2.default.promises.mkdir(dir, { recursive: true });
@@ -3569,7 +5050,7 @@ import_electron7.ipcMain.handle("theme:saveLogo", async (_event, args) => {
   await import_fs2.default.promises.writeFile(filePath, buffer);
   return `theme://${themeId}/images/${filename}`;
 });
-import_electron7.ipcMain.handle("theme:saveFont", async (_event, args) => {
+import_electron8.ipcMain.handle("theme:saveFont", async (_event, args) => {
   const { themeId, filename, buffer } = args;
   const dir = import_path2.default.join(userThemesDir, themeId, "fonts");
   await import_fs2.default.promises.mkdir(dir, { recursive: true });
@@ -3577,7 +5058,7 @@ import_electron7.ipcMain.handle("theme:saveFont", async (_event, args) => {
   await import_fs2.default.promises.writeFile(filePath, buffer);
   return `theme://${themeId}/fonts/${filename}`;
 });
-import_electron7.ipcMain.handle("themes:delete", async (_event, themeId) => {
+import_electron8.ipcMain.handle("themes:delete", async (_event, themeId) => {
   try {
     const themeFolder = import_path2.default.join(userThemesDir, themeId);
     if (!import_fs2.default.existsSync(themeFolder)) return { success: false, error: "Theme not found" };
@@ -3588,7 +5069,7 @@ import_electron7.ipcMain.handle("themes:delete", async (_event, themeId) => {
     return { success: false, error: String(err) };
   }
 });
-import_electron7.ipcMain.handle("languageFilter:load", () => {
+import_electron8.ipcMain.handle("languageFilter:load", () => {
   try {
     if (!import_fs2.default.existsSync(userLanguageFilterPath)) return null;
     const raw = import_fs2.default.readFileSync(userLanguageFilterPath, "utf8");
@@ -3604,7 +5085,7 @@ import_electron7.ipcMain.handle("languageFilter:load", () => {
     return null;
   }
 });
-import_electron7.ipcMain.handle("languageFilter:save", async (_event, settings) => {
+import_electron8.ipcMain.handle("languageFilter:save", async (_event, settings) => {
   try {
     const safe = {
       enable: !!settings.enable,
@@ -3619,7 +5100,7 @@ import_electron7.ipcMain.handle("languageFilter:save", async (_event, settings) 
     return { success: false, error: String(err) };
   }
 });
-import_electron7.ipcMain.handle("AntiCheat:load", () => {
+import_electron8.ipcMain.handle("AntiCheat:load", () => {
   try {
     if (!import_fs2.default.existsSync(userAntiCheatPath)) return null;
     const raw = import_fs2.default.readFileSync(userAntiCheatPath, "utf8");
@@ -3645,7 +5126,7 @@ import_electron7.ipcMain.handle("AntiCheat:load", () => {
     return null;
   }
 });
-import_electron7.ipcMain.handle("AntiCheat:save", async (_event, settings) => {
+import_electron8.ipcMain.handle("AntiCheat:save", async (_event, settings) => {
   try {
     const errors = [];
     if (settings.banIP && (!settings.banHours || settings.banHours <= 0)) errors.push("Please set the number of hours for IP bans.");
@@ -3680,7 +5161,7 @@ import_electron7.ipcMain.handle("AntiCheat:save", async (_event, settings) => {
     return { success: false, error: String(err) };
   }
 });
-import_electron7.ipcMain.handle("OtherStuff:load", () => {
+import_electron8.ipcMain.handle("OtherStuff:load", () => {
   try {
     if (!import_fs2.default.existsSync(userOtherStuffPath)) return null;
     const raw = import_fs2.default.readFileSync(userOtherStuffPath, "utf8");
@@ -3702,7 +5183,7 @@ import_electron7.ipcMain.handle("OtherStuff:load", () => {
     return null;
   }
 });
-import_electron7.ipcMain.handle("OtherStuff:save", async (_event, settings) => {
+import_electron8.ipcMain.handle("OtherStuff:save", async (_event, settings) => {
   try {
     const errors = [];
     if (settings.enableHP) {
@@ -3738,7 +5219,7 @@ import_electron7.ipcMain.handle("OtherStuff:save", async (_event, settings) => {
     return { success: false, error: String(err) };
   }
 });
-import_electron7.ipcMain.handle("rules:loadAll", () => {
+import_electron8.ipcMain.handle("rules:loadAll", () => {
   try {
     if (!import_fs2.default.existsSync(userRulesDir)) return [];
     const files = import_fs2.default.readdirSync(userRulesDir).filter((f) => f.endsWith(".json"));
@@ -3753,7 +5234,7 @@ import_electron7.ipcMain.handle("rules:loadAll", () => {
     return [];
   }
 });
-import_electron7.ipcMain.handle("rules:save", async (_event, rule) => {
+import_electron8.ipcMain.handle("rules:save", async (_event, rule) => {
   try {
     const fileName = `${String(rule.ruleName ?? "rule").replace(/\s+/g, "_")}_${Date.now()}.json`;
     const filePath = import_path2.default.join(userRulesDir, fileName);
@@ -3764,7 +5245,7 @@ import_electron7.ipcMain.handle("rules:save", async (_event, rule) => {
     return { success: false, error: String(err) };
   }
 });
-import_electron7.ipcMain.handle("rules:delete", async (_event, fileName) => {
+import_electron8.ipcMain.handle("rules:delete", async (_event, fileName) => {
   try {
     const filePath = import_path2.default.join(userRulesDir, fileName);
     if (!import_fs2.default.existsSync(filePath)) return { success: false, error: "File not found" };
@@ -3775,26 +5256,167 @@ import_electron7.ipcMain.handle("rules:delete", async (_event, fileName) => {
     return { success: false, error: String(err) };
   }
 });
-import_electron7.ipcMain.handle("apiServices:load", () => {
+import_electron8.ipcMain.handle("apiServices:openSteamKeyPage", async () => {
   try {
-    if (!import_fs2.default.existsSync(userApiServicesPath)) return null;
-    const raw = import_fs2.default.readFileSync(userApiServicesPath, "utf8");
-    return JSON.parse(raw);
-  } catch (err) {
-    console.error("Failed to load apiServices settings:", err);
-    return null;
-  }
-});
-import_electron7.ipcMain.handle("apiServices:save", async (_event, settings) => {
-  try {
-    import_fs2.default.writeFileSync(userApiServicesPath, JSON.stringify(settings, null, 2), "utf8");
+    await import_electron8.shell.openExternal(
+      "https://steamcommunity.com/dev/apikey"
+    );
     return { success: true };
-  } catch (err) {
-    console.error("Failed to save apiServices settings:", err);
-    return { success: false, error: String(err) };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : String(error)
+    };
   }
 });
-import_electron7.ipcMain.handle("AdminUser:load", () => {
+import_electron8.ipcMain.handle("apiServices:load", async () => {
+  try {
+    return await loadPublicApiServicesSettings();
+  } catch (error) {
+    console.error(
+      "[RSM API Services] Secure loading failed:",
+      error
+    );
+    throw error;
+  }
+});
+import_electron8.ipcMain.handle(
+  "apiServices:save",
+  async (_event, request) => {
+    try {
+      await savePublicApiServicesSettings(
+        request
+      );
+      return {
+        success: true
+      };
+    } catch (error) {
+      console.error(
+        "[RSM API Services] Secure saving failed:",
+        error
+      );
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : String(error)
+      };
+    }
+  }
+);
+import_electron8.ipcMain.handle(
+  "apiServices:testSteamKey",
+  async () => {
+    try {
+      return await testSteamApiConnection();
+    } catch (error) {
+      console.error(
+        "[RSM Steam API] Connection test failed:",
+        error
+      );
+      return {
+        success: false,
+        message: "Unable to complete the Steam API connection test."
+      };
+    }
+  }
+);
+import_electron8.ipcMain.handle(
+  "playeradmin:openSteamProfile",
+  async (_event, profileUrl) => {
+    try {
+      if (typeof profileUrl !== "string" || !profileUrl.trim()) {
+        throw new Error(
+          "A valid Steam profile URL is required."
+        );
+      }
+      const url = new URL(profileUrl);
+      if (url.protocol !== "https:" || url.hostname !== "steamcommunity.com" || url.port !== "" || url.username !== "" || url.password !== "") {
+        throw new Error(
+          "Only secure Steam Community profile links are allowed."
+        );
+      }
+      const validProfilePath = /^\/profiles\/\d{17}\/?$/.test(url.pathname) || /^\/id\/[a-zA-Z0-9_-]+\/?$/.test(url.pathname);
+      if (!validProfilePath || url.search !== "" || url.hash !== "") {
+        throw new Error(
+          "The supplied URL is not a valid Steam profile link."
+        );
+      }
+      await import_electron8.shell.openExternal(url.href);
+      return {
+        success: true
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : String(error)
+      };
+    }
+  }
+);
+import_electron8.ipcMain.handle(
+  "playeradmin:steamInformation",
+  async (_event, steamID) => {
+    try {
+      return await getSteamPlayerInformation(
+        steamID
+      );
+    } catch (error) {
+      console.error(
+        "[RSM Steam API] Player information request failed:",
+        error instanceof Error ? error.message : String(error)
+      );
+      return {
+        success: false,
+        error: "Unable to retrieve Steam player information."
+      };
+    }
+  }
+);
+import_electron8.ipcMain.handle(
+  "playeradmin:connectedPlayers",
+  async () => {
+    return loadConnectedServerPlayers();
+  }
+);
+import_electron8.ipcMain.handle(
+  "playeradmin:disconnectedPlayers",
+  async () => {
+    return loadDisconnectedServerPlayers();
+  }
+);
+import_electron8.ipcMain.handle(
+  "playeradmin:clearDisconnected",
+  async () => {
+    return clearDisconnectedPlayerHistory();
+  }
+);
+import_electron8.ipcMain.handle(
+  "playeradmin:bannedPlayers",
+  async () => {
+    return loadServerBans();
+  }
+);
+import_electron8.ipcMain.handle(
+  "playeradmin:addBan",
+  async (_event, request) => {
+    return addServerBan(request);
+  }
+);
+import_electron8.ipcMain.handle(
+  "playeradmin:removeBan",
+  async (_event, steamID) => {
+    return removeServerBan(steamID);
+  }
+);
+import_electron8.ipcMain.handle(
+  "playeradmin:kickPlayer",
+  async (_event, steamID, reason) => {
+    return kickServerPlayer(
+      steamID,
+      reason
+    );
+  }
+);
+import_electron8.ipcMain.handle("AdminUser:load", () => {
   try {
     return loadServerAdmins();
   } catch (error) {
@@ -3805,7 +5427,7 @@ import_electron7.ipcMain.handle("AdminUser:load", () => {
     throw error;
   }
 });
-import_electron7.ipcMain.handle(
+import_electron8.ipcMain.handle(
   "AdminUser:add",
   async (_event, user, revision2) => {
     try {
@@ -3829,7 +5451,7 @@ import_electron7.ipcMain.handle(
     }
   }
 );
-import_electron7.ipcMain.handle(
+import_electron8.ipcMain.handle(
   "AdminUser:update",
   async (_event, originalSteamID, user, revision2) => {
     try {
@@ -3855,7 +5477,7 @@ import_electron7.ipcMain.handle(
     }
   }
 );
-import_electron7.ipcMain.handle(
+import_electron8.ipcMain.handle(
   "AdminUser:remove",
   async (_event, steamID, revision2) => {
     try {
@@ -3880,7 +5502,7 @@ import_electron7.ipcMain.handle(
     }
   }
 );
-import_electron7.ipcMain.handle(
+import_electron8.ipcMain.handle(
   "WhitelistUser:connectedPlayers",
   async () => {
     try {
@@ -3901,7 +5523,7 @@ import_electron7.ipcMain.handle(
     }
   }
 );
-import_electron7.ipcMain.handle(
+import_electron8.ipcMain.handle(
   "WhitelistUser:checkPlayers",
   async () => {
     try {
@@ -3939,7 +5561,7 @@ import_electron7.ipcMain.handle(
     }
   }
 );
-import_electron7.ipcMain.handle("WhitelistUser:load", () => {
+import_electron8.ipcMain.handle("WhitelistUser:load", () => {
   try {
     if (!import_fs2.default.existsSync(userWhitelistUserPath)) {
       return null;
@@ -3957,7 +5579,7 @@ import_electron7.ipcMain.handle("WhitelistUser:load", () => {
     throw new Error("Failed to load Whitelist settings.");
   }
 });
-import_electron7.ipcMain.handle("WhitelistUser:save", async (_event, settings) => {
+import_electron8.ipcMain.handle("WhitelistUser:save", async (_event, settings) => {
   try {
     import_fs2.default.mkdirSync(userWhitelistUserDir, {
       recursive: true
@@ -3981,7 +5603,7 @@ import_electron7.ipcMain.handle("WhitelistUser:save", async (_event, settings) =
     };
   }
 });
-import_electron7.ipcMain.handle("serverMessages:load", () => {
+import_electron8.ipcMain.handle("serverMessages:load", () => {
   try {
     if (!import_fs2.default.existsSync(userserverMessagesPath)) {
       return [];
@@ -4007,7 +5629,7 @@ import_electron7.ipcMain.handle("serverMessages:load", () => {
     return [];
   }
 });
-import_electron7.ipcMain.handle("serverMessages:save", async (_event, settings) => {
+import_electron8.ipcMain.handle("serverMessages:save", async (_event, settings) => {
   try {
     const errors = [];
     for (const setting of settings) {
@@ -4033,7 +5655,7 @@ import_electron7.ipcMain.handle("serverMessages:save", async (_event, settings) 
 });
 var mainWindow = null;
 function createWindow() {
-  mainWindow = new import_electron7.BrowserWindow({
+  mainWindow = new import_electron8.BrowserWindow({
     width: 1280,
     height: 800,
     webPreferences: {
@@ -4050,8 +5672,11 @@ function createWindow() {
     mainWindow = null;
   });
 }
-import_electron7.app.whenReady().then(() => {
+import_electron8.app.whenReady().then(() => {
+  configureApiServicesStorage(userApiServicesPath);
+  configurePlayerHistoryStorage(userPlayerHistoryPath);
   migrateThemesOnStartup();
+  startPlayerHistoryCollector();
   registerThemeProtocol();
   registerInstallationHandlers();
   registerSteamCMDHandlers(getInstallationStatus);
@@ -4063,18 +5688,18 @@ import_electron7.app.whenReady().then(() => {
   startWhitelistMonitor(
     loadWhitelistMonitorSettings
   );
-  import_electron7.app.on("activate", () => {
-    if (import_electron7.BrowserWindow.getAllWindows().length === 0) createWindow();
+  import_electron8.app.on("activate", () => {
+    if (import_electron8.BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
-import_electron7.app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") import_electron7.app.quit();
+import_electron8.app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") import_electron8.app.quit();
 });
-import_electron7.app.on("before-quit", (event) => {
+import_electron8.app.on("before-quit", (event) => {
   const status = getServerProcessStatus();
   if (status.state === "starting" || status.state === "running" || status.state === "stopping" || status.state === "restarting") {
     event.preventDefault();
-    import_electron7.dialog.showMessageBoxSync({
+    import_electron8.dialog.showMessageBoxSync({
       type: "warning",
       title: "Rust Server Manager",
       message: "A Rust server process is still active.",
@@ -4085,6 +5710,7 @@ import_electron7.app.on("before-quit", (event) => {
     return;
   }
   stopWhitelistMonitor();
+  stopPlayerHistoryCollector();
 });
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {

@@ -3,7 +3,8 @@
     "steamKey": "",
     "rustMapsKey": "test_edit_2",
     "codeflingKey": "test_edit_2",
-    "umodLoggedIn": false
+    "umodLoggedIn": false,
+    "steamKeyConfigured": false
   },
   "rsmApi": {
     "enabled": true,
@@ -16,6 +17,6 @@
   },
   "manager": {
     "trayEnabled": true,
-    "trayTitle": "Rust Server Manager_edit_2"
+    "trayTitle": "RSM - API testing"
   }
 }

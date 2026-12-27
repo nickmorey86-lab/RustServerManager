@@ -18,8 +18,10 @@ import_electron.contextBridge.exposeInMainWorld("rules", {
 });
 import_electron.contextBridge.exposeInMainWorld("apiServices", {
   load: () => import_electron.ipcRenderer.invoke("apiServices:load"),
-  save: (settings) => import_electron.ipcRenderer.invoke("apiServices:save", settings),
-  browseMapFile: (opts) => import_electron.ipcRenderer.invoke("apiServices:browseMapFile", opts)
+  save: (request) => import_electron.ipcRenderer.invoke("apiServices:save", request),
+  browseMapFile: (opts) => import_electron.ipcRenderer.invoke("apiServices:browseMapFile", opts),
+  openSteamKeyPage: () => import_electron.ipcRenderer.invoke("apiServices:openSteamKeyPage"),
+  testSteamKey: () => import_electron.ipcRenderer.invoke("apiServices:testSteamKey")
 });
 import_electron.contextBridge.exposeInMainWorld("languageFilter", {
   load: () => import_electron.ipcRenderer.invoke("languageFilter:load"),
@@ -32,6 +34,53 @@ import_electron.contextBridge.exposeInMainWorld("AntiCheat", {
 import_electron.contextBridge.exposeInMainWorld("OtherStuff", {
   load: () => import_electron.ipcRenderer.invoke("OtherStuff:load"),
   save: (settings) => import_electron.ipcRenderer.invoke("OtherStuff:save", settings)
+});
+import_electron.contextBridge.exposeInMainWorld("playerAdmin", {
+  // ---------------------------------------------------
+  // CONNECTED PLAYERS
+  // ---------------------------------------------------
+  getConnectedPlayers: () => import_electron.ipcRenderer.invoke(
+    "playeradmin:connectedPlayers"
+  ),
+  // ---------------------------------------------------
+  // STEAM PLAYER INFORMATION
+  // ---------------------------------------------------
+  getSteamInformation: (steamID) => import_electron.ipcRenderer.invoke(
+    "playeradmin:steamInformation",
+    steamID
+  ),
+  // ---------------------------------------------------
+  // OPEN STEAM PLAYER PROFILE
+  // ---------------------------------------------------
+  openSteamProfile: (profileUrl) => import_electron.ipcRenderer.invoke(
+    "playeradmin:openSteamProfile",
+    profileUrl
+  ),
+  // ---------------------------------------------------
+  // DISCONNECTED PLAYERS
+  // ---------------------------------------------------
+  getDisconnectedPlayers: () => import_electron.ipcRenderer.invoke(
+    "playeradmin:disconnectedPlayers"
+  ),
+  clearDisconnectedPlayers: () => import_electron.ipcRenderer.invoke(
+    "playeradmin:clearDisconnected"
+  ),
+  getBannedPlayers: () => import_electron.ipcRenderer.invoke(
+    "playeradmin:bannedPlayers"
+  ),
+  addBan: (request) => import_electron.ipcRenderer.invoke(
+    "playeradmin:addBan",
+    request
+  ),
+  removeBan: (steamID) => import_electron.ipcRenderer.invoke(
+    "playeradmin:removeBan",
+    steamID
+  ),
+  kickPlayer: (steamID, reason) => import_electron.ipcRenderer.invoke(
+    "playeradmin:kickPlayer",
+    steamID,
+    reason
+  )
 });
 import_electron.contextBridge.exposeInMainWorld("AdminUser", {
   load: () => import_electron.ipcRenderer.invoke(

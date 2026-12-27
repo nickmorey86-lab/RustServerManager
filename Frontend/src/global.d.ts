@@ -123,6 +123,8 @@ type ServerConsoleResult = {
 };
 
 
+
+
 // -------------------------------------------------------
 // SERVER PROCESS TYPES
 // -------------------------------------------------------
@@ -270,6 +272,43 @@ declare global {
                 serv: ServerInfoIPCConfig,
                 revision: string
             ) => Promise<ServerInfoIPCResult>;
+
+        };
+
+        // -------------------------------------------------------
+        // API SERVICES
+        // -------------------------------------------------------
+
+        apiServices: {
+
+            load: () => Promise<
+                import("./utils/apiServicesAPI").PublicApiServicesSettings
+            >;
+
+            save: (
+                request: import("./utils/apiServicesAPI").SaveApiServicesRequest
+            ) => Promise<{
+                success: boolean;
+                error?: string;
+            }>;
+
+            browseMapFile: (
+                opts?: { defaultPath?: string }
+            ) => Promise<{
+                success: boolean;
+                filePath?: string;
+                error?: string;
+            }>;
+
+            openSteamKeyPage: () => Promise<{
+                success: boolean;
+                error?: string;
+            }>;
+
+            testSteamKey: () => Promise<{
+                success: boolean;
+                message: string;
+            }>;
 
         };
     }

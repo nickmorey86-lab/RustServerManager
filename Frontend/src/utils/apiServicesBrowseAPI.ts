@@ -4,16 +4,12 @@ type ApiServicesBrowseResult = {
     error?: string;
 };
 
-declare global {
-    interface Window {
-        apiServices?: {
-            browseMapFile?: (opts?: { defaultPath?: string }) => Promise<ApiServicesBrowseResult>;
-        };
-    }
-}
+export async function browseMapFile(
+    defaultPath?: string
+): Promise<ApiServicesBrowseResult> {
 
-export async function browseMapFile(defaultPath?: string): Promise<ApiServicesBrowseResult> {
     const browse = window.apiServices?.browseMapFile;
+
     if (!browse) {
         return {
             success: false,

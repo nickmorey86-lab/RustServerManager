@@ -24,12 +24,31 @@ contextBridge.exposeInMainWorld("rules", {
 });
 
 contextBridge.exposeInMainWorld("apiServices", {
-  load: (): Promise<Record<string, unknown> | null> =>
+
+  load: () =>
     ipcRenderer.invoke("apiServices:load"),
-  save: (settings: Record<string, unknown>) =>
-    ipcRenderer.invoke("apiServices:save", settings),
+
+  save: (request: {
+    settings: Record<string, unknown>;
+    steamCredential:
+    | { action: "keep" }
+    | { action: "replace"; newKey: string }
+    | { action: "remove" };
+  }) =>
+    ipcRenderer.invoke("apiServices:save", request),
+
   browseMapFile: (opts?: { defaultPath?: string }) =>
-    ipcRenderer.invoke("apiServices:browseMapFile", opts)
+    ipcRenderer.invoke("apiServices:browseMapFile", opts),
+
+  openSteamKeyPage: () =>
+    ipcRenderer.invoke("apiServices:openSteamKeyPage"),
+
+  testSteamKey: (): Promise<{
+    success: boolean;
+    message: string;
+  }> =>
+    ipcRenderer.invoke("apiServices:testSteamKey")
+
 });
 
 
@@ -52,6 +71,85 @@ contextBridge.exposeInMainWorld("OtherStuff", {
     ipcRenderer.invoke("OtherStuff:save", settings)
 
 })
+
+// -------------------------------------------------------
+// PLAYER ADMINISTRATION API
+// -------------------------------------------------------
+
+contextBridge.exposeInMainWorld("playerAdmin", {
+
+  // ---------------------------------------------------
+  // CONNECTED PLAYERS
+  // ---------------------------------------------------
+
+  getConnectedPlayers: () =>
+    ipcRenderer.invoke(
+      "playeradmin:connectedPlayers"
+    ),
+
+  // ---------------------------------------------------
+  // STEAM PLAYER INFORMATION
+  // ---------------------------------------------------
+
+  getSteamInformation: (steamID: string) =>
+    ipcRenderer.invoke(
+      "playeradmin:steamInformation",
+      steamID
+    ),
+
+  // ---------------------------------------------------
+  // OPEN STEAM PLAYER PROFILE
+  // ---------------------------------------------------
+
+  openSteamProfile: (profileUrl: string) =>
+    ipcRenderer.invoke(
+      "playeradmin:openSteamProfile",
+      profileUrl
+    ),
+
+  // ---------------------------------------------------
+  // DISCONNECTED PLAYERS
+  // ---------------------------------------------------
+
+  getDisconnectedPlayers: () =>
+    ipcRenderer.invoke(
+      "playeradmin:disconnectedPlayers"
+    ),
+
+
+  clearDisconnectedPlayers: () =>
+    ipcRenderer.invoke(
+      "playeradmin:clearDisconnected"
+    ),
+
+  getBannedPlayers: () =>
+    ipcRenderer.invoke(
+      "playeradmin:bannedPlayers"
+    ),
+
+  addBan: (request: unknown) =>
+    ipcRenderer.invoke(
+      "playeradmin:addBan",
+      request
+    ),
+
+  removeBan: (steamID: string) =>
+    ipcRenderer.invoke(
+      "playeradmin:removeBan",
+      steamID
+    ),
+
+  kickPlayer: (
+    steamID: string,
+    reason: string
+  ) =>
+    ipcRenderer.invoke(
+      "playeradmin:kickPlayer",
+      steamID,
+      reason
+    )
+
+});
 
 // -------------------------------------------------------
 // Admin API

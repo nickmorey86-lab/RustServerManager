@@ -1,6 +1,12 @@
 import "./apiServices.css";
 import { useEffect, useState } from "react";
-import { loadApiServicesSettings, saveApiServicesSettings } from "../../../../../../../utils/apiServicesAPI";
+import {
+    loadApiServicesSettings,
+    saveApiServicesSettings,
+    openSteamKeyRegistration,
+    testSteamApiKey
+} from "../../../../../../../utils/apiServicesAPI";
+import { ModalWarn } from "../../../../../../../components/notificationsModal/warningModal";
 /*import { browseMapFile } from "../../../../../../../utils/apiServicesBrowseAPI";*/
 
 interface rsmtings {
@@ -40,6 +46,24 @@ export function APIServices({
     showError,
     showSave
 }: APIServicesProps) {
+
+    const [steamKeyConfigured, setSteamKeyConfigured] =
+        useState(false);
+
+    const [steamCredentialAction, setSteamCredentialAction] =
+        useState<"keep" | "replace" | "remove">("keep");
+
+    const [testingSteamKey, setTestingSteamKey] =
+        useState(false);
+
+    // -------------------------------------------------------
+    // STEAM KEY REMOVAL CONFIRMATION
+    // -------------------------------------------------------
+
+    const [confirmSteamKeyRemoval, setConfirmSteamKeyRemoval] =
+        useState(false);
+
+
     const [api, setApi] = useState<rsmtings>({
         steamKey: "",
         rustMapsKey: "",
@@ -71,7 +95,17 @@ export function APIServices({
     useEffect(() => {
         void (async () => {
             const loaded = await loadApiServicesSettings();
-            setApi(loaded.api);
+
+            setApi({
+                ...loaded.api,
+                steamKey: ""
+            });
+
+            setSteamKeyConfigured(
+                loaded.api.steamKeyConfigured
+            );
+
+            setSteamCredentialAction("keep");
             {/*setMapServer(loaded.mapServer);*/ }
             setRsmApi(loaded.rsmApi);
             setManager(loaded.manager);
@@ -101,9 +135,81 @@ export function APIServices({
         console.log("Start RSM API (TODO)", rsmApi);
     };
 
-    const handleTestSteamKey = () => {
-        // TODO: IPC to test Steam API key
-        console.log("Test Steam key (TODO)", api.steamKey);
+    const handleGetSteamKey = async () => {
+
+        try {
+
+            const result = await openSteamKeyRegistration();
+
+            if (!result.success) {
+                showError(
+                    result.error ||
+                    "Unable to open Steam API key registration."
+                );
+            }
+
+        } catch (error) {
+
+            showError(
+                error instanceof Error
+                    ? error.message
+                    : "Unable to open Steam API key registration."
+            );
+
+        }
+
+    };
+
+    // -------------------------------------------------------
+    // TEST STEAM WEB API KEY
+    // -------------------------------------------------------
+
+    const handleTestSteamKey = async () => {
+
+        if (testingSteamKey) {
+            return;
+        }
+
+        if (!steamKeyConfigured) {
+
+            showError(
+                "Please save a Steam Web API key before testing."
+            );
+
+            return;
+
+        }
+
+        setTestingSteamKey(true);
+
+        try {
+
+            const result = await testSteamApiKey();
+
+            if (result.success) {
+
+                showSave(result.message);
+
+            } else {
+
+                showError(result.message);
+
+            }
+
+        } catch (error) {
+
+            showError(
+                error instanceof Error
+                    ? error.message
+                    : "Unable to test the Steam API connection."
+            );
+
+        } finally {
+
+            setTestingSteamKey(false);
+
+        }
+
     };
 
     const handleTestRustMapsKey = () => {
@@ -119,6 +225,78 @@ export function APIServices({
     const handleUmodLogin = () => {
         // TODO: open WebView2 login helper via IPC
         console.log("uMod login (TODO)");
+    };
+
+    // -------------------------------------------------------
+    // STEAM CREDENTIAL MANAGEMENT
+    // -------------------------------------------------------
+
+    const handleSteamKeyChange = (value: string) => {
+
+        setApi(current => ({
+            ...current,
+            steamKey: value
+        }));
+
+        setSteamCredentialAction(
+            value.trim() ? "replace" : "keep"
+        );
+
+    };
+
+
+    // -------------------------------------------------------
+    // REQUEST STEAM KEY REMOVAL
+    // -------------------------------------------------------
+
+    const handleRemoveSteamKey = () => {
+
+        setConfirmSteamKeyRemoval(true);
+
+    };
+
+
+    // -------------------------------------------------------
+    // CONFIRM STEAM KEY REMOVAL
+    // -------------------------------------------------------
+
+    const confirmRemoveSteamKey = () => {
+
+        setApi(current => ({
+            ...current,
+            steamKey: ""
+        }));
+
+        setSteamCredentialAction("remove");
+
+        setConfirmSteamKeyRemoval(false);
+
+    };
+
+
+    // -------------------------------------------------------
+    // CANCEL STEAM KEY REMOVAL
+    // -------------------------------------------------------
+
+    const cancelRemoveSteamKey = () => {
+
+        setConfirmSteamKeyRemoval(false);
+
+    };
+
+    // -------------------------------------------------------
+    // UNDO PENDING STEAM KEY REMOVAL
+    // -------------------------------------------------------
+
+    const handleUndoSteamKeyRemoval = () => {
+
+        setSteamCredentialAction("keep");
+
+        setApi(current => ({
+            ...current,
+            steamKey: ""
+        }));
+
     };
 
     const handleSave = () => {
@@ -146,17 +324,60 @@ export function APIServices({
 
         void (async () => {
             const settings = {
-                api,
+
+                api: {
+                    ...api,
+                    steamKey: ""
+                },
+
                 rsmApi,
+
                 manager
+
             };
-            const res = await saveApiServicesSettings(settings);
+
+            const steamCredential =
+                steamCredentialAction === "replace"
+                    ? {
+                        action: "replace" as const,
+                        newKey: api.steamKey
+                    }
+                    : steamCredentialAction === "remove"
+                        ? {
+                            action: "remove" as const
+                        }
+                        : {
+                            action: "keep" as const
+                        };
+
+            const res = await saveApiServicesSettings({
+                settings,
+                steamCredential
+            });
 
             if (res?.success) {
+
+                if (steamCredentialAction === "replace") {
+                    setSteamKeyConfigured(true);
+                }
+
+                if (steamCredentialAction === "remove") {
+                    setSteamKeyConfigured(false);
+                }
+
+                setSteamCredentialAction("keep");
+
+                setApi(current => ({
+                    ...current,
+                    steamKey: ""
+                }));
+
                 showSave(
                     "API Services settings were saved successfully."
                 );
+
                 return;
+
             }
 
             const errorText =
@@ -183,15 +404,65 @@ export function APIServices({
                         <label>Steam Web API Key</label>
                         <div className="rsm-inline">
                             <input
-                                type="text"
+                                type="password"
                                 value={api.steamKey}
-                                onChange={e => setApi(a => ({ ...a, steamKey: e.target.value }))}
-                                placeholder="Enter Steam Web API key"
+                                onChange={e =>
+                                    handleSteamKeyChange(e.target.value)
+                                }
+                                placeholder={
+                                    steamKeyConfigured
+                                        ? "Steam API key configured"
+                                        : "Enter Steam Web API key"
+                                }
                             />
-                            <button className="btn btn-secondary" onClick={handleTestSteamKey}>
+                            <button
+                                type="button"
+                                className="btn btn-secondary"
+                                onClick={handleGetSteamKey}
+                            >
                                 Get Key
                             </button>
+
+                            <button
+                                type="button"
+                                className="btn btn-secondary"
+                                onClick={handleTestSteamKey}
+                                disabled={testingSteamKey || !steamKeyConfigured}
+                            >
+                                {testingSteamKey ? "Testing..." : "Test Key"}
+                            </button>
+
+                            {steamKeyConfigured && (
+                                <button
+                                    type="button"
+                                    className="btn btn-secondary"
+                                    onClick={handleRemoveSteamKey}
+                                >
+                                    Remove Key
+                                </button>
+                            )}
                         </div>
+                        {steamCredentialAction === "remove" && (
+                            <div className="rsm-field">
+
+                                <div className="rsm-help-text">
+                                    Steam API key removal is pending.
+                                    Click Save to confirm the removal.
+                                </div>
+
+                                <div className="rsm-inline">
+                                    <button
+                                        type="button"
+                                        className="btn btn-secondary"
+                                        onClick={handleUndoSteamKeyRemoval}
+                                    >
+                                        Undo Removal
+                                    </button>
+                                </div>
+
+                            </div>
+                        )}
+
                         <div className="rsm-help-text">
                             Used to fetch player data: bans, server hours, country, IP.
                         </div>
@@ -481,12 +752,50 @@ export function APIServices({
             </section >
             <section className="rsm-footer">
                 <div className="rsm-inline">
-                    <button className= "btn btn-primary" onClick={handleSave}>
+                    <button className="btn btn-primary" onClick={handleSave}>
                         Save
                     </button>
                 </div>
 
             </section>
+
+            {/* -------------------------------------------------------
+    STEAM API KEY REMOVAL CONFIRMATION
+------------------------------------------------------- */}
+
+            {confirmSteamKeyRemoval && (
+                <ModalWarn
+                    title="Remove Steam API Key"
+                    message={
+                        <>
+                            <p>
+                                Are you sure you want to remove the
+                                configured Steam Web API key?
+                            </p>
+
+                            <p>
+                                Removing this key will prevent RSM from
+                                accessing Steam Web API features that
+                                require authentication.
+                            </p>
+
+                            <p>
+                                You can configure another key at any time.
+                            </p>
+
+                            <strong>
+                                The key will only be removed when you
+                                click Save.
+                            </strong>
+                        </>
+                    }
+                    confirmLabel="Remove Key"
+                    cancelLabel="Cancel"
+                    onCancel={cancelRemoveSteamKey}
+                    onConfirm={confirmRemoveSteamKey}
+                />
+            )}
+
         </div >
     );
 }

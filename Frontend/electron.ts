@@ -1,5 +1,12 @@
 // electron.ts
-import { app, BrowserWindow, ipcMain, protocol, dialog } from "electron";
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  protocol,
+  dialog,
+  shell,
+} from "electron";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
@@ -13,9 +20,19 @@ import {
   registerServerProcessHandlers,
   getServerProcessStatus
 } from "./backend/serverProcessManager";
+import { registerServerConsoleHandlers } from "./backend/serverConsoleManager";
 import {
-  registerServerConsoleHandlers
-} from "./backend/serverConsoleManager";
+  configureApiServicesStorage,
+  loadPublicApiServicesSettings,
+  savePublicApiServicesSettings,
+  type SaveApiServicesRequest
+} from "./backend/apiServicesManager";
+import {
+  testSteamApiConnection,
+  getSteamPlayerInformation
+} from "./backend/steamAPIManager";
+
+
 import {
   loadServerAdmins,
   addServerAdminManaged,
@@ -24,6 +41,29 @@ import {
   AdminRecoveryRequiredError,
   type ServerAdmin
 } from "./backend/serverAdminManager";
+
+import {
+  loadConnectedServerPlayers,
+  loadDisconnectedServerPlayers,
+  clearDisconnectedPlayerHistory,
+  kickServerPlayer,
+  configurePlayerHistoryStorage,
+  startPlayerHistoryCollector,
+  stopPlayerHistoryCollector
+} from "./backend/serverPlayerManager";
+
+// -------------------------------------------------------
+// SERVER BAN MANAGER
+// -------------------------------------------------------
+
+import {
+  loadServerBans,
+  addServerBan,
+  removeServerBan
+} from "./backend/serverBanManager";
+
+
+
 import {
   getConnectedRustPlayers,
   checkConnectedPlayerWhitelist,
@@ -50,7 +90,8 @@ const userserverMessagesPath = path.join(userserverMessagesDir, "serverMessages.
 const userWhitelistUserDir = path.join(consolidatedDataRoot, "Whitelist");
 const userWhitelistUserPath = path.join(userWhitelistUserDir, "whitelist.json");
 
-
+const userPlayerHistoryDir = path.join(consolidatedDataRoot, "playerHistory");
+const userPlayerHistoryPath = path.join(userPlayerHistoryDir, "players.json");
 
 const userRulesDir = path.join(consolidatedDataRoot, "rules");
 
@@ -74,6 +115,7 @@ for (const dir of [
   userApiServicesDirBase,
   userserverMessagesDir,
   userWhitelistUserDir,
+  userPlayerHistoryDir,
   userRulesDir,
   userLanguageFilterDir,
   userAntiCheatDir,
@@ -837,28 +879,351 @@ ipcMain.handle("rules:delete", async (_event, fileName: string) => {
 });
 
 // -------------------------------------------------------
-// IPC: apiServices
+// STEAM API KEY REGISTRATION
 // -------------------------------------------------------
-ipcMain.handle("apiServices:load", () => {
+
+ipcMain.handle("apiServices:openSteamKeyPage", async () => {
+
   try {
-    if (!fs.existsSync(userApiServicesPath)) return null;
-    const raw = fs.readFileSync(userApiServicesPath, "utf8");
-    return JSON.parse(raw);
-  } catch (err) {
-    console.error("Failed to load apiServices settings:", err);
-    return null;
+
+    await shell.openExternal(
+      "https://steamcommunity.com/dev/apikey"
+    );
+
+    return { success: true };
+
+  } catch (error) {
+
+    return {
+      success: false,
+      error: error instanceof Error
+        ? error.message
+        : String(error)
+    };
   }
+
 });
 
-ipcMain.handle("apiServices:save", async (_event, settings: unknown) => {
+// -------------------------------------------------------
+// IPC: apiServices
+// -------------------------------------------------------
+// -------------------------------------------------------
+// API SERVICES: SECURE LOAD
+// -------------------------------------------------------
+
+ipcMain.handle("apiServices:load", async () => {
+
   try {
-    fs.writeFileSync(userApiServicesPath, JSON.stringify(settings, null, 2), "utf8");
-    return { success: true };
-  } catch (err) {
-    console.error("Failed to save apiServices settings:", err);
-    return { success: false, error: String(err) };
+
+    return await loadPublicApiServicesSettings();
+
+  } catch (error) {
+
+    console.error(
+      "[RSM API Services] Secure loading failed:",
+      error
+    );
+
+    throw error;
+
   }
+
 });
+
+// -------------------------------------------------------
+// API SERVICES: SECURE SAVE
+// -------------------------------------------------------
+
+ipcMain.handle(
+  "apiServices:save",
+  async (
+    _event,
+    request: SaveApiServicesRequest
+  ) => {
+
+    try {
+
+      await savePublicApiServicesSettings(
+        request
+      );
+
+      return {
+        success: true
+      };
+
+    } catch (error) {
+
+      console.error(
+        "[RSM API Services] Secure saving failed:",
+        error
+      );
+
+      return {
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : String(error)
+      };
+
+    }
+
+  }
+);
+
+// -------------------------------------------------------
+// API SERVICES: TEST STEAM WEB API KEY
+// -------------------------------------------------------
+
+ipcMain.handle(
+  "apiServices:testSteamKey",
+  async () => {
+
+    try {
+
+      return await testSteamApiConnection();
+
+    } catch (error) {
+
+      console.error(
+        "[RSM Steam API] Connection test failed:",
+        error
+      );
+
+      return {
+        success: false,
+        message:
+          "Unable to complete the Steam API connection test."
+      };
+
+    }
+
+  }
+);
+
+
+// -------------------------------------------------------
+// IPC: PLAYER ADMINISTRATION
+// -------------------------------------------------------
+
+// -------------------------------------------------------
+// OPEN STEAM PLAYER PROFILE
+// -------------------------------------------------------
+
+ipcMain.handle(
+    "playeradmin:openSteamProfile",
+    async (_event, profileUrl: unknown) => {
+
+        try {
+
+            // -------------------------------------------
+            // VALIDATE INPUT
+            // -------------------------------------------
+
+            if (
+                typeof profileUrl !== "string" ||
+                !profileUrl.trim()
+            ) {
+                throw new Error(
+                    "A valid Steam profile URL is required."
+                );
+            }
+
+            const url = new URL(profileUrl);
+
+            // -------------------------------------------
+            // VALIDATE DESTINATION
+            // -------------------------------------------
+
+            if (
+                url.protocol !== "https:" ||
+                url.hostname !== "steamcommunity.com" ||
+                url.port !== "" ||
+                url.username !== "" ||
+                url.password !== ""
+            ) {
+                throw new Error(
+                    "Only secure Steam Community profile links are allowed."
+                );
+            }
+
+            // -------------------------------------------
+            // VALIDATE PROFILE PATH
+            // -------------------------------------------
+
+            const validProfilePath =
+                /^\/profiles\/\d{17}\/?$/.test(url.pathname) ||
+                /^\/id\/[a-zA-Z0-9_-]+\/?$/.test(url.pathname);
+
+            if (
+                !validProfilePath ||
+                url.search !== "" ||
+                url.hash !== ""
+            ) {
+                throw new Error(
+                    "The supplied URL is not a valid Steam profile link."
+                );
+            }
+
+            // -------------------------------------------
+            // OPEN EXTERNAL BROWSER
+            // -------------------------------------------
+
+            await shell.openExternal(url.href);
+
+            return {
+                success: true
+            };
+
+        } catch (error) {
+
+            return {
+                success: false,
+                error:
+                    error instanceof Error
+                        ? error.message
+                        : String(error)
+            };
+
+        }
+
+    }
+);
+// -------------------------------------------------------
+// GET STEAM PLAYER INFORMATION
+// -------------------------------------------------------
+
+ipcMain.handle(
+  "playeradmin:steamInformation",
+  async (
+    _event,
+    steamID: string
+  ) => {
+
+    try {
+
+      return await getSteamPlayerInformation(
+        steamID
+      );
+
+    } catch (error) {
+
+      console.error(
+        "[RSM Steam API] Player information request failed:",
+        error instanceof Error
+          ? error.message
+          : String(error)
+      );
+
+      return {
+        success: false,
+        error:
+          "Unable to retrieve Steam player information."
+      };
+
+    }
+
+  }
+);
+
+// -------------------------------------------------------
+// GET CONNECTED PLAYERS
+// -------------------------------------------------------
+
+ipcMain.handle(
+  "playeradmin:connectedPlayers",
+  async () => {
+
+    return loadConnectedServerPlayers();
+
+  }
+);
+
+// -------------------------------------------------------
+// GET DISCONNECTED PLAYERS
+// -------------------------------------------------------
+
+ipcMain.handle(
+  "playeradmin:disconnectedPlayers",
+  async () => {
+
+    return loadDisconnectedServerPlayers();
+
+  }
+);
+
+// -------------------------------------------------------
+// CLEAR DISCONNECTED PLAYER HISTORY
+// -------------------------------------------------------
+
+ipcMain.handle(
+  "playeradmin:clearDisconnected",
+  async () => {
+
+    return clearDisconnectedPlayerHistory();
+
+  }
+);
+
+// -------------------------------------------------------
+// GET SERVER BANS
+// -------------------------------------------------------
+
+ipcMain.handle(
+  "playeradmin:bannedPlayers",
+  async () => {
+
+    return loadServerBans();
+
+  }
+);
+
+// -------------------------------------------------------
+// ADD SERVER BAN
+// -------------------------------------------------------
+
+ipcMain.handle(
+  "playeradmin:addBan",
+  async (_event, request) => {
+
+    return addServerBan(request);
+
+  }
+);
+
+// -------------------------------------------------------
+// REMOVE SERVER BAN
+// -------------------------------------------------------
+
+ipcMain.handle(
+  "playeradmin:removeBan",
+  async (_event, steamID: string) => {
+
+    return removeServerBan(steamID);
+
+  }
+);
+
+// -------------------------------------------------------
+// KICK CONNECTED PLAYER
+// -------------------------------------------------------
+
+ipcMain.handle(
+  "playeradmin:kickPlayer",
+  async (
+    _event,
+    steamID: string,
+    reason: string
+  ) => {
+
+    return kickServerPlayer(
+      steamID,
+      reason
+    );
+
+  }
+);
+
 
 // -------------------------------------------------------
 // IPC: Admin / Whitelist
@@ -1318,7 +1683,10 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  configureApiServicesStorage(userApiServicesPath);
+  configurePlayerHistoryStorage(userPlayerHistoryPath);
   migrateThemesOnStartup();
+  startPlayerHistoryCollector();
   registerThemeProtocol();
   registerInstallationHandlers();
   registerSteamCMDHandlers(getInstallationStatus);
@@ -1379,5 +1747,6 @@ app.on("before-quit", event => {
   }
 
   stopWhitelistMonitor();
+  stopPlayerHistoryCollector();
 });
 

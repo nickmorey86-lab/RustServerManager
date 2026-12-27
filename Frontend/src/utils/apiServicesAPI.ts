@@ -1,4 +1,4 @@
-type ApiServicesSettings = {
+export type ApiServicesSettings = {
     api: {
         steamKey: string;
         rustMapsKey: string;
@@ -20,37 +20,71 @@ type ApiServicesSettings = {
     };
 };
 
-type WindowApiServicesAPI = {
-    apiServices: {
-        load: () => Promise<ApiServicesSettings | null>;
-        save: (settings: ApiServicesSettings) => Promise<{ success: boolean; error?: string }>;
+// -------------------------------------------------------
+// PUBLIC SETTINGS
+// -------------------------------------------------------
+
+export type PublicApiServicesSettings =
+    Omit<ApiServicesSettings, "api"> & {
+
+        api: ApiServicesSettings["api"] & {
+            steamKeyConfigured: boolean;
+        };
+
     };
+
+
+// -------------------------------------------------------
+// SECURE SAVE REQUEST
+// -------------------------------------------------------
+
+export type SaveApiServicesRequest = {
+
+    settings: ApiServicesSettings;
+
+    steamCredential:
+    | { action: "keep" }
+    | { action: "replace"; newKey: string }
+    | { action: "remove" };
+
 };
 
-declare global {
-    interface Window extends WindowApiServicesAPI { }
+export async function loadApiServicesSettings():
+    Promise<PublicApiServicesSettings> {
+
+    return window.apiServices.load();
+
 }
 
-export async function loadApiServicesSettings(): Promise<ApiServicesSettings> {
-    const loaded = await window.apiServices.load();
-    return (
-        loaded ?? {
-            api: { steamKey: "", rustMapsKey: "", codeflingKey: "", umodLoggedIn: false },
-            rsmApi: {
-                enabled: false,
-                listenIp: "0.0.0.0",
-                port: "7744",
-                apiKey: "",
-                tlsEnabled: false,
-                certFile: "",
-                keyFile: ""
-            },
-            manager: { trayEnabled: true, trayTitle: "Rust Server Manager" }
-        }
-    );
+export async function saveApiServicesSettings(
+    request: SaveApiServicesRequest
+): Promise<{
+    success: boolean;
+    error?: string;
+}> {
+
+    return window.apiServices.save(request);
+
+}
+export async function openSteamKeyRegistration(): Promise<{
+    success: boolean;
+    error?: string;
+}> {
+
+    return window.apiServices.openSteamKeyPage();
+
 }
 
-export async function saveApiServicesSettings(settings: ApiServicesSettings) {
-    return window.apiServices.save(settings);
+// -------------------------------------------------------
+// TEST STEAM WEB API CONNECTION
+// -------------------------------------------------------
+
+export async function testSteamApiKey(): Promise<{
+    success: boolean;
+    message: string;
+}> {
+
+    return window.apiServices.testSteamKey();
+
 }
 

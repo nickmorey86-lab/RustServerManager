@@ -161,6 +161,9 @@ export interface ConnectedRustPlayer {
     username: string;
     connectedSeconds: number;
     entityId: number | null;
+    ipAddress: string | null;
+    ping: number | null;
+    health: number | null;
 }
 
 
@@ -244,6 +247,10 @@ export async function getConnectedRustPlayers():
 
         players.push({
 
+            // ---------------------------------------------------
+            // PLAYER IDENTIFICATION
+            // ---------------------------------------------------
+
             steamID: player.SteamID,
 
             username:
@@ -251,8 +258,14 @@ export async function getConnectedRustPlayers():
                     ? player.DisplayName
                     : "",
 
+            // ---------------------------------------------------
+            // CONNECTION INFORMATION
+            // ---------------------------------------------------
+
             connectedSeconds:
-                typeof player.ConnectedSeconds === "number"
+                typeof player.ConnectedSeconds === "number" &&
+                    Number.isFinite(player.ConnectedSeconds) &&
+                    player.ConnectedSeconds >= 0
                     ? player.ConnectedSeconds
                     : 0,
 
@@ -260,6 +273,34 @@ export async function getConnectedRustPlayers():
                 typeof player.EntityId === "number" &&
                     Number.isSafeInteger(player.EntityId)
                     ? player.EntityId
+                    : null,
+
+            // ---------------------------------------------------
+            // NETWORK INFORMATION
+            // ---------------------------------------------------
+
+            ipAddress:
+                typeof player.Address === "string" &&
+                    player.Address.trim().length > 0
+                    ? player.Address.trim()
+                    : null,
+
+            ping:
+                typeof player.Ping === "number" &&
+                    Number.isFinite(player.Ping) &&
+                    player.Ping >= 0
+                    ? player.Ping
+                    : null,
+
+            // ---------------------------------------------------
+            // PLAYER HEALTH
+            // ---------------------------------------------------
+
+            health:
+                typeof player.Health === "number" &&
+                    Number.isFinite(player.Health) &&
+                    player.Health >= 0
+                    ? player.Health
                     : null
 
         });
