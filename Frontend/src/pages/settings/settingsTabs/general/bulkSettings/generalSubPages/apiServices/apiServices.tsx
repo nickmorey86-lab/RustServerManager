@@ -1,4 +1,3 @@
-import "./apiServices.css";
 import { useEffect, useState } from "react";
 import {
     loadApiServicesSettings,
@@ -401,20 +400,26 @@ export function APIServices({
                 </div>
                 <div className="rsm-section-grid">
                     <div className="rsm-field">
+
                         <label>Steam Web API Key</label>
-                        <div className="rsm-inline">
-                            <input
-                                type="password"
-                                value={api.steamKey}
-                                onChange={e =>
-                                    handleSteamKeyChange(e.target.value)
-                                }
-                                placeholder={
-                                    steamKeyConfigured
-                                        ? "Steam API key configured"
-                                        : "Enter Steam Web API key"
-                                }
-                            />
+
+                        {/* Steam API key input */}
+                        <input
+                            type="password"
+                            value={api.steamKey}
+                            onChange={e =>
+                                handleSteamKeyChange(e.target.value)
+                            }
+                            placeholder={
+                                steamKeyConfigured
+                                    ? "Steam API key configured"
+                                    : "Enter Steam Web API key"
+                            }
+                        />
+
+                        {/* Steam API actions */}
+                        <div className="rsm-form-actions">
+
                             <button
                                 type="button"
                                 className="btn btn-secondary"
@@ -441,8 +446,12 @@ export function APIServices({
                                     Remove Key
                                 </button>
                             )}
+
                         </div>
+
+                        {/* Pending credential removal */}
                         {steamCredentialAction === "remove" && (
+
                             <div className="rsm-field">
 
                                 <div className="rsm-help-text">
@@ -450,7 +459,8 @@ export function APIServices({
                                     Click Save to confirm the removal.
                                 </div>
 
-                                <div className="rsm-inline">
+                                <div className="rsm-form-actions">
+
                                     <button
                                         type="button"
                                         className="btn btn-secondary"
@@ -458,34 +468,51 @@ export function APIServices({
                                     >
                                         Undo Removal
                                     </button>
+
                                 </div>
 
                             </div>
+
                         )}
 
                         <div className="rsm-help-text">
-                            Used to fetch player data: bans, server hours, country, IP.
+                            Used to retrieve Steam player profiles and ban information.
                         </div>
+
                     </div>
 
                     <div className="rsm-field">
+
                         <label>Rust Maps API Key</label>
-                        <div className="rsm-inline">
-                            <input
-                                type="text"
-                                value={api.rustMapsKey}
-                                onChange={e =>
-                                    setApi(a => ({ ...a, rustMapsKey: e.target.value }))
-                                }
-                                placeholder="Enter Rust Maps API key"
-                            />
-                            <button className="btn btn-secondary" onClick={handleTestRustMapsKey}>
+
+                        <input
+                            type="text"
+                            value={api.rustMapsKey}
+                            onChange={e =>
+                                setApi(a => ({
+                                    ...a,
+                                    rustMapsKey: e.target.value
+                                }))
+                            }
+                            placeholder="Enter Rust Maps API key"
+                        />
+
+                        <div className="rsm-form-actions">
+
+                            <button
+                                type="button"
+                                className="btn btn-secondary"
+                                onClick={handleTestRustMapsKey}
+                            >
                                 Get Key
                             </button>
+
                         </div>
+
                         <div className="rsm-help-text">
                             Used to generate and view map previews.
                         </div>
+
                     </div>
 
                     {/* uMod login */}
@@ -503,23 +530,37 @@ export function APIServices({
 
                     {/* Codefling API */}
                     <div className="rsm-field">
+
                         <label>Codefling API Key</label>
-                        <div className="rsm-inline">
-                            <input
-                                type="text"
-                                value={api.codeflingKey}
-                                onChange={e =>
-                                    setApi(a => ({ ...a, codeflingKey: e.target.value }))
-                                }
-                                placeholder="Enter Codefling API key"
-                            />
-                            <button className="btn btn-secondary" onClick={handleTestCodeflingKey}>
+
+                        <input
+                            type="text"
+                            value={api.codeflingKey}
+                            onChange={e =>
+                                setApi(a => ({
+                                    ...a,
+                                    codeflingKey: e.target.value
+                                }))
+                            }
+                            placeholder="Enter Codefling API key"
+                        />
+
+                        <div className="rsm-form-actions">
+
+                            <button
+                                type="button"
+                                className="btn btn-secondary"
+                                onClick={handleTestCodeflingKey}
+                            >
                                 Get Key
                             </button>
+
                         </div>
+
                         <div className="rsm-help-text">
-                            Used to check for updates and install plugins via Carbon, it also allows RSM to check for updates.
+                            Used to check for updates and install plugins via Carbon.
                         </div>
+
                     </div>
                 </div>
             </section>
@@ -530,7 +571,7 @@ export function APIServices({
                 </div>
                 <div className="rsm-section-grid">
 
-                    <div className="inner-grid-extended">
+                    <div className="rsm-setting-stack">
 
                         <div className="rsm-section-title">
                             Map Server
@@ -595,21 +636,24 @@ export function APIServices({
 
                     </div>
 
-                    <div className="inner-grid">
+                    <div className="rsm-setting-stack">
                         <div className="rsm-section-title">
                             RSM API Settings
                         </div>
 
                         <div className="rsm-field">
-                            <label>
+                            <label className="rsm-checkbox-row">
                                 <input
                                     type="checkbox"
                                     checked={rsmApi.enabled}
                                     onChange={e =>
-                                        setRsmApi(s => ({ ...s, enabled: e.target.checked }))
+                                        setRsmApi(s => ({
+                                            ...s,
+                                            enabled: e.target.checked
+                                        }))
                                     }
-                                />{" "}
-                                Enable
+                                />
+                                Enable RSM API
                             </label>
                         </div>
                         {rsmApi.enabled && (
@@ -651,56 +695,71 @@ export function APIServices({
                                 />
                             </div>)}
                         {rsmApi.enabled && (
-                            <div className="inner-grid">
+                            <div className="rsm-setting-stack">
                                 <div className="rsm-section-title">
                                     TLS Certificate Settings
                                 </div>
 
 
                                 <div className="rsm-field">
-                                    <label>
+                                    <label className="rsm-checkbox-row">
                                         <input
                                             type="checkbox"
                                             checked={rsmApi.tlsEnabled}
                                             onChange={e =>
-                                                setRsmApi(s => ({ ...s, tlsEnabled: e.target.checked }))
+                                                setRsmApi(s => ({
+                                                    ...s,
+                                                    tlsEnabled: e.target.checked
+                                                }))
                                             }
-                                        />{" "}
-                                        Enable
+                                        />
+                                        Enable TLS
                                     </label>
                                 </div>
                             </div>)}
 
-                        {rsmApi.tlsEnabled && (
-                            <div className="rsm-section-grid">
-                                {rsmApi.enabled && (
-                                    <div className="rsm-field">
-                                        <label>TLS Certificate File (.crt)</label>
+                        {rsmApi.enabled && rsmApi.tlsEnabled && (
 
-                                        <input
-                                            type="text"
-                                            value={rsmApi.certFile}
-                                            onChange={e =>
-                                                setRsmApi(s => ({ ...s, certFile: e.target.value }))
-                                            }
-                                            placeholder="Path to certificate file"
-                                        />
-                                    </div>
-                                )}
-                                {rsmApi.enabled && (
-                                    <div className="rsm-field">
-                                        <label>TLS Key File (.key)</label>
-                                        <input
-                                            type="text"
-                                            value={rsmApi.keyFile}
-                                            onChange={e =>
-                                                setRsmApi(s => ({ ...s, keyFile: e.target.value }))
-                                            }
-                                            placeholder="Path to key file"
-                                        />
-                                    </div>
-                                )}
+                            <div className="rsm-setting-stack">
+
+                                <div className="rsm-field">
+
+                                    <label>TLS Certificate File (.crt)</label>
+
+                                    <input
+                                        type="text"
+                                        value={rsmApi.certFile}
+                                        onChange={e =>
+                                            setRsmApi(s => ({
+                                                ...s,
+                                                certFile: e.target.value
+                                            }))
+                                        }
+                                        placeholder="Path to certificate file"
+                                    />
+
+                                </div>
+
+                                <div className="rsm-field">
+
+                                    <label>TLS Key File (.key)</label>
+
+                                    <input
+                                        type="text"
+                                        value={rsmApi.keyFile}
+                                        onChange={e =>
+                                            setRsmApi(s => ({
+                                                ...s,
+                                                keyFile: e.target.value
+                                            }))
+                                        }
+                                        placeholder="Path to key file"
+                                    />
+
+                                </div>
+
                             </div>
+
                         )}
                         {rsmApi.enabled && (
                             <div className="rsm-inline">
@@ -714,42 +773,63 @@ export function APIServices({
                 </div>
             </section >
 
-            < section className="rsm-section" >
+            <section className="rsm-section">
+
                 <div className="rsm-section-header">
                     Server Manager Settings
                 </div>
 
                 <div className="rsm-section-grid">
-                    <div className="rsm-field">
-                        <div className="rsm-inline">
-                            <label>
-                                <input
-                                    type="checkbox"
-                                    checked={manager.trayEnabled}
-                                    onChange={e =>
-                                        setManager(s => ({ ...s, trayEnabled: e.target.checked }))
-                                    }
-                                />{" "}
-                                Enable tray icon (minimize to tray)
-                            </label>
-                        </div>
 
-                        <div className="rsm-inline">
-                            <label>Tray hover title</label>
-                        </div>
-                        <div className="rsm-inline">
+                    {/* TRAY ICON */}
+
+                    <div className="rsm-field">
+
+                        <label>Tray Icon</label>
+
+                        <label className="rsm-checkbox-row">
+
                             <input
-                                type="text"
-                                value={manager.trayTitle}
+                                type="checkbox"
+                                checked={manager.trayEnabled}
                                 onChange={e =>
-                                    setManager(s => ({ ...s, trayTitle: e.target.value }))
+                                    setManager(s => ({
+                                        ...s,
+                                        trayEnabled: e.target.checked
+                                    }))
                                 }
-                                placeholder="Rust Server Manager"
                             />
-                        </div>
+
+                            Enable tray icon (minimise to tray)
+
+                        </label>
+
                     </div>
+
+
+                    {/* TRAY HOVER TITLE */}
+
+                    <div className="rsm-field">
+
+                        <label>Tray Hover Title</label>
+
+                        <input
+                            type="text"
+                            value={manager.trayTitle}
+                            onChange={e =>
+                                setManager(s => ({
+                                    ...s,
+                                    trayTitle: e.target.value
+                                }))
+                            }
+                            placeholder="Rust Server Manager"
+                        />
+
+                    </div>
+
                 </div>
-            </section >
+
+            </section>
             <section className="rsm-footer">
                 <div className="rsm-inline">
                     <button className="btn btn-primary" onClick={handleSave}>

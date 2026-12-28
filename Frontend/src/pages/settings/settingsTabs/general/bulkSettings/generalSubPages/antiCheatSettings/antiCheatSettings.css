@@ -1,7 +1,55 @@
-.cheat-grid {
-    display: grid;
-    grid-template-columns: 7fr 1fr;
-    gap: 12px 24px;
-    
+/* -------------------------------------------------------
+   PLAYER PROTECTION RULES
+------------------------------------------------------- */
+
+
+.rsm-protection-rule {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 34px;
+    color: var(--text);
+    font-size: 0.85rem;
+}
+
+
+/* -------------------------------------------------------
+   NUMERIC CONTROLS
+------------------------------------------------------- */
+
+
+.rsm-protection-rule .rsm-number-input {
+    width: 70px;
+    background: var(--panelBg);
+    border: 1px solid var(--panelBorder);
+    border-radius: 4px;
+    padding: 6px 8px;
+    color: var(--text);
+    font-size: 0.9rem;
+}
+
+
+/* -------------------------------------------------------
+   DISABLED CONTROLS
+------------------------------------------------------- */
+
+
+.rsm-protection-rule input:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+
+/* -------------------------------------------------------
+   RESPONSIVE LAYOUT
+------------------------------------------------------- */
+
+
+@media (max-width: 700px) {
+
+    .rsm-protection-rule {
+        align-items: flex-start;
+    }
 
 }

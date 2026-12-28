@@ -79,6 +79,29 @@ export interface SaveApiServicesRequest {
 
 let apiServicesPath: string | null = null;
 
+// -------------------------------------------------------
+// STEAM CREDENTIAL CHANGE NOTIFICATION
+// -------------------------------------------------------
+
+let steamCredentialChangedCallback:
+    (() => void) | null = null;
+
+
+export function registerSteamCredentialChangedCallback(
+    callback: () => void
+): void {
+
+    steamCredentialChangedCallback = callback;
+
+}
+
+
+function notifySteamCredentialChanged(): void {
+
+    steamCredentialChangedCallback?.();
+
+}
+
 export function configureApiServicesStorage(
     filePath: string
 ): void {
@@ -991,7 +1014,22 @@ export async function savePublicApiServicesSettings(
         }
 
     }
+
+    // -------------------------------------------------------
+    // INVALIDATE STEAM DATA AFTER CREDENTIAL CHANGES
+    // -------------------------------------------------------
+
+    if (
+        replacementKey !== null ||
+        credential.action === "remove"
+    ) {
+
+        notifySteamCredentialChanged();
+
+    }
 }
+
+
 
 // -------------------------------------------------------
 // STEAM CREDENTIAL RECOVERY INSPECTION

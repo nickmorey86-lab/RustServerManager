@@ -1,8 +1,8 @@
 {
   "enableHP": true,
   "chatWarn": true,
-  "pingMax": 9,
-  "warnNo": 9,
+  "pingMax": 300,
+  "warnNo": 5,
   "chatRegEx": "^[CHAT]s(?<sender>.+?)[([0-9]*?/)?(?<steamid>[0-9]{17})]s:s(?<message>.+) 22",
   "regExForm": [
     "^[Carbon]s[0-9]{1,2}:[0-9]{1,2}s((A|P)Ms)?[.*?]s[BettersChat]s[.*?]s(?<sender>.*?):s(?<message>.*) ^[Carbon]s[0-9]{2}:[0-9]{2}s[Info]s[BettersChat]s(?<sender>.*?):s(?<message>.*) 22"
@@ -10,5 +10,5 @@
   "invalCharName": true,
   "invalNameReas": "test 2",
   "whenWipe": true,
-  "wipeInfo": "test 2"
+  "wipeInfo": "Wipe is every first Thursday of the month, next force wipe is:"
 }

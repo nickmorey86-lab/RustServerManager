@@ -13,6 +13,7 @@ import "./styles/core/layout.css";
 import "./styles/core/forms.css";
 import "./styles/core/notifications.css";
 import "./styles/core/animations.css";
+import "./styles/core/modals.css"
 
 
 import { ThemeProvider } from "./pages/settings/settingsTabs/themes/themeContext";

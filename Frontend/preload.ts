@@ -23,6 +23,25 @@ contextBridge.exposeInMainWorld("rules", {
   delete: (fileName: string) => ipcRenderer.invoke("rules:delete", fileName)
 });
 
+// -------------------------------------------------------
+// SERVER MESSAGES API
+// -------------------------------------------------------
+
+contextBridge.exposeInMainWorld("serverMessages", {
+
+    load: () =>
+        ipcRenderer.invoke(
+            "serverMessages:load"
+        ),
+
+    save: (messages: unknown[]) =>
+        ipcRenderer.invoke(
+            "serverMessages:save",
+            messages
+        )
+
+});
+
 contextBridge.exposeInMainWorld("apiServices", {
 
   load: () =>
@@ -95,6 +114,16 @@ contextBridge.exposeInMainWorld("playerAdmin", {
     ipcRenderer.invoke(
       "playeradmin:steamInformation",
       steamID
+    ),
+
+  // ---------------------------------------------------
+  // STEAM PLAYER BATCH INFORMATION
+  // ---------------------------------------------------
+
+  getSteamInformationBatch: (steamIDs: string[]) =>
+    ipcRenderer.invoke(
+      "playeradmin:steamInformationBatch",
+      steamIDs
     ),
 
   // ---------------------------------------------------

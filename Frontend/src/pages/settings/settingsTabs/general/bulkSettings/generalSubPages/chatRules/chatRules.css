@@ -1,11 +1,11 @@
-.manager-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 12px;
-}
-
 .rule-grid {
     display: grid;
-    grid-template-columns: 8fr 1fr;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 20px;
+    align-items: center;
+}
+
+.rule-grid > .rsm-inline {
+    justify-content: flex-end;
+    flex-wrap: wrap;
 }

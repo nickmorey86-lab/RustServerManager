@@ -1,257 +1,684 @@
-import "./antiCheatSettings.css"
-import { useState, useEffect } from "react";
+import "./antiCheatSettings.css";
+
+import { useEffect, useState } from "react";
+
 import {
     loadAntiCheatSettings,
     saveAntiCheatSettings
 } from "../../../../../../../utils/antiCheatSettingsAPI";
 
 
+// -------------------------------------------------------
+// TYPES
+// -------------------------------------------------------
+
+
+// Preserve the existing settings contract.
+//
+// Some legacy properties are no longer displayed,
+// but remain available until the persistence layer
+// is reviewed and migrated safely.
+
 interface AntiCheatSettings {
 
     autoKick: boolean;
+
     autoBan: boolean;
+
     banIP: boolean;
+
     banHours: number;
+
     banVoilations: boolean;
+
     banVioNo: number;
+
     banXbans: boolean;
+
     xBansHours: number;
+
     banVAC: boolean;
+
     vacBans: number;
+
     banGame: boolean;
+
     gamBanHours: number;
+
     daysSinceLast: boolean;
+
     lastBanHours: number;
 
-
 }
+
 
 interface AntiCheatSettingsProps {
+
+    showError: (message: string) => void;
+
     showSave: (message: string) => void;
+
 }
 
+
+// -------------------------------------------------------
+// DEFAULT SETTINGS
+// -------------------------------------------------------
+
+
+const defaultSettings: AntiCheatSettings = {
+
+    autoKick: false,
+
+    autoBan: false,
+
+    banIP: false,
+
+    banHours: 0,
+
+    banVoilations: false,
+
+    banVioNo: 0,
+
+    banXbans: false,
+
+    xBansHours: 1,
+
+    banVAC: false,
+
+    vacBans: 1,
+
+    banGame: false,
+
+    gamBanHours: 1,
+
+    daysSinceLast: false,
+
+    lastBanHours: 0
+
+};
+
+
+// -------------------------------------------------------
+// PLAYER PROTECTION SETTINGS
+// -------------------------------------------------------
+
+
 export function AntiCheatSettings({
+    showError,
     showSave
 }: AntiCheatSettingsProps) {
-    const [settings, setSettings] = useState<AntiCheatSettings>({
-        autoKick: false,
-        autoBan: false,
-        banIP: false,
-        banHours: 0,
-        banVoilations: false,
-        banVioNo: 0,
-        banXbans: false,
-        xBansHours: 0,
-        banVAC: false,
-        vacBans: 0,
-        banGame: false,
-        gamBanHours: 0,
-        daysSinceLast: false,
-        lastBanHours: 0,
 
-    })
+
+    // ---------------------------------------------------
+    // STATE
+    // ---------------------------------------------------
+
+
+    const [settings, setSettings] =
+        useState<AntiCheatSettings>(defaultSettings);
+
+
+    const [loading, setLoading] =
+        useState(true);
+
+
+    const [saving, setSaving] =
+        useState(false);
+
+
+    // ---------------------------------------------------
+    // LOAD SETTINGS
+    // ---------------------------------------------------
+
 
     useEffect(() => {
-        void (async () => {
-            const loaded = await loadAntiCheatSettings();
-            setSettings(loaded);
-        })();
-    }, []);
 
-    const update = (updates: Partial<AntiCheatSettings>) => {
-        setSettings((s) => ({ ...s, ...updates }));
-    };
 
-    const handleSave = () => {
-        void (async () => {
-            const res = await saveAntiCheatSettings(settings);
-            if (res?.success) {
-                showSave("Anti-cheat settings saved successfully");
-                return;
+        let active = true;
+
+
+        const loadSettings = async () => {
+
+
+            try {
+
+
+                const loaded =
+                    await loadAntiCheatSettings();
+
+
+                if (!active) {
+                    return;
+                }
+
+
+                setSettings({
+
+                    ...defaultSettings,
+
+                    ...loaded,
+
+                    // Disable retired rules in the
+                    // saved configuration.
+
+                    autoKick: false,
+
+                    autoBan: false,
+
+                    banIP: false,
+
+                    banVoilations: false,
+
+                    daysSinceLast: false
+
+                });
+
+
+            } catch (error) {
+
+
+                if (!active) {
+                    return;
+                }
+
+
+                showError(
+                    error instanceof Error
+                        ? error.message
+                        : "Unable to load player protection settings."
+                );
+
+
+            } finally {
+
+
+                if (active) {
+                    setLoading(false);
+                }
+
+
             }
-        })();
+
+
+        };
+
+
+        void loadSettings();
+
+
+        return () => {
+            active = false;
+        };
+
+
+    }, [showError]);
+
+
+    // ---------------------------------------------------
+    // UPDATE SETTINGS
+    // ---------------------------------------------------
+
+
+    const update = (
+        changes: Partial<AntiCheatSettings>
+    ) => {
+
+
+        setSettings(current => ({
+
+            ...current,
+
+            ...changes
+
+        }));
+
+
     };
+
+
+    // ---------------------------------------------------
+    // VALIDATE THRESHOLDS
+    // ---------------------------------------------------
+
+
+    const validateSettings = (): string | null => {
+
+
+        const checks = [
+
+            {
+                enabled: settings.banXbans,
+                value: settings.xBansHours,
+                name: "Combined VAC and game bans"
+            },
+
+            {
+                enabled: settings.banVAC,
+                value: settings.vacBans,
+                name: "VAC bans"
+            },
+
+            {
+                enabled: settings.banGame,
+                value: settings.gamBanHours,
+                name: "Game bans"
+            }
+
+        ];
+
+
+        for (const check of checks) {
+
+
+            if (!check.enabled) {
+                continue;
+            }
+
+
+            if (
+                !Number.isSafeInteger(check.value) ||
+                check.value < 1
+            ) {
+
+
+                return (
+                    `${check.name} must have a ` +
+                    "threshold of at least 1."
+                );
+
+
+            }
+
+
+        }
+
+
+        return null;
+
+
+    };
+
+
+    // ---------------------------------------------------
+    // SAVE SETTINGS
+    // ---------------------------------------------------
+
+
+    const handleSave = async () => {
+
+
+        if (saving || loading) {
+            return;
+        }
+
+
+        const validationError =
+            validateSettings();
+
+
+        if (validationError) {
+
+
+            showError(validationError);
+
+            return;
+
+
+        }
+
+
+        setSaving(true);
+
+
+        try {
+
+
+            const result =
+                await saveAntiCheatSettings(settings);
+
+
+            if (!result?.success) {
+
+
+                showError(
+                    "Unable to save player protection settings."
+                );
+
+
+                return;
+
+
+            }
+
+
+            showSave(
+                "Player protection settings saved successfully."
+            );
+
+
+        } catch (error) {
+
+
+            showError(
+                error instanceof Error
+                    ? error.message
+                    : "Unable to save player protection settings."
+            );
+
+
+        } finally {
+
+
+            setSaving(false);
+
+
+        }
+
+
+    };
+
+
+    // ---------------------------------------------------
+    // PAGE
+    // ---------------------------------------------------
 
 
     return (
+
         <div className="rsm-settings">
+
+
+            {/* -----------------------------------------
+                STEAM ACCOUNT RESTRICTIONS
+            ----------------------------------------- */}
+
+
             <section className="rsm-section">
+
+
                 <div className="rsm-section-header">
-                    Anti-Cheat Settings
+                    Steam Account Restrictions
                 </div>
-                <div className="rsm-section-grid">
-                    <div className="rsm-field">
-                        <div className="cheat-grid">
-                            <div className="rsm-inline">
-                                <label>Auto kick players with no steam ID</label>
-                            </div>
-                            <div className="rsm-inline-num">
-                                <input
-                                    type="checkbox"
-                                    checked={settings.autoKick}
-                                    onChange={(e) => update({ autoKick: e.target.checked })} />
-                            </div>
-                            <div className="rsm-inline">
-                                <label>
-                                    Autoban players who kill at invalid range based on their used weapon
-                                </label>
-                            </div>
-                            <div className="rsm-inline-num">
-                                <input
-                                    type="checkbox"
-                                    checked={settings.autoBan}
-                                    onChange={(e) => update({ autoBan: e.target.checked })} />
-                            </div>
-                            <div className="rsm-inline">
-                                <label>
-                                    Ban IP of player for
-                                </label>
-                            </div>
-                            <div className="rsm-inline-num">
-                                <input
-                                    type="number"
-                                    value={settings.banHours}
-                                    onChange={(e) => update({ banHours: Number(e.target.value) })} />
-                            </div>
-
-                            <div className="rsm-inline">
-                                <label>when they are banned from the server</label>
-                            </div>
-                            <div className="rsm-inline-num">
-                                <input
-                                    type="checkbox"
-                                    checked={settings.banIP}
-                                    onChange={(e) => update({ banIP: e.target.checked })} />
-                            </div>
 
 
-                            <div className="rsm-inline">
-                                <label>Auto ban players with more than</label>
-                            </div>
-                            <div className="rsm-inline-num">
-                                <input
-                                    type="number"
-                                    value={settings.banVioNo}
-                                    onChange={(e) => update({ banVioNo: Number(e.target.value) })}
-                                />
-                            </div>
+                <div className="rsm-section-body">
 
 
-                            <div className="rsm-inline">
-                                <label>violations</label>
-                            </div>
-                            <div className="rsm-inline-num">
-                                <input
-                                    type="checkbox"
-                                    checked={settings.banVoilations}
-                                    onChange={(e) => update({ banVoilations: e.target.checked })} />
-                            </div>
+                    <div className="rsm-section-subtitle">
+
+                        Configure automatic restrictions
+                        based on a player's existing
+                        Steam account ban history.
+
+                    </div>
 
 
-                            <div className="rsm-inline">
-                                <label>Auto ban players with</label>
-                            </div>
-                            <div className="rsm-inline-num">
-                                <input
-                                    type="number"
-                                    value={settings.xBansHours}
-                                    onChange={(e) => update({ xBansHours: Number(e.target.value) })}
-                                />
-                            </div>
+                    <div className="rsm-setting-stack">
 
-                            <div className="rsm-inline">
-                                <label>bans (VAC and Game bans)</label>
-                            </div>
-                            <div className="rsm-inline-num">
+
+                        {/* -----------------------------
+                            COMBINED BANS
+                        ----------------------------- */}
+
+
+                        <div className="rsm-protection-rule">
+
+
+                            <label className="rsm-checkbox-row">
+
                                 <input
                                     type="checkbox"
                                     checked={settings.banXbans}
-                                    onChange={(e) => update({ banXbans: e.target.checked })}
+                                    disabled={loading || saving}
+                                    onChange={e =>
+                                        update({
+                                            banXbans: e.target.checked
+                                        })
+                                    }
                                 />
-                            </div>
+
+                                Automatically ban players with at least
+
+                            </label>
 
 
-                            <div className="rsm-inline">
-                                <label>Auto ban players with</label>
-                            </div>
-                            <div className="rsm-inline-num">
-                                <input
-                                    type="number"
-                                    value={settings.vacBans}
-                                    onChange={(e) => update({ vacBans: Number(e.target.value) })}
-                                />
-                            </div>
-
-                            <div className="rsm-inline">
-                                <label>VAC bans</label>
-                            </div>
-                            <div className="rsm-inline-num">
-                                <input
-                                    type="checkbox"
-                                    checked={settings.banVAC}
-                                    onChange={(e) => update({ banVAC: e.target.checked })}
-                                />
-                            </div>
+                            <input
+                                type="number"
+                                className="rsm-number-input"
+                                min={1}
+                                step={1}
+                                value={settings.xBansHours}
+                                disabled={
+                                    loading ||
+                                    saving ||
+                                    !settings.banXbans
+                                }
+                                aria-label="Combined ban threshold"
+                                onChange={e =>
+                                    update({
+                                        xBansHours: Number(e.target.value)
+                                    })
+                                }
+                            />
 
 
-                            <div className="rsm-inline">
-                                <label>Auto ban players with</label>
-                            </div>
-                            <div className="rsm-inline-num">
-                                <input
-                                    type="number"
-                                    value={settings.gamBanHours}
-                                    onChange={(e) => update({ gamBanHours: Number(e.target.value) })}
-                                />
-                            </div>
+                            <span>
+                                combined VAC and game bans.
+                            </span>
 
-                            <div className="rsm-inline">
-                                <label>game bans</label>
-                            </div>
-                            <div className="rsm-inline-num">
-                                <input
-                                    type="checkbox"
-                                    checked={settings.banGame}
-                                    onChange={(e) => update({ banGame: e.target.checked })}
-                                />
-                            </div>
-
-
-                            <div className="rsm-inline">
-                                <label>Auto ban players with</label>
-                            </div>
-                            <div className="rsm-inline-num">
-                                <input
-                                    type="number"
-                                    value={settings.lastBanHours}
-                                    onChange={(e) => update({ lastBanHours: Number(e.target.value) })}
-                                />
-                            </div>
-
-                            <div className="rsm-inline">
-                                <label>game bans</label>
-                            </div>
-                            <div className="rsm-inline-num">
-                                <input
-                                    type="checkbox"
-                                    checked={settings.daysSinceLast}
-                                    onChange={(e) => update({ daysSinceLast: e.target.checked })}
-                                />
-                            </div>
 
                         </div>
 
+
+                        {/* -----------------------------
+                            VAC BANS
+                        ----------------------------- */}
+
+
+                        <div className="rsm-protection-rule">
+
+
+                            <label className="rsm-checkbox-row">
+
+                                <input
+                                    type="checkbox"
+                                    checked={settings.banVAC}
+                                    disabled={loading || saving}
+                                    onChange={e =>
+                                        update({
+                                            banVAC: e.target.checked
+                                        })
+                                    }
+                                />
+
+                                Automatically ban players with at least
+
+                            </label>
+
+
+                            <input
+                                type="number"
+                                className="rsm-number-input"
+                                min={1}
+                                step={1}
+                                value={settings.vacBans}
+                                disabled={
+                                    loading ||
+                                    saving ||
+                                    !settings.banVAC
+                                }
+                                aria-label="VAC ban threshold"
+                                onChange={e =>
+                                    update({
+                                        vacBans: Number(e.target.value)
+                                    })
+                                }
+                            />
+
+
+                            <span>
+                                VAC bans.
+                            </span>
+
+
+                        </div>
+
+
+                        {/* -----------------------------
+                            GAME BANS
+                        ----------------------------- */}
+
+
+                        <div className="rsm-protection-rule">
+
+
+                            <label className="rsm-checkbox-row">
+
+                                <input
+                                    type="checkbox"
+                                    checked={settings.banGame}
+                                    disabled={loading || saving}
+                                    onChange={e =>
+                                        update({
+                                            banGame: e.target.checked
+                                        })
+                                    }
+                                />
+
+                                Automatically ban players with at least
+
+                            </label>
+
+
+                            <input
+                                type="number"
+                                className="rsm-number-input"
+                                min={1}
+                                step={1}
+                                value={settings.gamBanHours}
+                                disabled={
+                                    loading ||
+                                    saving ||
+                                    !settings.banGame
+                                }
+                                aria-label="Game ban threshold"
+                                onChange={e =>
+                                    update({
+                                        gamBanHours: Number(e.target.value)
+                                    })
+                                }
+                            />
+
+
+                            <span>
+                                game bans.
+                            </span>
+
+
+                        </div>
+
+
                     </div>
+
+
+                    <div className="rsm-help-text">
+
+                        Steam ban information is account-wide.
+                        A VAC or game ban does not necessarily
+                        mean the player was banned from Rust.
+
+                    </div>
+
+
                 </div>
 
-            </section >
-            <section className="rsm-footer">
-                <div className="rsm-inline">
-                    <button className="btn btn-primary" onClick={handleSave}>
-                        Save
-                    </button>
-                </div>
+
             </section>
-        </div >
+
+
+            {/* -----------------------------------------
+                RUST ANTI-CHEAT
+            ----------------------------------------- */}
+
+
+            <section className="rsm-section">
+
+
+                <div className="rsm-section-header">
+                    Rust Anti-Cheat
+                </div>
+
+
+                <div className="rsm-section-body">
+
+
+                    <div className="rsm-section-subtitle">
+
+                        Rust includes native anti-hack
+                        detection and enforcement.
+
+                    </div>
+
+
+                    <div className="rsm-field">
+
+
+                        <label>
+                            Anti-Hack Configuration
+                        </label>
+
+
+                        <div className="rsm-help-text">
+
+                            Native Rust anti-hack settings
+                            are currently managed by the
+                            Rust server.
+
+                            RSM controls for these settings
+                            have not yet been implemented.
+
+                        </div>
+
+
+                    </div>
+
+
+                </div>
+
+
+            </section>
+
+
+            {/* -----------------------------------------
+                SAVE
+            ----------------------------------------- */}
+
+
+            <section className="rsm-footer">
+
+
+                <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={loading || saving}
+                    onClick={() => {
+                        void handleSave();
+                    }}
+                >
+
+                    {saving
+                        ? "Saving..."
+                        : "Save Settings"}
+
+                </button>
+
+
+            </section>
+
+
+        </div>
+
     );
+
 }

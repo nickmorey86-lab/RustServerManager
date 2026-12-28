@@ -57,6 +57,23 @@ export type SteamPlayerInformationResult =
     };
 
 // -------------------------------------------------------
+// STEAM PLAYER BATCH RESULT
+// -------------------------------------------------------
+
+
+export type SteamPlayerBatchResult =
+    | {
+        success: true;
+        players: SteamPlayerInformation[];
+        failedSteamIDs: string[];
+        error?: string;
+    }
+    | {
+        success: false;
+        error: string;
+    };
+
+// -------------------------------------------------------
 // PLAYER HISTORY RECORD
 // -------------------------------------------------------
 
@@ -239,6 +256,10 @@ declare global {
             (steamID: string) =>
                 Promise<SteamPlayerInformationResult>;
 
+            getSteamInformationBatch:
+            (steamIDs: string[]) =>
+                Promise<SteamPlayerBatchResult>;
+
             openSteamProfile:
             (profileUrl: string) =>
                 Promise<{
@@ -372,6 +393,20 @@ export async function openSteamPlayerProfile(
 
     return window.playerAdmin.openSteamProfile(
         profileUrl
+    );
+
+}
+
+// -------------------------------------------------------
+// LOAD STEAM PLAYER INFORMATION IN BATCHES
+// -------------------------------------------------------
+
+export async function loadSteamPlayersInformation(
+    steamIDs: string[]
+): Promise<SteamPlayerBatchResult> {
+
+    return window.playerAdmin.getSteamInformationBatch(
+        steamIDs
     );
 
 }

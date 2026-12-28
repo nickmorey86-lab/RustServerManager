@@ -42,7 +42,10 @@ export function BulkSettings() {
                 );
             case "chatRules":
                 return (
-                    <ChatRules/>
+                    <ChatRules
+                        showError={setErrorMessage}
+                        showSave={setSaveMessage}
+                    />
                 );
             case "languageFilter":
                 return (

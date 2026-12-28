@@ -609,14 +609,23 @@ export function AdminWhitelist() {
     return (
 
         <div className="rsm-settings">
-            <section className="rsm-section">
-                <div className="rsm-section-header">
-                    <label>Admin and Whitelist</label>
-                </div>
-            </section>
+            {/* -------------------------------------------------------
+    ADMINISTRATORS
+------------------------------------------------------- */}
 
             <section className="rsm-section">
+
+                <div className="rsm-section-header">
+                    Administrators
+                </div>
+
+
+                {/* ---------------------------------------------------
+        ACTIONS
+    --------------------------------------------------- */}
+
                 <div className="rsm-topper">
+
                     <button
                         type="button"
                         className="btn btn-primary"
@@ -625,59 +634,119 @@ export function AdminWhitelist() {
                     >
                         Add Admin
                     </button>
-                </div>
-            </section>
 
-            <section className="rsm-section">
-                <div className="rsm-section-header">
-                    Administrators
                 </div>
+
+
+                {/* ---------------------------------------------------
+        ADMINISTRATOR TABLE
+    --------------------------------------------------- */}
+
                 <table className="rsm-table">
+
                     <thead>
+
                         <tr>
-                            <th>Steam ID</th>
-                            <th style={{ textAlign: "center" }}>Username</th>
-                            <th style={{ textAlign: "center" }}>Role</th>
-                            <th style={{ textAlign: "center" }}>Reason</th>
-                            <th style={{ textAlign: "center" }}>Edit</th>
-                            <th style={{ textAlign: "center" }}>Delete</th>
+
+                            <th className="cent">
+                                Steam ID
+                            </th>
+
+                            <th className="cent">
+                                Username
+                            </th>
+
+                            <th className="cent">
+                                Role
+                            </th>
+
+                            <th className="cent">
+                                Reason
+                            </th>
+
+                            <th className="cent">
+                                Actions
+                            </th>
+
                         </tr>
+
                     </thead>
+
 
                     <tbody>
 
-                        {adminSettings.entries.map((user) => (
+                        {adminSettings.entries.map(user => (
 
                             <tr key={user.id}>
-                                <td>{user.steamID}</td>
-                                <td style={{ textAlign: "center" }}>{user.username}</td>
-                                <td style={{ textAlign: "center" }}>{user.role === "owner" ? "Owner" : "Moderator"}</td>
-                                <td style={{ textAlign: "center" }}>{user.reason || "—"}</td>
-                                <td style={{ textAlign: "center" }}>
-                                    <button
-                                        type="button"
-                                        className="btn btn-secondary"
-                                        disabled={saving || adminRecoveryBlocked}
-                                        onClick={() =>
-                                            openEditAdmin(user)
-                                        }
-                                    >
-                                        Edit
-                                    </button>
+
+                                {/* STEAM ID */}
+
+                                <td className="cent">
+                                    {user.steamID}
+                                </td>
+
+
+                                {/* USERNAME */}
+
+                                <td className="cent">
+                                    {user.username}
+                                </td>
+
+
+                                {/* ROLE */}
+
+                                <td className="cent">
+
+                                    {user.role === "owner"
+                                        ? "Owner"
+                                        : "Moderator"}
 
                                 </td>
-                                <td style={{ textAlign: "center" }}>
 
-                                    <button
-                                        type="button"
-                                        className="btn btn-del"
-                                        disabled={saving || adminRecoveryBlocked}
-                                        onClick={() =>
-                                            requestDeleteAdmin(user)
-                                        }
-                                    >
-                                        Delete
-                                    </button>
+
+                                {/* REASON */}
+
+                                <td className="cent">
+                                    {user.reason || "—"}
+                                </td>
+
+
+                                {/* ACTIONS */}
+
+                                <td>
+
+                                    <div className="rsm-inline">
+
+                                        <button
+                                            type="button"
+                                            className="btn btn-secondary"
+                                            disabled={
+                                                saving ||
+                                                adminRecoveryBlocked
+                                            }
+                                            onClick={() =>
+                                                openEditAdmin(user)
+                                            }
+                                        >
+                                            Edit
+                                        </button>
+
+
+                                        <button
+                                            type="button"
+                                            className="btn btn-del"
+                                            disabled={
+                                                saving ||
+                                                adminRecoveryBlocked
+                                            }
+                                            onClick={() =>
+                                                requestDeleteAdmin(user)
+                                            }
+                                        >
+                                            Delete
+                                        </button>
+
+                                    </div>
 
                                 </td>
 
@@ -685,12 +754,17 @@ export function AdminWhitelist() {
 
                         ))}
 
+
+                        {/* EMPTY STATE */}
+
                         {adminSettings.entries.length === 0 && (
 
                             <tr>
-                                <td colSpan={6}>
+
+                                <td colSpan={5}>
                                     No administrators added.
                                 </td>
+
                             </tr>
 
                         )}
@@ -699,128 +773,174 @@ export function AdminWhitelist() {
 
                 </table>
 
+
+                {/* ---------------------------------------------------
+        ADMINISTRATOR RECOVERY
+    --------------------------------------------------- */}
+
                 {adminRecoveryBlocked && (
 
                     <div className="rsm-field">
 
                         <p>
-                            Administrator management is temporarily unavailable
-                            because the latest users.cfg could not be loaded.
+                            Administrator management is temporarily
+                            unavailable because the latest users.cfg
+                            could not be loaded.
                         </p>
 
-                        <button
-                            type="button"
-                            className="btn btn-secondary"
+
+                        <div className="rsm-inline">
+
+                            <button
+                                type="button"
+                                className="btn btn-secondary"
+                                disabled={saving}
+                                onClick={() => {
+
+                                    void (async () => {
+
+                                        setSaving(true);
+
+                                        try {
+
+                                            const refreshed =
+                                                await loadAdminUser();
+
+                                            setAdminSettings(refreshed);
+
+                                            setAdminRecoveryBlocked(false);
+
+                                            setSaveMessage(
+                                                "Administrator configuration reloaded successfully."
+                                            );
+
+                                        } catch (error) {
+
+                                            setErrorMessage(
+                                                error instanceof Error
+                                                    ? error.message
+                                                    : "Failed to reload administrator configuration."
+                                            );
+
+                                        } finally {
+
+                                            setSaving(false);
+
+                                        }
+
+                                    })();
+
+                                }}
+                            >
+                                Retry Loading Administrators
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                )}
+
+            </section>
+
+            {/* -------------------------------------------------------
+    WHITELIST SETTINGS
+------------------------------------------------------- */}
+
+            <section className="rsm-section">
+
+                <div className="rsm-section-header">
+                    Whitelist Settings
+                </div>
+
+
+                {/* ENABLE WHITELIST */}
+
+                <div className="rsm-field">
+
+                    <label className="rsm-checkbox-row">
+
+                        <input
+                            type="checkbox"
+                            checked={whitelistSettings.enable}
                             disabled={saving}
-                            onClick={() => {
+                            onChange={(e) =>
+                                setWhitelistSettings(current => ({
+                                    ...current,
+                                    enable: e.target.checked
+                                }))
+                            }
+                        />
 
-                                void (async () => {
+                        Enable Whitelist
 
-                                    setSaving(true);
+                    </label>
 
-                                    try {
+                </div>
 
-                                        const refreshed = await loadAdminUser();
 
-                                        setAdminSettings(refreshed);
-                                        setAdminRecoveryBlocked(false);
+                {/* KICK REASON */}
 
-                                        setSaveMessage(
-                                            "Administrator configuration reloaded successfully."
-                                        );
+                {whitelistSettings.enable && (
 
-                                    } catch (error) {
+                    <div className="rsm-field">
 
-                                        setErrorMessage(
-                                            error instanceof Error
-                                                ? error.message
-                                                : "Failed to reload administrator configuration."
-                                        );
+                        <label>Kick Reason</label>
 
-                                    } finally {
-
-                                        setSaving(false);
-                                    }
-
-                                })();
-
-                            }}
-                        >
-                            Retry Loading Administrators
-                        </button>
+                        <input
+                            id="whitelist-kick-reason"
+                            type="text"
+                            value={whitelistSettings.kickReason}
+                            disabled={saving}
+                            onChange={(e) =>
+                                setWhitelistSettings(current => ({
+                                    ...current,
+                                    kickReason: e.target.value
+                                }))
+                            }
+                            placeholder="Reason shown to players who are not whitelisted"
+                        />
 
                     </div>
 
                 )}
 
 
-            </section>
-           
-            <section className="rsm-section">
+                {/* SAVE SETTINGS */}
 
-                <div className="rsm-section-header">
-                    Whitelist Settings
+                <div className="rsm-topper">
+
+                    <button
+                        type="button"
+                        className="btn btn-primary"
+                        disabled={saving}
+                        onClick={() =>
+                            void handleSaveWhitelistSettings()
+                        }
+                    >
+                        Save Whitelist Settings
+                    </button>
+
                 </div>
-                <div className="rsm-field">
-                    <div className="rsm-field">
 
-                        <label>
-                            <input
-                                type="checkbox"
-                                checked={whitelistSettings.enable}
-                                disabled={saving}
-                                onChange={(e) =>
-                                    setWhitelistSettings((current) => ({
-                                        ...current,
-                                        enable: e.target.checked
-                                    }))
-                                }
-                            />
-
-                            Enable
-                        </label>
-
-                    </div>
-                    {whitelistSettings.enable && (
-                        <div className="rsm-field">
-
-
-                            <label>
-                                Kick Reason
-                            </label>
-
-                            <input
-                                id="whitelist-kick-reason"
-                                type="text"
-                                value={whitelistSettings.kickReason}
-                                disabled={saving}
-                                onChange={(e) =>
-                                    setWhitelistSettings((current) => ({
-                                        ...current,
-                                        kickReason: e.target.value
-                                    }))
-                                }
-                            />
-                        </div>
-
-                    )}
-                    <div className="rsm-topper">
-                        <button
-                            type="button"
-                            className="btn btn-primary"
-                            disabled={saving}
-                            onClick={() =>
-                                void handleSaveWhitelistSettings()
-                            }
-                        >
-                            Save Whitelist Settings
-                        </button>
-                    </div>
-                </div>
             </section>
+            {/* -------------------------------------------------------
+    WHITELISTED PLAYERS
+------------------------------------------------------- */}
+
             {whitelistSettings.enable && (
+
                 <section className="rsm-section">
+
+                    <div className="rsm-section-header">
+                        Whitelisted Players
+                    </div>
+
+
+                    {/* ADD PLAYER */}
+
                     <div className="rsm-topper">
+
                         <button
                             type="button"
                             className="btn btn-primary"
@@ -831,61 +951,83 @@ export function AdminWhitelist() {
                         </button>
 
                     </div>
-                </section>
-            )}
-            {whitelistSettings.enable && (
-                <section className="rsm-section">
 
-                    <div className="rsm-section-header">
-                        Whitelisted Players
-                    </div>
+
+                    {/* PLAYER TABLE */}
 
                     <table className="rsm-table">
 
                         <thead>
+
                             <tr>
-                                <th>Steam ID</th>
-                                <th>Username</th>
-                                <th>Edit</th>
-                                <th>Delete</th>
+
+                                <th className="cent">
+                                    Steam ID
+                                </th>
+
+                                <th className="cent">
+                                    Username
+                                </th>
+
+                                <th className="cent">
+                                    Actions
+                                </th>
+
                             </tr>
+
                         </thead>
+
 
                         <tbody>
 
-                            {whitelistSettings.entries.map((user) => (
+                            {whitelistSettings.entries.map(user => (
 
                                 <tr key={user.id}>
 
-                                    <td>{user.steamID}</td>
+                                    {/* STEAM ID */}
 
-                                    <td>{user.username}</td>
-
-                                    <td>
-
-                                        <button
-                                            type="button"
-                                            className="btn btn-primary"
-                                            disabled={saving}
-                                            onClick={() =>
-                                                openEditWhitelist(user)
-                                            }
-                                        >
-                                            Edit
-                                        </button>
+                                    <td className="cent">
+                                        {user.steamID}
                                     </td>
+
+
+                                    {/* USERNAME */}
+
+                                    <td className="cent">
+                                        {user.username}
+                                    </td>
+
+
+                                    {/* ACTIONS */}
+
                                     <td>
 
-                                        <button
-                                            type="button"
-                                            className="btn btn-del"
-                                            disabled={saving}
-                                            onClick={() =>
-                                                requestDeleteWhitelist(user)
-                                            }
-                                        >
-                                            Delete
-                                        </button>
+                                        <div className="rsm-inline">
+
+                                            <button
+                                                type="button"
+                                                className="btn btn-secondary"
+                                                disabled={saving}
+                                                onClick={() =>
+                                                    openEditWhitelist(user)
+                                                }
+                                            >
+                                                Edit
+                                            </button>
+
+
+                                            <button
+                                                type="button"
+                                                className="btn btn-del"
+                                                disabled={saving}
+                                                onClick={() =>
+                                                    requestDeleteWhitelist(user)
+                                                }
+                                            >
+                                                Delete
+                                            </button>
+
+                                        </div>
 
                                     </td>
 
@@ -893,12 +1035,17 @@ export function AdminWhitelist() {
 
                             ))}
 
+
+                            {/* EMPTY STATE */}
+
                             {whitelistSettings.entries.length === 0 && (
 
                                 <tr>
+
                                     <td colSpan={3}>
                                         No whitelisted players added.
                                     </td>
+
                                 </tr>
 
                             )}
@@ -908,6 +1055,7 @@ export function AdminWhitelist() {
                     </table>
 
                 </section>
+
             )}
 
 
@@ -974,7 +1122,7 @@ export function AdminWhitelist() {
                 document.body
             )}
 
-            {confirmDelete && (
+            {confirmDelete && createPortal(
                 <ModalWarn
                     title={
                         confirmDelete.type === "admin"
@@ -992,7 +1140,8 @@ export function AdminWhitelist() {
                     onConfirm={() => {
                         void handleConfirmDelete();
                     }}
-                />
+                />,
+                document.body
             )}
 
         </div>

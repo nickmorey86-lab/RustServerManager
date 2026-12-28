@@ -1,9 +1,9 @@
 {
-  "autoKick": true,
-  "autoBan": true,
-  "banIP": true,
+  "autoKick": false,
+  "autoBan": false,
+  "banIP": false,
   "banHours": 61,
-  "banVoilations": true,
+  "banVoilations": false,
   "banVioNo": 60,
   "banXbans": true,
   "xBansHours": 60,
@@ -11,6 +11,6 @@
   "vacBans": 60,
   "banGame": true,
   "gamBanHours": 60,
-  "daysSinceLast": true,
+  "daysSinceLast": false,
   "lastBanHours": 60
 }

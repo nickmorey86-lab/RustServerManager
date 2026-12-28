@@ -1,5 +1,0 @@
-.lang-grid {
-    display: grid;
-    grid-template-columns: 6fr 1fr;
-    gap: 12px 24px;
-}

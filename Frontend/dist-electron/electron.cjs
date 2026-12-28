@@ -2322,6 +2322,13 @@ var import_node_path5 = __toESM(require("node:path"));
 var import_electron7 = require("electron");
 var import_node_crypto3 = __toESM(require("node:crypto"));
 var apiServicesPath = null;
+var steamCredentialChangedCallback = null;
+function registerSteamCredentialChangedCallback(callback) {
+  steamCredentialChangedCallback = callback;
+}
+function notifySteamCredentialChanged() {
+  steamCredentialChangedCallback?.();
+}
 function configureApiServicesStorage(filePath) {
   if (!filePath.trim()) {
     throw new Error(
@@ -2720,6 +2727,9 @@ async function savePublicApiServicesSettings(request) {
       );
     }
   }
+  if (replacementKey !== null || credential.action === "remove") {
+    notifySteamCredentialChanged();
+  }
 }
 function inspectSteamCredentialRecovery() {
   const credentialPath = getSteamCredentialPath();
@@ -2767,8 +2777,14 @@ function requireHealthySteamCredentialStorage() {
 var STEAM_API_BASE = "https://api.steampowered.com";
 var TEST_STEAM_ID = "76561197960435530";
 var STEAM_CACHE_DURATION = 15 * 60 * 1e3;
+var STEAM_BATCH_SIZE = 100;
 var steamPlayerCache = /* @__PURE__ */ new Map();
-var steamPlayerRequests = /* @__PURE__ */ new Map();
+function invalidateSteamPlayerCache() {
+  steamPlayerCache.clear();
+  console.log(
+    "[RSM Steam API] Player information cache invalidated."
+  );
+}
 async function testSteamApiConnection() {
   let steamKey;
   try {
@@ -2987,20 +3003,227 @@ async function getSteamPlayerInformation(steamID) {
   if (cached) {
     steamPlayerCache.delete(steamID);
   }
-  const existingRequest = steamPlayerRequests.get(steamID);
-  if (existingRequest) {
-    return existingRequest;
+  return fetchSteamPlayerInformation(steamID);
+}
+async function requestSteamPlayerBatch(endpoint, steamIDs, steamKey) {
+  if (steamIDs.length === 0 || steamIDs.length > STEAM_BATCH_SIZE) {
+    throw new Error(
+      "Invalid Steam API batch size."
+    );
   }
-  const request = fetchSteamPlayerInformation(steamID);
-  steamPlayerRequests.set(
-    steamID,
-    request
+  const url = new URL(
+    `${STEAM_API_BASE}${endpoint}`
   );
-  try {
-    return await request;
-  } finally {
-    steamPlayerRequests.delete(steamID);
+  url.searchParams.set(
+    "steamids",
+    steamIDs.join(",")
+  );
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      "x-webapi-key": steamKey,
+      "Accept": "application/json"
+    },
+    signal: AbortSignal.timeout(1e4)
+  });
+  if (response.status === 401 || response.status === 403) {
+    throw new Error(
+      "Steam rejected the configured API key."
+    );
   }
+  if (response.status === 429) {
+    throw new Error(
+      "Steam API rate limit reached."
+    );
+  }
+  if (!response.ok) {
+    throw new Error(
+      `Steam API returned HTTP ${response.status}.`
+    );
+  }
+  return response.json();
+}
+function extractSteamBatchPlayers(response, nested) {
+  if (!isRecord2(response)) {
+    throw new Error(
+      "Steam returned an invalid batch response."
+    );
+  }
+  const container = nested ? response.response : response;
+  if (!isRecord2(container)) {
+    throw new Error(
+      "Steam returned an invalid batch container."
+    );
+  }
+  if (!Array.isArray(container.players)) {
+    throw new Error(
+      "Steam batch response does not contain a player list."
+    );
+  }
+  return container.players.filter(isRecord2);
+}
+async function fetchSteamPlayerBatch(steamIDs) {
+  if (steamIDs.length === 0) {
+    return [];
+  }
+  const steamKey = await loadProtectedSteamKey();
+  if (!steamKey) {
+    throw new Error(
+      "No Steam Web API key is configured."
+    );
+  }
+  const [profileResponse, bansResponse] = await Promise.all([
+    requestSteamPlayerBatch(
+      "/ISteamUser/GetPlayerSummaries/v2/",
+      steamIDs,
+      steamKey
+    ),
+    requestSteamPlayerBatch(
+      "/ISteamUser/GetPlayerBans/v1/",
+      steamIDs,
+      steamKey
+    )
+  ]);
+  const profiles = extractSteamBatchPlayers(
+    profileResponse,
+    true
+  );
+  const bans = extractSteamBatchPlayers(
+    bansResponse,
+    false
+  );
+  const profilesByID = /* @__PURE__ */ new Map();
+  const bansByID = /* @__PURE__ */ new Map();
+  const requestedIDs = new Set(steamIDs);
+  for (const profile of profiles) {
+    if (typeof profile.steamid === "string" && requestedIDs.has(profile.steamid)) {
+      profilesByID.set(
+        profile.steamid,
+        profile
+      );
+    }
+  }
+  for (const ban of bans) {
+    if (typeof ban.SteamId === "string" && requestedIDs.has(ban.SteamId)) {
+      bansByID.set(
+        ban.SteamId,
+        ban
+      );
+    }
+  }
+  const results = [];
+  const fetchedAt = (/* @__PURE__ */ new Date()).toISOString();
+  for (const steamID of steamIDs) {
+    const profile = profilesByID.get(steamID);
+    const ban = bansByID.get(steamID);
+    if (!ban) {
+      continue;
+    }
+    const player = {
+      steamID,
+      profile: {
+        displayName: profile ? readString(profile.personaname) : null,
+        avatarUrl: profile ? readString(profile.avatarfull) : null,
+        profileUrl: profile ? readString(profile.profileurl) : null,
+        visibility: profile ? readNumber(
+          profile.communityvisibilitystate
+        ) : null,
+        countryCode: profile ? readString(profile.loccountrycode) : null
+      },
+      bans: {
+        communityBanned: readBoolean(ban.CommunityBanned),
+        vacBanned: readBoolean(ban.VACBanned),
+        vacBanCount: readNumber(ban.NumberOfVACBans),
+        gameBanCount: readNumber(ban.NumberOfGameBans),
+        daysSinceLastBan: readNumber(ban.DaysSinceLastBan)
+      },
+      fetchedAt
+    };
+    const completeBanInformation = player.bans.communityBanned !== null && player.bans.vacBanned !== null && player.bans.vacBanCount !== null && player.bans.gameBanCount !== null && player.bans.daysSinceLastBan !== null;
+    if (completeBanInformation) {
+      steamPlayerCache.set(steamID, {
+        data: player,
+        expiresAt: Date.now() + STEAM_CACHE_DURATION
+      });
+    }
+    results.push(player);
+  }
+  return results;
+}
+async function getSteamPlayersInformation(steamIDs) {
+  if (!Array.isArray(steamIDs)) {
+    return {
+      success: false,
+      error: "A list of SteamIDs is required."
+    };
+  }
+  const uniqueIDs = [...new Set(steamIDs)];
+  if (uniqueIDs.some(
+    (id) => typeof id !== "string" || !/^\d{17}$/.test(id)
+  )) {
+    return {
+      success: false,
+      error: "The player list contains an invalid SteamID64."
+    };
+  }
+  if (uniqueIDs.length === 0) {
+    return {
+      success: true,
+      players: [],
+      failedSteamIDs: []
+    };
+  }
+  const results = /* @__PURE__ */ new Map();
+  const missingIDs = [];
+  for (const steamID of uniqueIDs) {
+    const cached = steamPlayerCache.get(steamID);
+    if (cached && cached.expiresAt > Date.now()) {
+      results.set(steamID, cached.data);
+    } else {
+      if (cached) {
+        steamPlayerCache.delete(steamID);
+      }
+      missingIDs.push(steamID);
+    }
+  }
+  let batchError = null;
+  for (let index = 0; index < missingIDs.length; index += STEAM_BATCH_SIZE) {
+    const batch = missingIDs.slice(
+      index,
+      index + STEAM_BATCH_SIZE
+    );
+    try {
+      const players = await fetchSteamPlayerBatch(batch);
+      for (const player of players) {
+        results.set(
+          player.steamID,
+          player
+        );
+      }
+    } catch (error) {
+      batchError ??= error instanceof Error ? error.message : "Unable to retrieve Steam player information.";
+    }
+  }
+  const orderedPlayers = uniqueIDs.map((id) => results.get(id)).filter(
+    (player) => player !== void 0
+  );
+  const failedSteamIDs = uniqueIDs.filter(
+    (id) => !results.has(id)
+  );
+  if (orderedPlayers.length === 0 && failedSteamIDs.length > 0) {
+    return {
+      success: false,
+      error: batchError ?? "Steam did not return usable information for any requested player."
+    };
+  }
+  return {
+    success: true,
+    players: orderedPlayers,
+    failedSteamIDs,
+    ...failedSteamIDs.length > 0 ? {
+      error: batchError ?? "Steam information was unavailable for some players."
+    } : {}
+  };
 }
 
 // backend/serverAdminManager.ts
@@ -5353,6 +5576,25 @@ import_electron8.ipcMain.handle(
   }
 );
 import_electron8.ipcMain.handle(
+  "playeradmin:steamInformationBatch",
+  async (_event, steamIDs) => {
+    try {
+      return await getSteamPlayersInformation(
+        steamIDs
+      );
+    } catch (error) {
+      console.error(
+        "[RSM Steam API] Batch request failed:",
+        error instanceof Error ? error.message : String(error)
+      );
+      return {
+        success: false,
+        error: "Unable to retrieve Steam player information."
+      };
+    }
+  }
+);
+import_electron8.ipcMain.handle(
   "playeradmin:steamInformation",
   async (_event, steamID) => {
     try {
@@ -5674,6 +5916,9 @@ function createWindow() {
 }
 import_electron8.app.whenReady().then(() => {
   configureApiServicesStorage(userApiServicesPath);
+  registerSteamCredentialChangedCallback(
+    invalidateSteamPlayerCache
+  );
   configurePlayerHistoryStorage(userPlayerHistoryPath);
   migrateThemesOnStartup();
   startPlayerHistoryCollector();

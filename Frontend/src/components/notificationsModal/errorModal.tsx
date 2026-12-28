@@ -1,7 +1,5 @@
 import type { ReactNode } from "react";
 
-import "./notificationsModal.css";
-
 export function ModalError(props: {
     title?: string;
     message: ReactNode;
@@ -13,12 +11,14 @@ export function ModalError(props: {
         title = "Error",
         message,
         onClose,
-        primaryLabel = "OK"
+        primaryLabel = "OK",
+        zIndex
     } = props;
 
     return (
         <div
             className="rsm-modal-backdrop"
+            style={zIndex !== undefined ? { zIndex } : undefined}
             onMouseDown={(e) => {
                 if (e.target === e.currentTarget) onClose();
             }}
@@ -28,7 +28,7 @@ export function ModalError(props: {
             <div className="rsm-modal">
                 <div className="rsm-modal-header">
                     <h3>{title}</h3>
-                    <button className="btn btn-secondary" onClick={onClose} type="button">
+                    <button className="btn btn-del" onClick={onClose} type="button">
                         ✕
                     </button>
                 </div>

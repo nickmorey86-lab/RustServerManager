@@ -16,6 +16,15 @@ import_electron.contextBridge.exposeInMainWorld("rules", {
   save: (rule) => import_electron.ipcRenderer.invoke("rules:save", rule),
   delete: (fileName) => import_electron.ipcRenderer.invoke("rules:delete", fileName)
 });
+import_electron.contextBridge.exposeInMainWorld("serverMessages", {
+  load: () => import_electron.ipcRenderer.invoke(
+    "serverMessages:load"
+  ),
+  save: (messages) => import_electron.ipcRenderer.invoke(
+    "serverMessages:save",
+    messages
+  )
+});
 import_electron.contextBridge.exposeInMainWorld("apiServices", {
   load: () => import_electron.ipcRenderer.invoke("apiServices:load"),
   save: (request) => import_electron.ipcRenderer.invoke("apiServices:save", request),
@@ -48,6 +57,13 @@ import_electron.contextBridge.exposeInMainWorld("playerAdmin", {
   getSteamInformation: (steamID) => import_electron.ipcRenderer.invoke(
     "playeradmin:steamInformation",
     steamID
+  ),
+  // ---------------------------------------------------
+  // STEAM PLAYER BATCH INFORMATION
+  // ---------------------------------------------------
+  getSteamInformationBatch: (steamIDs) => import_electron.ipcRenderer.invoke(
+    "playeradmin:steamInformationBatch",
+    steamIDs
   ),
   // ---------------------------------------------------
   // OPEN STEAM PLAYER PROFILE

@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import {
     loadDisconnectedPlayers,
     clearDisconnectedPlayers,
-    loadSteamPlayerInformation,
+    loadSteamPlayersInformation,
     type PlayerHistoryRecord
 } from "../../../utils/playerAdminAPI";
 
@@ -23,6 +23,12 @@ import { ModalSave } from "../../../components/notificationsModal/saveModal";
 // -------------------------------------------------------
 
 const PLAYER_REFRESH_INTERVAL = 5000;
+
+// -------------------------------------------------------
+// STEAM INFORMATION REFRESH INTERVAL
+// -------------------------------------------------------
+
+const STEAM_REFRESH_INTERVAL = 16 * 60 * 1000;
 
 
 // -------------------------------------------------------
@@ -184,119 +190,153 @@ export function DisconnectedPlayers() {
         .join(",");
 
     // -------------------------------------------------------
-    // LOAD DISCONNECTED PLAYER VAC BAN INFORMATION
+    // LOAD AND REFRESH DISCONNECTED PLAYER VAC INFORMATION
     // -------------------------------------------------------
 
     useEffect(() => {
 
         let active = true;
 
-        const loadVacBans = async () => {
+        let requestInProgress = false;
+
+        // ---------------------------------------------------
+        // REFRESH STEAM INFORMATION
+        // ---------------------------------------------------
+
+        const refreshSteamInformation = async () => {
+
+            if (
+                !active ||
+                requestInProgress
+            ) {
+                return;
+            }
+
+            // ------------------------------------------------
+            // HANDLE EMPTY PLAYER HISTORY
+            // ------------------------------------------------
 
             if (!disconnectedSteamIDs) {
 
                 setVacBanCounts({});
                 return;
-
             }
+
+            requestInProgress = true;
 
             const steamIDs =
                 disconnectedSteamIDs.split(",");
 
-            const updatedCounts:
-                Record<string, number | null> = {};
+            try {
 
-            // ---------------------------------------------------
-            // PROCESS PLAYERS IN SMALL GROUPS
-            // ---------------------------------------------------
+                // --------------------------------------------
+                // REQUEST BATCHED STEAM INFORMATION
+                // --------------------------------------------
 
-            const BATCH_SIZE = 5;
-
-            for (
-                let index = 0;
-                index < steamIDs.length;
-                index += BATCH_SIZE
-            ) {
+                const result =
+                    await loadSteamPlayersInformation(
+                        steamIDs
+                    );
 
                 if (!active) {
                     return;
                 }
 
-                const batch = steamIDs.slice(
-                    index,
-                    index + BATCH_SIZE
-                );
+                // --------------------------------------------
+                // UPDATE SUCCESSFULLY RETRIEVED VAC COUNTS
+                // --------------------------------------------
 
-                // ------------------------------------------------
-                // RETRIEVE STEAM INFORMATION
-                // ------------------------------------------------
+                if (result.success) {
 
-                const results = await Promise.all(
+                    setVacBanCounts(previous => {
 
-                    batch.map(async steamID => {
+                        const updated:
+                            Record<string, number | null> = {};
 
-                        try {
+                        // Preserve previously retrieved values
+                        // for players still in disconnected history.
 
-                            const result =
-                                await loadSteamPlayerInformation(
-                                    steamID
-                                );
+                        for (const steamID of steamIDs) {
 
-                            return {
-
-                                steamID,
-
-                                vacBanCount:
-                                    result.success
-                                        ? result.player.bans.vacBanCount
-                                        : null
-
-                            };
-
-                        } catch {
-
-                            return {
-                                steamID,
-                                vacBanCount: null
-                            };
+                            updated[steamID] =
+                                previous[steamID] ?? null;
 
                         }
 
-                    })
+                        // Replace previous values with fresh
+                        // information returned by Steam.
 
-                );
+                        for (const player of result.players) {
+
+                            if (
+                                Object.prototype.hasOwnProperty.call(
+                                    updated,
+                                    player.steamID
+                                )
+                            ) {
+
+                                updated[player.steamID] =
+                                    player.bans.vacBanCount;
+
+                            }
+
+                        }
+
+                        return updated;
+
+                    });
+
+                }
+
+                // On a complete Steam API failure,
+                // preserve previously retrieved values.
+
+
+            } catch {
+
+                // Network or IPC failures must not clear
+                // previously retrieved VAC information.
+
+                // Disconnected-player history continues
+                // refreshing independently.
 
                 if (!active) {
                     return;
                 }
 
-                // ------------------------------------------------
-                // MERGE RESULTS
-                // ------------------------------------------------
+            } finally {
 
-                for (const result of results) {
-
-                    updatedCounts[result.steamID] =
-                        result.vacBanCount;
-
-                }
-
-                // Update progressively so the user doesn't
-                // need to wait for every historical player.
-
-                setVacBanCounts({
-                    ...updatedCounts
-                });
+                requestInProgress = false;
 
             }
 
         };
 
-        void loadVacBans();
+        // ---------------------------------------------------
+        // INITIAL LOAD
+        // ---------------------------------------------------
+
+        void refreshSteamInformation();
+
+        // ---------------------------------------------------
+        // AUTOMATIC STEAM REFRESH
+        // ---------------------------------------------------
+
+        const steamTimer = setInterval(() => {
+
+            void refreshSteamInformation();
+
+        }, STEAM_REFRESH_INTERVAL);
+
+        // ---------------------------------------------------
+        // CLEANUP
+        // ---------------------------------------------------
 
         return () => {
 
             active = false;
+
+            clearInterval(steamTimer);
 
         };
 

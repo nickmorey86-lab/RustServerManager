@@ -1,22 +1,23 @@
 import "./chatRules.css";
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { AntiChatSpamRule } from "./antiChatSpamRules/ruleTypes";
 import { AntiChatSpamRules } from "./antiChatSpamRules/antiChatSpamRules";
 import { loadAntiChatSpamRules, saveAntiChatSpamRule } from "../../../../../../../utils/rulesAPI";
-import { ModalError } from "../../../../../../../components/notificationsModal/errorModal";
-import { ModalSave } from "../../../../../../../components/notificationsModal/saveModal";
 import { ModalWarn } from "../../../../../../../components/notificationsModal/warningModal";
 
+interface ChatRulesProps {
+    showError: (message: string) => void;
+    showSave: (message: string) => void;
+}
 
-export function ChatRules() {
+export function ChatRules({
+    showError,
+    showSave
+}: ChatRulesProps) {
     const [rules, setRules] = useState<AntiChatSpamRule[]>([]);
     const [showRuleCreator, setShowRuleCreator] = useState(false);
     const [editingIndex, setEditingIndex] = useState<number | null>(null);
-
-    const [errorMessage, setErrorMessage] = useState<string | null>(null);
-    const closeError = () => setErrorMessage(null);
-    const [saveMessage, setSaveMessage] = useState<string | null>(null);
-    const closeSave = () => setSaveMessage(null);
     const [confirmDelete, setConfirmDelete] = useState<{
         index: number;
         ruleName: string;
@@ -34,26 +35,48 @@ export function ChatRules() {
     };
 
     const saveRule = (rule: AntiChatSpamRule) => {
+
         if (editingIndex === null) {
+
             setRules([...rules, rule]);
+
         } else {
+
             const updated = [...rules];
+
             updated[editingIndex] = rule;
+
             setRules(updated);
+
         }
+
 
         setShowRuleCreator(false);
 
+
         void saveAntiChatSpamRule(rule)
+
             .then(() => {
-                setSaveMessage(
+
+                showSave(
                     `Rule "${rule.ruleName}" was saved successfully.`
                 );
+
             })
-            .catch((e) => {
-                console.error("Failed to save rule:", e);
-                setErrorMessage("Failed to save rule.");
+
+            .catch((error) => {
+
+                console.error(
+                    "Failed to save rule:",
+                    error
+                );
+
+                showError(
+                    "Failed to save rule."
+                );
+
             });
+
     };
 
     useEffect(() => {
@@ -139,20 +162,7 @@ export function ChatRules() {
                 />
             )}
 
-
-            {errorMessage && (
-                <ModalError message={errorMessage} onClose={closeError} />
-            )}
-
-            {saveMessage && (
-                <ModalSave
-                    title="Rule Saved"
-                    message={saveMessage}
-                    onClose={closeSave}
-                />
-            )}
-
-            {confirmDelete && (
+            {confirmDelete && createPortal(
                 <ModalWarn
                     title="Delete Rule"
                     message={`Are you sure you want to delete "${confirmDelete.ruleName}"?`}
@@ -173,21 +183,23 @@ export function ChatRules() {
                                 const initialRules = await loadAntiChatSpamRules();
                                 setRules(initialRules);
 
-                                setSaveMessage("Rule deleted successfully.");
+                                showSave("Rule deleted successfully.");
 
                             } catch (err) {
                                 console.error("Failed to delete rule:", err);
-                                setErrorMessage("Failed to delete rule.");
+                                showError("Failed to delete rule.");
                             }
 
                             return;
                         }
 
-                        setErrorMessage(
-                            "There was an issue deleting this rule. Locate it in users/youruser/appdata/roaming/electron/rules and manually remove it."
+                        showError(
+                            "There was an issue deleting this rule. " +
+                            "The rule could not be removed automatically."
                         );
                     }}
-                />
+                />,
+                document.body
             )}
 
 

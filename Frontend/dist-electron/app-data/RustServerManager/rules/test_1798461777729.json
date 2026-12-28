@@ -6,5 +6,6 @@
   "SameMessageMoreThan": "5",
   "MaxViolationsBeforeAction": "5",
   "Action": "Warn",
-  "Message": "test"
+  "Message": "test",
+  "fileName": "test_1795684874005.json"
 }

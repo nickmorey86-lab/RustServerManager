@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+
 import type { AdminUser } from "./adminType";
+
 import { ModalError } from "../../../../../components/notificationsModal/errorModal";
+
+
+// -------------------------------------------------------
+// PROPS
+// -------------------------------------------------------
 
 interface EditAdminModalProps {
     initialUser: AdminUser | null;
@@ -9,105 +16,164 @@ interface EditAdminModalProps {
     onClose: () => void;
 }
 
+
+// -------------------------------------------------------
+// DEFAULT ADMINISTRATOR
+// -------------------------------------------------------
+
 const createEmptyAdmin = (): AdminUser => ({
     id: crypto.randomUUID(),
     steamID: "",
     username: "",
     role: "moderator",
-    reason: "",
+    reason: ""
 });
+
+
+// -------------------------------------------------------
+// ADMINISTRATOR MODAL
+// -------------------------------------------------------
 
 export function EditAdminModal({
     initialUser,
     onSave,
-    onClose,
+    onClose
 }: EditAdminModalProps) {
 
-    const [admin, setAdmin] = useState<AdminUser>(() => initialUser ?? createEmptyAdmin());
+    const [admin, setAdmin] = useState<AdminUser>(
+        () => initialUser ?? createEmptyAdmin()
+    );
 
-    const [validationError, setValidationError] = useState<string | null>(null);
+    const [validationError, setValidationError] =
+        useState<string | null>(null);
+
+
+    // ---------------------------------------------------
+    // LOAD SELECTED ADMINISTRATOR
+    // ---------------------------------------------------
 
     useEffect(() => {
 
-        setAdmin(
-            initialUser ?? createEmptyAdmin()
-        );
+        setAdmin(initialUser ?? createEmptyAdmin());
+        setValidationError(null);
 
     }, [initialUser]);
 
-    const update = (updates: Partial<AdminUser>) => {
 
-        setAdmin((current) => ({
+    // ---------------------------------------------------
+    // UPDATE FIELDS
+    // ---------------------------------------------------
+
+    const update = (changes: Partial<AdminUser>) => {
+
+        setAdmin(current => ({
             ...current,
-            ...updates,
+            ...changes
         }));
 
     };
+
+
+    // ---------------------------------------------------
+    // VALIDATION
+    // ---------------------------------------------------
 
     const validateAdmin = (): string | null => {
 
         const steamID = admin.steamID.trim();
         const username = admin.username.trim();
+
         const missing: string[] = [];
 
-        if (!steamID) { missing.push("Steam ID"); }
-        if (!username) { missing.push("Username"); }
+        if (!steamID) missing.push("Steam ID");
+        if (!username) missing.push("Username");
+
         if (missing.length > 0) {
             return (
-                "Cannot save admin. Missing required fields:\n- " +
+                "Cannot save administrator. Missing required fields:\n- " +
                 missing.join("\n- ")
             );
         }
 
         if (!/^\d{17}$/.test(steamID)) {
             return "Steam ID must contain exactly 17 digits.";
-
         }
 
         return null;
-
     };
+
+
+    // ---------------------------------------------------
+    // SAVE
+    // ---------------------------------------------------
 
     const handleSave = () => {
 
         const error = validateAdmin();
+
         if (error) {
             setValidationError(error);
             return;
         }
 
-        const updatedAdmin: AdminUser = {
+        onSave({
             ...admin,
             steamID: admin.steamID.trim(),
             username: admin.username.trim(),
-            reason: admin.reason.trim(),
-        };
-        onSave(updatedAdmin);
+            reason: admin.reason.trim()
+        });
 
     };
 
+
+    // ---------------------------------------------------
+    // MODAL
+    // ---------------------------------------------------
+
     return createPortal(
 
-        <div className="rsm-overlay">
-            {validationError && (
-                <ModalError
-                    message={validationError}
-                    onClose={() => setValidationError(null)}
-                    zIndex={10001}
-                />
-            )}
+        <div className="rsm-modal-backdrop">
 
-            <div className="adminwhitelist-settings">
+            <div className="rsm-functional-modal">
+
+                {/* HEADER */}
+
                 <section className="rsm-section">
-                    <div className="rsm-section-header">
-                        {initialUser ? "Edit Admin" : "Add Admin"}
+
+                    <div className="rsm-modal-header">
+
+                        <h3>
+                            {initialUser
+                                ? "Edit Administrator"
+                                : "Add Administrator"}
+                        </h3>
+
+                        <button
+                            type="button"
+                            className="btn btn-del"
+                            onClick={onClose}
+                            aria-label="Close administrator editor"
+                        >
+                            ✕
+                        </button>
+
                     </div>
 
-                    <div className="adminwhitelist-grid">
+                </section>
+
+
+                {/* ADMINISTRATOR DETAILS */}
+
+                <section className="rsm-section">
+
+                    <div className="rsm-section-grid">
+
+                        {/* ROLE */}
+
                         <div className="rsm-field">
 
                             <label htmlFor="admin-role">
-                                Role
+                                Administrator Role
                             </label>
 
                             <select
@@ -130,38 +196,57 @@ export function EditAdminModal({
 
                         </div>
 
+
+                        {/* STEAM ID */}
+
                         <div className="rsm-field">
-                            <label>Steam ID</label>
-                            <div className="rsm-field">
-                                <input
-                                    id="admin-steam-id"
-                                    type="text"
-                                    inputMode="numeric"
-                                    maxLength={17}
-                                    value={admin.steamID}
-                                    onChange={(e) =>
-                                        update({
-                                            steamID: e.target.value
-                                        })
-                                    }
-                                />
-                            </div>
 
-                            <label>Username</label>
-                            <div className="rsm-field">
-                                <input
-                                    id="admin-username"
-                                    type="text"
-                                    value={admin.username}
-                                    onChange={(e) =>
-                                        update({
-                                            username: e.target.value
-                                        })
-                                    }
-                                />
+                            <label htmlFor="admin-steam-id">
+                                Steam ID
+                            </label>
 
-                            </div>
+                            <input
+                                id="admin-steam-id"
+                                type="text"
+                                inputMode="numeric"
+                                maxLength={17}
+                                value={admin.steamID}
+                                onChange={(event) =>
+                                    update({
+                                        steamID: event.target.value
+                                    })
+                                }
+                                placeholder="Enter SteamID64"
+                            />
+
                         </div>
+
+
+                        {/* USERNAME */}
+
+                        <div className="rsm-field">
+
+                            <label htmlFor="admin-username">
+                                Username
+                            </label>
+
+                            <input
+                                id="admin-username"
+                                type="text"
+                                value={admin.username}
+                                onChange={(event) =>
+                                    update({
+                                        username: event.target.value
+                                    })
+                                }
+                                placeholder="Enter administrator username"
+                            />
+
+                        </div>
+
+
+                        {/* REASON */}
+
                         <div className="rsm-field">
 
                             <label htmlFor="admin-reason">
@@ -172,37 +257,53 @@ export function EditAdminModal({
                                 id="admin-reason"
                                 type="text"
                                 value={admin.reason}
-                                placeholder="e.g. Server Owner"
                                 onChange={(event) =>
                                     update({
                                         reason: event.target.value
                                     })
                                 }
+                                placeholder="e.g. Server Owner"
                             />
 
                         </div>
+
                     </div>
+
                 </section>
 
+
+                {/* FOOTER */}
+
                 <div className="rsm-footer">
-                    <button
-                        className="btn btn-primary"
-                        type="button"
-                        onClick={handleSave}
-                    >
-                        Save Admin
-                    </button>
 
                     <button
-                        className="btn btn-secondary"
                         type="button"
-                        onClick={onClose}
+                        className="btn btn-primary"
+                        onClick={handleSave}
                     >
-                        Cancel
+                        Save Administrator
                     </button>
+
                 </div>
+
             </div>
+
+
+            {/* VALIDATION ERROR */}
+
+            {validationError && (
+
+                <ModalError
+                    message={validationError}
+                    onClose={() => setValidationError(null)}
+                    zIndex={10001}
+                />
+
+            )}
+
         </div>,
+
         document.body
+
     );
 }

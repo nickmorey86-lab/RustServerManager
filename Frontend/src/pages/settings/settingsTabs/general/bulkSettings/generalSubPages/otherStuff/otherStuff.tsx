@@ -1,4 +1,3 @@
-import "./otherStuff.css"
 import {
     loadOtherStuff,
     saveOtherStuff
@@ -56,13 +55,39 @@ export function OtherStuff({
     const handleSave = () => {
         const missing: string[] = [];
 
-        if (settings.enableHP) {
-            if (!settings.pingMax) missing.push("Ping limit");
-            if (!settings.warnNo) missing.push("Amoun of warnings before kick");
+        // -------------------------------------------------------
+        // HIGH PING VALIDATION
+        // -------------------------------------------------------
 
-            if (settings.invalCharName) {
-                if (!settings.invalNameReas.trim()) missing.push("Reason for kick");
+        if (settings.enableHP) {
+
+            if (
+                !Number.isFinite(settings.pingMax) ||
+                settings.pingMax <= 0
+            ) {
+                missing.push("Ping limit");
             }
+
+            if (
+                !Number.isFinite(settings.warnNo) ||
+                settings.warnNo <= 0
+            ) {
+                missing.push("Warnings before kick");
+            }
+
+        }
+
+
+        // -------------------------------------------------------
+        // PLAYER NAME VALIDATION
+        // -------------------------------------------------------
+
+        if (
+            settings.invalCharName &&
+            !settings.invalNameReas.trim()
+        ) {
+
+            missing.push("Invalid player name kick reason");
 
         }
 
@@ -97,155 +122,322 @@ export function OtherStuff({
     };
 
     return (
+
         <div className="rsm-settings">
-            <section className="rsm-section">
-                <div className="rsm-section-header">
-                    Players with high ping warning/kick
-                </div>
 
-                <div className="rsm-section-grid">
-                    <div className="rsm-field">
-                        <div className="rsm-inline">
-                            <input
-                                type="checkbox"
-                                checked={settings.enableHP}
-                                onChange={(e) => update({ enableHP: e.target.checked })} />
-                            <label>Enable</label>
-                        </div>
 
-                        {settings.enableHP && (
-                            <div className="rsm-field">
-                                <div className="rsm-inline">
-                                    <input
-                                        type="checkbox"
-                                        checked={settings.chatWarn}
-                                        onChange={(e) => update({ chatWarn: e.target.checked })} />
-                                    <label>Show ping warning in chat</label>
-                                </div>
-                            </div>
-                        )}
-                        {settings.enableHP && (
-                            <div className="rsm-inline">
-                                <label>Ping limit</label>
-                                <div className="rsm-inline-num">
-                                    <input
-                                        type="number"
-                                        value={settings.pingMax}
-                                        onChange={(e) => update({ pingMax: Number(e.target.value) })} />
-                                </div>
-                            </div>
-                        )}
-                        {settings.enableHP && (
-                            <div className="rsm-inline">
-                                <label>Amount of warnings before kick</label>
-                                <div className="rsm-inline-num">
-                                    <input
-                                        type="number"
-                                        value={settings.warnNo}
-                                        onChange={(e) => update({ warnNo: Number(e.target.value) })} />
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                    {settings.enableHP && (
-                        <div className="rsm-field">
-                            <div className="rsm-inline">
-                                <label>Auto kick players with an invalid character in their name.</label>
-                                <input
-                                    type="checkbox"
-                                    checked={settings.invalCharName}
-                                    onChange={(e) => update({ invalCharName: e.target.checked })} />
-                            </div>
-                            {settings.invalCharName && (
-
-                                <div className="rsm-field">
-                                    <label> Reason for kick:</label>
-                                </div>
-                            )}
-                            {settings.invalCharName && (
-                                <div className="rsm-field">
-                                    <input
-                                        type="text"
-                                        value={settings.invalNameReas}
-                                        onChange={(e) => update({ invalNameReas: e.target.value })} />
-                                </div>
-                            )}
-                        </div>
-                    )}
-                </div>
-            </section>
+            {/* -----------------------------------------
+                HIGH PING PROTECTION
+            ----------------------------------------- */}
 
             <section className="rsm-section">
+
                 <div className="rsm-section-header">
-                    Chat settings
+                    High Ping Protection
                 </div>
+
 
                 <div className="rsm-field">
-                    <div className="rsm-section-subtitle">Chat regex</div>
 
-                    <label>Use this to set regex ONLY if you know what you're doing</label>
+                    <label className="rsm-checkbox-row">
+
+                        <input
+                            type="checkbox"
+                            checked={settings.enableHP}
+                            onChange={(e) =>
+                                update({
+                                    enableHP: e.target.checked
+                                })
+                            }
+                        />
+
+                        Enable high-ping monitoring
+
+                    </label>
+
+                </div>
+
+
+                {settings.enableHP && (
+
+                    <div className="rsm-setting-stack">
+
+
+                        {/* CHAT WARNING */}
+
+                        <div className="rsm-field">
+
+                            <label className="rsm-checkbox-row">
+
+                                <input
+                                    type="checkbox"
+                                    checked={settings.chatWarn}
+                                    onChange={(e) =>
+                                        update({
+                                            chatWarn: e.target.checked
+                                        })
+                                    }
+                                />
+
+                                Show high-ping warnings in chat
+
+                            </label>
+
+                        </div>
+
+
+                        {/* PING LIMIT AND WARNINGS */}
+
+                        <div className="rsm-section-grid">
+
+
+                            <div className="rsm-field">
+
+                                <label>Ping Limit (ms)</label>
+
+                                <input
+                                    type="number"
+                                    className="rsm-number-input"
+                                    min={1}
+                                    step={1}
+                                    value={settings.pingMax}
+                                    onChange={(e) =>
+                                        update({
+                                            pingMax: Number(e.target.value)
+                                        })
+                                    }
+                                />
+
+                            </div>
+
+
+                            <div className="rsm-field">
+
+                                <label>Warnings Before Kick</label>
+
+                                <input
+                                    type="number"
+                                    className="rsm-number-input"
+                                    min={1}
+                                    step={1}
+                                    value={settings.warnNo}
+                                    onChange={(e) =>
+                                        update({
+                                            warnNo: Number(e.target.value)
+                                        })
+                                    }
+                                />
+
+                            </div>
+
+
+                        </div>
+
+                    </div>
+
+                )}
+
+            </section>
+
+
+            {/* -----------------------------------------
+                PLAYER NAME VALIDATION
+            ----------------------------------------- */}
+
+            <section className="rsm-section">
+
+                <div className="rsm-section-header">
+                    Player Name Validation
+                </div>
+
+
+                <div className="rsm-field">
+
+                    <label className="rsm-checkbox-row">
+
+                        <input
+                            type="checkbox"
+                            checked={settings.invalCharName}
+                            onChange={(e) =>
+                                update({
+                                    invalCharName: e.target.checked
+                                })
+                            }
+                        />
+
+                        Kick players with invalid characters in their names
+
+                    </label>
+
+                </div>
+
+
+                {settings.invalCharName && (
+
                     <div className="rsm-field">
+
+                        <label>Kick Reason</label>
+
+                        <input
+                            type="text"
+                            value={settings.invalNameReas}
+                            onChange={(e) =>
+                                update({
+                                    invalNameReas: e.target.value
+                                })
+                            }
+                            placeholder="Reason shown when the player is kicked"
+                        />
+
+                    </div>
+
+                )}
+
+            </section>
+
+
+            {/* -----------------------------------------
+                CHAT SETTINGS
+            ----------------------------------------- */}
+
+            <section className="rsm-section">
+
+                <div className="rsm-section-header">
+                    Chat Settings
+                </div>
+
+
+                <div className="rsm-setting-stack">
+
+
+                    {/* CHAT REGEX */}
+
+                    <div className="rsm-field">
+
+                        <label>Chat Regex</label>
+
                         <textarea
                             className="rsm-textarea"
                             value={settings.chatRegEx}
-                            onChange={(e) => update({ chatRegEx: e.target.value })}
+                            onChange={(e) =>
+                                update({
+                                    chatRegEx: e.target.value
+                                })
+                            }
                         />
+
+                        <div className="rsm-help-text">
+                            Advanced setting. Only modify this expression
+                            if you understand Rust chat log formatting.
+                        </div>
+
                     </div>
 
-                    <label>Better chat regex</label>
+
+                    {/* BETTER CHAT REGEX */}
+
                     <div className="rsm-field">
+
+                        <label>Better Chat Regex</label>
+
                         <textarea
                             className="rsm-textarea"
-
                             value={settings.regExForm?.[0] ?? ""}
-
-                            onChange={(e) => update({ regExForm: [e.target.value] })}
+                            onChange={(e) =>
+                                update({
+                                    regExForm: [e.target.value]
+                                })
+                            }
                         />
+
+                        <div className="rsm-help-text">
+                            Used when processing chat messages generated
+                            through the Better Chat plugin.
+                        </div>
+
                     </div>
+
+
                 </div>
 
             </section>
 
 
+            {/* -----------------------------------------
+                WIPE RESPONSE
+            ----------------------------------------- */}
+
             <section className="rsm-section">
+
                 <div className="rsm-section-header">
-                    Wipe response settings
+                    Wipe Response
                 </div>
+
+
                 <div className="rsm-field">
-                    <div className="rsm-section-subtitle">Auto response to 'when is wipe?'</div>
-                    <div className="rsm-inline">
+
+                    <label className="rsm-checkbox-row">
+
                         <input
                             type="checkbox"
                             checked={settings.whenWipe}
-                            onChange={(e) => update({ whenWipe: e.target.checked })} />
-                        <label>Enable</label>
+                            onChange={(e) =>
+                                update({
+                                    whenWipe: e.target.checked
+                                })
+                            }
+                        />
+
+                        Automatically respond when players ask
+                        "when is wipe?"
+
+                    </label>
+
+                </div>
+
+
+                {settings.whenWipe && (
+
+                    <div className="rsm-field">
+
+                        <label>Response Message</label>
+
+                        <input
+                            type="text"
+                            value={settings.wipeInfo}
+                            onChange={(e) =>
+                                update({
+                                    wipeInfo: e.target.value
+                                })
+                            }
+                            placeholder="Enter the message sent to players"
+                        />
 
                     </div>
 
-                    {settings.whenWipe && (
-                        <div className="rsm-field">
-                            <label>response:</label>
-                        </div>
-                    )}
-                    {settings.whenWipe && (
-                        <div className="rsm-field">
-                            <input
-                                type="text"
-                                value={settings.wipeInfo}
-                                onChange={(e) => update({ wipeInfo: e.target.value })} />
-                        </div>
-                    )}
-                </div>
+                )}
+
             </section>
 
+
+            {/* -----------------------------------------
+                SAVE SETTINGS
+            ----------------------------------------- */}
 
             <section className="rsm-footer">
-                <div className="rsm-inline">
-                    <button className="btn btn-primary" onClick={handleSave}>
-                        Save
-                    </button>
-                </div>
+
+                <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handleSave}
+                >
+                    Save Settings
+                </button>
+
             </section>
+
+
         </div>
+
     );
 }

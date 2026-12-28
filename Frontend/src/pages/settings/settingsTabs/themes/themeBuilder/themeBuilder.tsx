@@ -396,10 +396,29 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
   }, [gradientStart, gradientEnd]);
 
   return createPortal(
-    <div className="rsm-overlay">
-      <div className="theme-builder-container">
+    <div className="rsm-modal-backdrop">
+
+      <div className="rsm-functional-modal rsm-functional-modal-large rsm-functional-modal-tall">
+
         <section className="rsm-section">
-          <div className="rsm-section-header">{initial ? "Edit Theme" : "Create Theme"}</div>
+
+          <div className="rsm-modal-header">
+
+            <h3>
+              {initial ? "Edit Theme" : "Create Theme"}
+            </h3>
+
+            <button
+              type="button"
+              className="btn btn-del"
+              onClick={onClose}
+              aria-label="Close theme builder"
+            >
+              ✕
+            </button>
+
+          </div>
+
         </section>
 
         <section className="rsm-section">
@@ -425,357 +444,361 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
         </section>
 
         <section className="rsm-section">
-          <div className="theme-box">
-            <div className="rsm-section-header">Logo</div>
 
-            <div className="source-options">
-              <label>
-                <input
-                  type="radio"
-                  checked={logoSource === "builtin"}
-                  onChange={() => setLogoSource("builtin")}
-                />
-                Built‑in
-              </label>
-
-              <label>
-                <input
-                  type="radio"
-                  checked={logoSource === "upload"}
-                  onChange={() => setLogoSource("upload")}
-                />
-                Upload File
-              </label>
-
-              <label>
-                <input
-                  type="radio"
-                  checked={logoSource === "url"}
-                  onChange={() => setLogoSource("url")}
-                />
-                URL
-              </label>
-            </div>
-
-            <div className="background-divider"></div>
-
-            {logoSource === "builtin" && (
-              <label className="rsm-field">
-                Select Built‑in Logo
-                <select
-                  value={logo}
-                  onChange={e => setLogo(e.target.value)}
-                >
-                  <option value="">Select Logo</option>
-                  <option value="rust-logo.png">Rust Logo</option>
-                  <option value="midnight-logo.png">Midnight Logo</option>
-                  <option value="slate-logo.png">Slate Logo</option>
-                </select>
-              </label>
-            )}
-
-            {logoSource === "upload" && (
-              <label className="rsm-field">
-                Upload Logo File
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={e =>
-                    setLogoFile(e.currentTarget.files?.[0] || null)
-                  }
-                />
-              </label>
-
-            )}
-            {logoSource === "upload" && initial?.logoOriginal && (
-              <div className="current-asset">
-                Current logo: <span>{initial.logoOriginal}</span>
-              </div>
-            )}
-
-            {logoSource === "url" && (
-
-              <label className="rsm-field">
-                Logo URL
-                <input
-
-                  type="text"
-                  placeholder="https://example.com/logo.svg"
-                  value={logoUrl}
-                  onChange={e => setLogoUrl(e.target.value)}
-                />
-              </label>
-            )}
+          <div className="rsm-section-header">
+            Logo
           </div>
+
+          <div className="source-options">
+            <label>
+              <input
+                type="radio"
+                checked={logoSource === "builtin"}
+                onChange={() => setLogoSource("builtin")}
+              />
+              Built‑in
+            </label>
+
+            <label>
+              <input
+                type="radio"
+                checked={logoSource === "upload"}
+                onChange={() => setLogoSource("upload")}
+              />
+              Upload File
+            </label>
+
+            <label>
+              <input
+                type="radio"
+                checked={logoSource === "url"}
+                onChange={() => setLogoSource("url")}
+              />
+              URL
+            </label>
+          </div>
+
+          <div className="background-divider"></div>
+
+          {logoSource === "builtin" && (
+            <label className="rsm-field">
+              Select Built‑in Logo
+              <select
+                value={logo}
+                onChange={e => setLogo(e.target.value)}
+              >
+                <option value="">Select Logo</option>
+                <option value="rust-logo.png">Rust Logo</option>
+                <option value="midnight-logo.png">Midnight Logo</option>
+                <option value="slate-logo.png">Slate Logo</option>
+              </select>
+            </label>
+          )}
+
+          {logoSource === "upload" && (
+            <label className="rsm-field">
+              Upload Logo File
+              <input
+                type="file"
+                accept="image/*"
+                onChange={e =>
+                  setLogoFile(e.currentTarget.files?.[0] || null)
+                }
+              />
+            </label>
+
+          )}
+          {logoSource === "upload" && initial?.logoOriginal && (
+            <div className="current-asset">
+              Current logo: <span>{initial.logoOriginal}</span>
+            </div>
+          )}
+
+          {logoSource === "url" && (
+
+            <label className="rsm-field">
+              Logo URL
+              <input
+
+                type="text"
+                placeholder="https://example.com/logo.svg"
+                value={logoUrl}
+                onChange={e => setLogoUrl(e.target.value)}
+              />
+            </label>
+          )}
+
         </section>
 
         <section className="rsm-section">
-          <div className="theme-box">
-            <div className="rsm-section-header">Icon Pack</div>
 
-            <div className="source-options">
-              <label>
+          <div className="rsm-section-header">
+            Icon Pack
+          </div>
+
+          <div className="source-options">
+            <label>
+              <input
+                type="radio"
+                checked={iconSource === "builtin"}
+                onChange={() => setIconSource("builtin")}
+              />
+              Built‑in
+            </label>
+
+            <label>
+              <input
+                type="radio"
+                checked={iconSource === "upload"}
+                onChange={() => setIconSource("upload")}
+              />
+              Upload Files
+            </label>
+
+            {iconSource === "upload" && (
+              <div className="theme-icon-upload">
                 <input
-                  type="radio"
-                  checked={iconSource === "builtin"}
-                  onChange={() => setIconSource("builtin")}
+                  type="file"
+                  multiple
+                  onChange={handleIconFolderUpload}
+                  {...({
+                    webkitdirectory: "true",
+                    directory: "true"
+                  } as DirectoryInputProps)}
                 />
-                Built‑in
-              </label>
 
-              <label>
-                <input
-                  type="radio"
-                  checked={iconSource === "upload"}
-                  onChange={() => setIconSource("upload")}
-                />
-                Upload Files
-              </label>
+                <div className="theme-icon-upload-hint">
+                  Your icon pack must contain the following files:
+                  <ul>
+                    {REQUIRED_ICON_FILES.map(name => (
+                      <li key={name}>{name}</li>
+                    ))}
+                    <li><strong>Recommended:</strong> 64×64 PNG, transparent background.</li>
+                    <li> Supported formats: PNG, SVG, ICO, JPEG, JPG, GIF</li>
+                  </ul>
+                </div>
 
-              {iconSource === "upload" && (
-                <div className="theme-icon-upload">
-                  <input
-                    type="file"
-                    multiple
-                    onChange={handleIconFolderUpload}
-                    {...({
-                      webkitdirectory: "true",
-                      directory: "true"
-                    } as DirectoryInputProps)}
-                  />
-
-                  <div className="theme-icon-upload-hint">
-                    Your icon pack must contain the following files:
-                    <ul>
-                      {REQUIRED_ICON_FILES.map(name => (
-                        <li key={name}>{name}</li>
-                      ))}
-                      <li><strong>Recommended:</strong> 64×64 PNG, transparent background.</li>
-                      <li> Supported formats: PNG, SVG, ICO, JPEG, JPG, GIF</li>
-                    </ul>
+                {iconSource === "upload" && initial?.uploadedIconNames && (
+                  <div className="current-asset">
+                    Current icons: <span>{initial.uploadedIconNames.join(", ")}</span>
                   </div>
-
-                  {iconSource === "upload" && initial?.uploadedIconNames && (
-                    <div className="current-asset">
-                      Current icons: <span>{initial.uploadedIconNames.join(", ")}</span>
-                    </div>
-                  )}
+                )}
 
 
 
-                  {iconFiles.length > 0 && (
-                    <div className="theme-icon-upload-summary">
-                      Selected {iconFiles.length} files.
-                    </div>
-                  )}
+                {iconFiles.length > 0 && (
+                  <div className="theme-icon-upload-summary">
+                    Selected {iconFiles.length} files.
+                  </div>
+                )}
+              </div>
+            )}
+
+            <label>
+              <input
+                type="radio"
+                checked={iconSource === "url"}
+                onChange={() => setIconSource("url")}
+              />
+              URL Base
+            </label>
+          </div>
+
+
+          <div className="background-divider"></div>
+
+          {iconSource === "builtin" && (
+            <label className="rsm-field">
+              Select Built‑in Pack
+              <select
+                value={iconPack}
+                onChange={e => {
+                  const pack = e.target.value;
+                  setIconPack(pack);
+
+                  if (!pack) return;
+
+                  const newIcons = {
+                    dashboard: `/icons/${pack}/dashboard.png`,
+                    servers: `/icons/${pack}/servers.png`,
+                    players: `/icons/${pack}/players.png`,
+                    carbon: `/icons/${pack}/carbon.png`,
+                    oxide: `/icons/${pack}/oxide.png`,
+                    serverinstaller: `/icons/${pack}/serverinstaller.png`,
+                    pluginmanager: `/icons/${pack}/pluginmanager.png`,
+                    console: `/icons/${pack}/console.png`,
+                    settings: `/icons/${pack}/settings.png`
+                  };
+
+                  setTheme(prev => ({
+                    ...prev,
+                    icons: newIcons
+                  }));
+                }}
+              >
+                <option value="">Select icon pack</option>
+                <option value="rust">Rust Icons</option>
+                <option value="midnight">Midnight Icons</option>
+                <option value="slate">Slate Icons</option>
+              </select>
+            </label>
+          )}
+
+
+          {iconSource === "url" && (
+            <div className="theme-three-col">
+              <div className="rsm-field">
+                <label>Dashboard Icon URL</label>
+                <input
+                  type="text"
+                  placeholder="https://example.com/icons/dashboard.png"
+                  value={iconUrls.dashboard}
+                  onChange={e => {
+                    const v = e.target.value.trim();
+                    setIconUrls(prev => ({ ...prev, dashboard: v }));
+                    setTheme(prev => ({ ...prev, icons: { ...prev.icons, dashboard: v } }));
+                    setIconUrlValid(null);
+                  }}
+                />
+              </div>
+
+              <div className="rsm-field">
+                <label className="rsm-field">Server Info Icon URL</label>
+                <input
+                  type="text"
+                  placeholder="https://example.com/icons/servers.png"
+                  value={iconUrls.servers}
+                  onChange={e => {
+                    const v = e.target.value.trim();
+                    setIconUrls(prev => ({ ...prev, servers: v }));
+                    setTheme(prev => ({ ...prev, icons: { ...prev.icons, servers: v } }));
+                    setIconUrlValid(null);
+                  }}
+                />
+              </div>
+
+              <div className="rsm-field">
+                <label>Player Admin Icon URL</label>
+                <input
+                  type="text"
+                  placeholder="https://example.com/icons/players.png"
+                  value={iconUrls.players}
+                  onChange={e => {
+                    const v = e.target.value.trim();
+                    setIconUrls(prev => ({ ...prev, players: v }));
+                    setTheme(prev => ({ ...prev, icons: { ...prev.icons, players: v } }));
+                    setIconUrlValid(null);
+                  }}
+                />
+              </div>
+
+              <div className="rsm-field">
+                <label>Carbon Installer Icon URL</label>
+                <input
+                  type="text"
+                  placeholder="https://example.com/icons/carbon.png"
+                  value={iconUrls.carbon}
+                  onChange={e => {
+                    const v = e.target.value.trim();
+                    setIconUrls(prev => ({ ...prev, carbon: v }));
+                    setTheme(prev => ({ ...prev, icons: { ...prev.icons, carbon: v } }));
+                    setIconUrlValid(null);
+                  }}
+                />
+              </div>
+
+              <div className="rsm-field">
+                <label>Oxide/Umod Installer Icon URL</label>
+                <input
+                  type="text"
+                  placeholder="https://example.com/icons/oxide.png"
+                  value={iconUrls.oxide}
+                  onChange={e => {
+                    const v = e.target.value.trim();
+                    setIconUrls(prev => ({ ...prev, oxide: v }));
+                    setTheme(prev => ({ ...prev, icons: { ...prev.icons, oxide: v } }));
+                    setIconUrlValid(null);
+                  }}
+                />
+              </div>
+
+              <div className="rsm-field">
+                <label>Server Installer Icon URL</label>
+                <input
+                  type="text"
+                  placeholder="https://example.com/icons/serverinstaller.png"
+                  value={iconUrls.serverinstaller}
+                  onChange={e => {
+                    const v = e.target.value.trim();
+                    setIconUrls(prev => ({ ...prev, serverinstaller: v }));
+                    setTheme(prev => ({ ...prev, icons: { ...prev.icons, serverinstaller: v } }));
+                    setIconUrlValid(null);
+                  }}
+                />
+              </div>
+
+              <div className="rsm-field">
+                <label>Plugin Manager Icon URL</label>
+                <input
+                  type="text"
+                  placeholder="https://example.com/icons/pluginmanager.png"
+                  value={iconUrls.pluginmanager}
+                  onChange={e => {
+                    const v = e.target.value.trim();
+                    setIconUrls(prev => ({ ...prev, pluginmanager: v }));
+                    setTheme(prev => ({ ...prev, icons: { ...prev.icons, pluginmanager: v } }));
+                    setIconUrlValid(null);
+                  }}
+                />
+              </div>
+
+              <div className="rsm-field">
+                <label>Console Icon URL</label>
+                <input
+                  type="text"
+                  placeholder="https://example.com/icons/console.png"
+                  value={iconUrls.console}
+                  onChange={e => {
+                    const v = e.target.value.trim();
+                    setIconUrls(prev => ({ ...prev, console: v }));
+                    setTheme(prev => ({ ...prev, icons: { ...prev.icons, console: v } }));
+                    setIconUrlValid(null);
+                  }}
+                />
+              </div>
+
+              <div className="rsm-field">
+                <label>Settings Icon URL</label>
+                <input
+                  type="text"
+                  placeholder="https://example.com/icons/settings.png"
+                  value={iconUrls.settings}
+                  onChange={e => {
+                    const v = e.target.value.trim();
+                    setIconUrls(prev => ({ ...prev, settings: v }));
+                    setTheme(prev => ({ ...prev, icons: { ...prev.icons, settings: v } }));
+                    setIconUrlValid(null);
+                  }}
+                />
+              </div>
+
+              {iconUrlValid === false && (
+                <div className="validation-error">
+                  Could not find the following icon files / URLs: {iconUrlMissing.join(", ")}
                 </div>
               )}
 
-              <label>
-                <input
-                  type="radio"
-                  checked={iconSource === "url"}
-                  onChange={() => setIconSource("url")}
-                />
-                URL Base
-              </label>
+              {iconUrlValid === true && (
+                <div className="validation-success">Icon pack OK</div>
+              )}
             </div>
+          )}
 
-
-            <div className="background-divider"></div>
-
-            {iconSource === "builtin" && (
-              <label className="rsm-field">
-                Select Built‑in Pack
-                <select
-                  value={iconPack}
-                  onChange={e => {
-                    const pack = e.target.value;
-                    setIconPack(pack);
-
-                    if (!pack) return;
-
-                    const newIcons = {
-                      dashboard: `/icons/${pack}/dashboard.png`,
-                      servers: `/icons/${pack}/servers.png`,
-                      players: `/icons/${pack}/players.png`,
-                      carbon: `/icons/${pack}/carbon.png`,
-                      oxide: `/icons/${pack}/oxide.png`,
-                      serverinstaller: `/icons/${pack}/serverinstaller.png`,
-                      pluginmanager: `/icons/${pack}/pluginmanager.png`,
-                      console: `/icons/${pack}/console.png`,
-                      settings: `/icons/${pack}/settings.png`
-                    };
-
-                    setTheme(prev => ({
-                      ...prev,
-                      icons: newIcons
-                    }));
-                  }}
-                >
-                  <option value="">Select icon pack</option>
-                  <option value="rust">Rust Icons</option>
-                  <option value="midnight">Midnight Icons</option>
-                  <option value="slate">Slate Icons</option>
-                </select>
-              </label>
-            )}
-
-
-            {iconSource === "url" && (
-              <div className="theme-three-col">
-                <div className="rsm-field">
-                  <label>Dashboard Icon URL</label>
-                  <input
-                    type="text"
-                    placeholder="https://example.com/icons/dashboard.png"
-                    value={iconUrls.dashboard}
-                    onChange={e => {
-                      const v = e.target.value.trim();
-                      setIconUrls(prev => ({ ...prev, dashboard: v }));
-                      setTheme(prev => ({ ...prev, icons: { ...prev.icons, dashboard: v } }));
-                      setIconUrlValid(null);
-                    }}
-                  />
-                </div>
-
-                <div className="rsm-field">
-                  <label className="rsm-field">Server Info Icon URL</label>
-                  <input
-                    type="text"
-                    placeholder="https://example.com/icons/servers.png"
-                    value={iconUrls.servers}
-                    onChange={e => {
-                      const v = e.target.value.trim();
-                      setIconUrls(prev => ({ ...prev, servers: v }));
-                      setTheme(prev => ({ ...prev, icons: { ...prev.icons, servers: v } }));
-                      setIconUrlValid(null);
-                    }}
-                  />
-                </div>
-
-                <div className="rsm-field">
-                  <label>Player Admin Icon URL</label>
-                  <input
-                    type="text"
-                    placeholder="https://example.com/icons/players.png"
-                    value={iconUrls.players}
-                    onChange={e => {
-                      const v = e.target.value.trim();
-                      setIconUrls(prev => ({ ...prev, players: v }));
-                      setTheme(prev => ({ ...prev, icons: { ...prev.icons, players: v } }));
-                      setIconUrlValid(null);
-                    }}
-                  />
-                </div>
-
-                <div className="rsm-field">
-                  <label>Carbon Installer Icon URL</label>
-                  <input
-                    type="text"
-                    placeholder="https://example.com/icons/carbon.png"
-                    value={iconUrls.carbon}
-                    onChange={e => {
-                      const v = e.target.value.trim();
-                      setIconUrls(prev => ({ ...prev, carbon: v }));
-                      setTheme(prev => ({ ...prev, icons: { ...prev.icons, carbon: v } }));
-                      setIconUrlValid(null);
-                    }}
-                  />
-                </div>
-
-                <div className="rsm-field">
-                  <label>Oxide/Umod Installer Icon URL</label>
-                  <input
-                    type="text"
-                    placeholder="https://example.com/icons/oxide.png"
-                    value={iconUrls.oxide}
-                    onChange={e => {
-                      const v = e.target.value.trim();
-                      setIconUrls(prev => ({ ...prev, oxide: v }));
-                      setTheme(prev => ({ ...prev, icons: { ...prev.icons, oxide: v } }));
-                      setIconUrlValid(null);
-                    }}
-                  />
-                </div>
-
-                <div className="rsm-field">
-                  <label>Server Installer Icon URL</label>
-                  <input
-                    type="text"
-                    placeholder="https://example.com/icons/serverinstaller.png"
-                    value={iconUrls.serverinstaller}
-                    onChange={e => {
-                      const v = e.target.value.trim();
-                      setIconUrls(prev => ({ ...prev, serverinstaller: v }));
-                      setTheme(prev => ({ ...prev, icons: { ...prev.icons, serverinstaller: v } }));
-                      setIconUrlValid(null);
-                    }}
-                  />
-                </div>
-
-                <div className="rsm-field">
-                  <label>Plugin Manager Icon URL</label>
-                  <input
-                    type="text"
-                    placeholder="https://example.com/icons/pluginmanager.png"
-                    value={iconUrls.pluginmanager}
-                    onChange={e => {
-                      const v = e.target.value.trim();
-                      setIconUrls(prev => ({ ...prev, pluginmanager: v }));
-                      setTheme(prev => ({ ...prev, icons: { ...prev.icons, pluginmanager: v } }));
-                      setIconUrlValid(null);
-                    }}
-                  />
-                </div>
-
-                <div className="rsm-field">
-                  <label>Console Icon URL</label>
-                  <input
-                    type="text"
-                    placeholder="https://example.com/icons/console.png"
-                    value={iconUrls.console}
-                    onChange={e => {
-                      const v = e.target.value.trim();
-                      setIconUrls(prev => ({ ...prev, console: v }));
-                      setTheme(prev => ({ ...prev, icons: { ...prev.icons, console: v } }));
-                      setIconUrlValid(null);
-                    }}
-                  />
-                </div>
-
-                <div className="rsm-field">
-                  <label>Settings Icon URL</label>
-                  <input
-                    type="text"
-                    placeholder="https://example.com/icons/settings.png"
-                    value={iconUrls.settings}
-                    onChange={e => {
-                      const v = e.target.value.trim();
-                      setIconUrls(prev => ({ ...prev, settings: v }));
-                      setTheme(prev => ({ ...prev, icons: { ...prev.icons, settings: v } }));
-                      setIconUrlValid(null);
-                    }}
-                  />
-                </div>
-
-                {iconUrlValid === false && (
-                  <div className="validation-error">
-                    Could not find the following icon files / URLs: {iconUrlMissing.join(", ")}
-                  </div>
-                )}
-
-                {iconUrlValid === true && (
-                  <div className="validation-success">Icon pack OK</div>
-                )}
-              </div>
-            )}
-          </div>
         </section>
 
         <section className="rsm-section">
           <div className="theme-box">
-             <div className="rsm-section-header">Fonts</div>
+            <div className="rsm-section-header">Fonts</div>
             <div className="rsm-section-subtitle">Title Font</div>
 
             <div className="source-options">
@@ -975,135 +998,136 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
         </section>
 
         <section className="rsm-section">
-          <div className="theme-section-divider"></div>
 
-          <div className="theme-section-content theme-box">
-            <div className="rsm-section-header">Background</div>
+          <div className="rsm-section-header">
+            Background
+          </div>
 
-            <div className="background-mode">
-              <label>
-                <input
-                  type="radio"
-                  checked={backgroundMode === "solid"}
-                  onChange={() => setBackgroundMode("solid")}
+          <div className="background-mode">
+            <label>
+              <input
+                type="radio"
+                checked={backgroundMode === "solid"}
+                onChange={() => setBackgroundMode("solid")}
+              />
+              Solid background
+            </label>
+
+            <label>
+              <input
+                type="radio"
+                checked={backgroundMode === "gradient"}
+                onChange={() => setBackgroundMode("gradient")}
+              />
+              Gradient background
+            </label>
+          </div>
+
+          <div className="background-divider"></div>
+
+          {backgroundMode === "solid" && (
+            <div className="background-fields">
+              <label className="color-input-wrapper">
+                Background Colour
+
+                <div
+                  className={`color-preview-box cp-${safeHex(
+                    solidBackground
+                  ).replace("#", "")}`}
                 />
-                Solid background
-              </label>
 
-              <label>
                 <input
-                  type="radio"
-                  checked={backgroundMode === "gradient"}
-                  onChange={() => setBackgroundMode("gradient")}
+                  className="color-input-hidden"
+                  type="color"
+                  value={safeHex(solidBackground)}
+                  onChange={e => setSolidBackground(e.target.value)}
                 />
-                Gradient background
               </label>
             </div>
+          )}
 
-            <div className="background-divider"></div>
-
-            {backgroundMode === "solid" && (
+          {backgroundMode === "gradient" && (
+            <>
               <div className="background-fields">
                 <label className="color-input-wrapper">
-                  Background Colour
+                  Gradient Start
 
                   <div
                     className={`color-preview-box cp-${safeHex(
-                      solidBackground
+                      gradientStart
                     ).replace("#", "")}`}
                   />
 
                   <input
                     className="color-input-hidden"
                     type="color"
-                    value={safeHex(solidBackground)}
-                    onChange={e => setSolidBackground(e.target.value)}
+                    value={safeHex(gradientStart)}
+                    onChange={e => setGradientStart(e.target.value)}
+                  />
+                </label>
+
+                <label className="color-input-wrapper">
+                  Gradient End
+
+                  <div
+                    className={`color-preview-box cp-${safeHex(
+                      gradientEnd
+                    ).replace("#", "")}`}
+                  />
+
+                  <input
+                    className="color-input-hidden"
+                    type="color"
+                    value={safeHex(gradientEnd)}
+                    onChange={e => setGradientEnd(e.target.value)}
                   />
                 </label>
               </div>
-            )}
 
-            {backgroundMode === "gradient" && (
-              <>
-                <div className="background-fields">
-                  <label className="color-input-wrapper">
-                    Gradient Start
+              <div className={`theme-gradient-preview`} style={{ display: "block", height: 48 }} />
+            </>
+          )}
 
-                    <div
-                      className={`color-preview-box cp-${safeHex(
-                        gradientStart
-                      ).replace("#", "")}`}
-                    />
-
-                    <input
-                      className="color-input-hidden"
-                      type="color"
-                      value={safeHex(gradientStart)}
-                      onChange={e => setGradientStart(e.target.value)}
-                    />
-                  </label>
-
-                  <label className="color-input-wrapper">
-                    Gradient End
-
-                    <div
-                      className={`color-preview-box cp-${safeHex(
-                        gradientEnd
-                      ).replace("#", "")}`}
-                    />
-
-                    <input
-                      className="color-input-hidden"
-                      type="color"
-                      value={safeHex(gradientEnd)}
-                      onChange={e => setGradientEnd(e.target.value)}
-                    />
-                  </label>
-                </div>
-
-                <div className={`theme-gradient-preview`} style={{ display: "block", height: 48 }} />
-              </>
-            )}
-          </div>
         </section>
-
         <section className="rsm-section">
-          <div className="theme-box">
-            <div className="rsm-section-header">Colour System</div>
-            <div className="theme-three-col">
-              {Object.entries(theme.colors).map(([_colorKey, value]) => {
-                const colorKey =
-                  _colorKey as keyof ThemeDefinition["colors"];
-                const hex = safeHex(value);
-                if (colorKey === "background") return null;
 
-                return (
-                  <label
-                    key={colorKey}
-                    className="color-input-wrapper"
-                  >
-                    {colorKey}
-
-                    <div
-                      className={`color-preview-box cp-${hex.replace(
-                        "#",
-                        ""
-                      )}`}
-                    />
-
-                    <input
-                      className="color-input-hidden"
-                      type="color"
-                      value={hex}
-                      onChange={e =>
-                        updateColor(colorKey, e.target.value)
-                      }
-                    />
-                  </label>
-                );
-              })}
-            </div>
+          <div className="rsm-section-header">
+            Colour System
           </div>
+          <div className="theme-three-col">
+            {Object.entries(theme.colors).map(([_colorKey, value]) => {
+              const colorKey =
+                _colorKey as keyof ThemeDefinition["colors"];
+              const hex = safeHex(value);
+              if (colorKey === "background") return null;
+
+              return (
+                <label
+                  key={colorKey}
+                  className="color-input-wrapper"
+                >
+                  {colorKey}
+
+                  <div
+                    className={`color-preview-box cp-${hex.replace(
+                      "#",
+                      ""
+                    )}`}
+                  />
+
+                  <input
+                    className="color-input-hidden"
+                    type="color"
+                    value={hex}
+                    onChange={e =>
+                      updateColor(colorKey, e.target.value)
+                    }
+                  />
+                </label>
+              );
+            })}
+          </div>
+
 
 
           {validationError && (
@@ -1422,10 +1446,6 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
             className="btn btn-primary"
           >
             Save Theme
-          </button>
-
-          <button onClick={onClose} className="btn btn-secondary">
-            Cancel
           </button>
         </section>
       </div >

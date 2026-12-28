@@ -4,7 +4,7 @@
     "rustMapsKey": "test_edit_2",
     "codeflingKey": "test_edit_2",
     "umodLoggedIn": false,
-    "steamKeyConfigured": false
+    "steamKeyConfigured": true
   },
   "rsmApi": {
     "enabled": true,

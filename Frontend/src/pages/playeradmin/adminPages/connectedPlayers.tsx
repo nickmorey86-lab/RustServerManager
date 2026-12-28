@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import {
     loadConnectedPlayers,
-    loadSteamPlayerInformation,
+    loadSteamPlayersInformation,
     type ConnectedPlayer
 } from "../../../utils/playerAdminAPI";
 
@@ -17,6 +17,12 @@ import {
 // -------------------------------------------------------
 
 const PLAYER_REFRESH_INTERVAL = 5000;
+
+// -------------------------------------------------------
+// STEAM INFORMATION REFRESH INTERVAL
+// -------------------------------------------------------
+
+const STEAM_REFRESH_INTERVAL = 16 * 60 * 1000;
 
 
 // -------------------------------------------------------
@@ -159,86 +165,151 @@ export function ConnectedPlayers() {
 
 
     // -------------------------------------------------------
-    // LOAD STEAM VAC BAN INFORMATION
+    // LOAD AND REFRESH STEAM VAC BAN INFORMATION
     // -------------------------------------------------------
 
     useEffect(() => {
 
         let active = true;
 
-        const loadVacBans = async () => {
+        let requestInProgress = false;
+
+        // ---------------------------------------------------
+        // REFRESH STEAM INFORMATION
+        // ---------------------------------------------------
+
+        const refreshSteamInformation = async () => {
+
+            if (
+                !active ||
+                requestInProgress
+            ) {
+                return;
+            }
+
+            // ------------------------------------------------
+            // HANDLE EMPTY PLAYER LIST
+            // ------------------------------------------------
 
             if (!connectedSteamIDs) {
 
                 setVacBanCounts({});
                 return;
-
             }
 
-            const steamIDs = connectedSteamIDs.split(",");
+            requestInProgress = true;
 
-            // ---------------------------------------------------
-            // RETRIEVE STEAM INFORMATION
-            // ---------------------------------------------------
+            const steamIDs =
+                connectedSteamIDs.split(",");
 
-            const updatedCounts:
-                Record<string, number | null> = {};
+            try {
 
-            // Process sequentially for now to avoid sending
-            // a burst of Steam requests for every connected
-            // player simultaneously.
+                // --------------------------------------------
+                // REQUEST BATCHED STEAM INFORMATION
+                // --------------------------------------------
 
-            for (const steamID of steamIDs) {
+                const result =
+                    await loadSteamPlayersInformation(
+                        steamIDs
+                    );
+
+                if (!active) {
+                    return;
+                }
+                // --------------------------------------------
+                // UPDATE SUCCESSFULLY RETRIEVED VAC COUNTS
+                // --------------------------------------------
+
+                if (result.success) {
+
+                    setVacBanCounts(previous => {
+
+                        const updated:
+                            Record<string, number | null> = {};
+
+                        // Preserve previously retrieved values
+                        // for players still connected.
+
+                        for (const steamID of steamIDs) {
+
+                            updated[steamID] =
+                                previous[steamID] ?? null;
+
+                        }
+
+                        // Replace old values with fresh results.
+
+                        for (const player of result.players) {
+
+                            if (
+                                Object.prototype.hasOwnProperty.call(
+                                    updated,
+                                    player.steamID
+                                )
+                            ) {
+
+                                updated[player.steamID] =
+                                    player.bans.vacBanCount;
+
+                            }
+
+                        }
+
+                        return updated;
+
+                    });
+
+                }
+
+                // On a complete Steam API failure,
+                // retain previously retrieved values.
+
+
+            } catch {
+
+                // Network or IPC failures must not clear
+                // previously retrieved VAC information.
+
+                // The connected-player list continues
+                // refreshing independently.
 
                 if (!active) {
                     return;
                 }
 
-                try {
+            } finally {
 
-                    const result =
-                        await loadSteamPlayerInformation(
-                            steamID
-                        );
-
-                    if (!active) {
-                        return;
-                    }
-
-                    updatedCounts[steamID] =
-                        result.success
-                            ? result.player.bans.vacBanCount
-                            : null;
-
-                } catch {
-
-                    if (!active) {
-                        return;
-                    }
-
-                    updatedCounts[steamID] = null;
-
-                }
-
-            }
-
-            // ---------------------------------------------------
-            // UPDATE DISPLAY
-            // ---------------------------------------------------
-
-            if (active) {
-
-                setVacBanCounts(updatedCounts);
+                requestInProgress = false;
 
             }
 
         };
 
-        void loadVacBans();
+        // ---------------------------------------------------
+        // INITIAL LOAD
+        // ---------------------------------------------------
+
+        void refreshSteamInformation();
+
+        // ---------------------------------------------------
+        // AUTOMATIC STEAM REFRESH
+        // ---------------------------------------------------
+
+        const steamTimer = setInterval(() => {
+
+            void refreshSteamInformation();
+
+        }, STEAM_REFRESH_INTERVAL);
+
+        // ---------------------------------------------------
+        // CLEANUP
+        // ---------------------------------------------------
 
         return () => {
 
             active = false;
+
+            clearInterval(steamTimer);
 
         };
 

@@ -25,11 +25,14 @@ import {
   configureApiServicesStorage,
   loadPublicApiServicesSettings,
   savePublicApiServicesSettings,
+  registerSteamCredentialChangedCallback,
   type SaveApiServicesRequest
 } from "./backend/apiServicesManager";
 import {
   testSteamApiConnection,
-  getSteamPlayerInformation
+  getSteamPlayerInformation,
+  getSteamPlayersInformation,
+  invalidateSteamPlayerCache,
 } from "./backend/steamAPIManager";
 
 
@@ -1011,83 +1014,120 @@ ipcMain.handle(
 // -------------------------------------------------------
 
 ipcMain.handle(
-    "playeradmin:openSteamProfile",
-    async (_event, profileUrl: unknown) => {
+  "playeradmin:openSteamProfile",
+  async (_event, profileUrl: unknown) => {
 
-        try {
+    try {
 
-            // -------------------------------------------
-            // VALIDATE INPUT
-            // -------------------------------------------
+      // -------------------------------------------
+      // VALIDATE INPUT
+      // -------------------------------------------
 
-            if (
-                typeof profileUrl !== "string" ||
-                !profileUrl.trim()
-            ) {
-                throw new Error(
-                    "A valid Steam profile URL is required."
-                );
-            }
+      if (
+        typeof profileUrl !== "string" ||
+        !profileUrl.trim()
+      ) {
+        throw new Error(
+          "A valid Steam profile URL is required."
+        );
+      }
 
-            const url = new URL(profileUrl);
+      const url = new URL(profileUrl);
 
-            // -------------------------------------------
-            // VALIDATE DESTINATION
-            // -------------------------------------------
+      // -------------------------------------------
+      // VALIDATE DESTINATION
+      // -------------------------------------------
 
-            if (
-                url.protocol !== "https:" ||
-                url.hostname !== "steamcommunity.com" ||
-                url.port !== "" ||
-                url.username !== "" ||
-                url.password !== ""
-            ) {
-                throw new Error(
-                    "Only secure Steam Community profile links are allowed."
-                );
-            }
+      if (
+        url.protocol !== "https:" ||
+        url.hostname !== "steamcommunity.com" ||
+        url.port !== "" ||
+        url.username !== "" ||
+        url.password !== ""
+      ) {
+        throw new Error(
+          "Only secure Steam Community profile links are allowed."
+        );
+      }
 
-            // -------------------------------------------
-            // VALIDATE PROFILE PATH
-            // -------------------------------------------
+      // -------------------------------------------
+      // VALIDATE PROFILE PATH
+      // -------------------------------------------
 
-            const validProfilePath =
-                /^\/profiles\/\d{17}\/?$/.test(url.pathname) ||
-                /^\/id\/[a-zA-Z0-9_-]+\/?$/.test(url.pathname);
+      const validProfilePath =
+        /^\/profiles\/\d{17}\/?$/.test(url.pathname) ||
+        /^\/id\/[a-zA-Z0-9_-]+\/?$/.test(url.pathname);
 
-            if (
-                !validProfilePath ||
-                url.search !== "" ||
-                url.hash !== ""
-            ) {
-                throw new Error(
-                    "The supplied URL is not a valid Steam profile link."
-                );
-            }
+      if (
+        !validProfilePath ||
+        url.search !== "" ||
+        url.hash !== ""
+      ) {
+        throw new Error(
+          "The supplied URL is not a valid Steam profile link."
+        );
+      }
 
-            // -------------------------------------------
-            // OPEN EXTERNAL BROWSER
-            // -------------------------------------------
+      // -------------------------------------------
+      // OPEN EXTERNAL BROWSER
+      // -------------------------------------------
 
-            await shell.openExternal(url.href);
+      await shell.openExternal(url.href);
 
-            return {
-                success: true
-            };
+      return {
+        success: true
+      };
 
-        } catch (error) {
+    } catch (error) {
 
-            return {
-                success: false,
-                error:
-                    error instanceof Error
-                        ? error.message
-                        : String(error)
-            };
-
-        }
+      return {
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : String(error)
+      };
 
     }
+
+  }
+);
+
+// -------------------------------------------------------
+// GET STEAM PLAYER INFORMATION IN BATCHES
+// -------------------------------------------------------
+
+ipcMain.handle(
+  "playeradmin:steamInformationBatch",
+  async (
+    _event,
+    steamIDs: string[]
+  ) => {
+
+    try {
+
+      return await getSteamPlayersInformation(
+        steamIDs
+      );
+
+    } catch (error) {
+
+      console.error(
+        "[RSM Steam API] Batch request failed:",
+        error instanceof Error
+          ? error.message
+          : String(error)
+      );
+
+      return {
+        success: false,
+        error:
+          "Unable to retrieve Steam player information."
+      };
+
+    }
+
+  }
 );
 // -------------------------------------------------------
 // GET STEAM PLAYER INFORMATION
@@ -1684,6 +1724,9 @@ function createWindow() {
 
 app.whenReady().then(() => {
   configureApiServicesStorage(userApiServicesPath);
+  registerSteamCredentialChangedCallback(
+    invalidateSteamPlayerCache
+);
   configurePlayerHistoryStorage(userPlayerHistoryPath);
   migrateThemesOnStartup();
   startPlayerHistoryCollector();

@@ -158,9 +158,18 @@
 
 }
 
+.rsm-table th.cent,
 .rsm-table td.cent {
     text-align: center;
 }
+
+.rsm-table th.nowrap,
+.rsm-table td.nowrap {
+    text-align: center;
+    white-space: nowrap;
+}
+
+
 
 .rsm-table tbody tr:nth-child(even) {
     background: var(--sidebarHover);
@@ -178,4 +187,24 @@
     width: 1%;
     white-space: nowrap;
     border-right: none;
+}
+
+.rsm-setting-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px 24px;
+    align-items: center;
+}
+
+.rsm-setting-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.rsm-setting-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
 }

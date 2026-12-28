@@ -1,7 +1,5 @@
 import type { ReactNode } from "react";
 
-import "./notificationsModal.css";
-
 export function ModalWarn(props: {
     title?: string;
     message: ReactNode;
@@ -9,6 +7,7 @@ export function ModalWarn(props: {
     onCancel: () => void;
     confirmLabel?: string;
     cancelLabel?: string;
+    zIndex?: number;
 }) {
     const {
         title = "Warning",
@@ -16,12 +15,14 @@ export function ModalWarn(props: {
         onConfirm,
         onCancel,
         confirmLabel = "Delete",
-        cancelLabel = "Cancel"
+        cancelLabel = "Cancel",
+        zIndex
     } = props;
 
     return (
         <div
             className="rsm-modal-backdrop"
+            style={zIndex !== undefined ? { zIndex } : undefined}
             onMouseDown={(e) => {
                 if (e.target === e.currentTarget) onCancel();
             }}
@@ -31,7 +32,7 @@ export function ModalWarn(props: {
             <div className="rsm-modal">
                 <div className="rsm-modal-header">
                     <h3>{title}</h3>
-                    <button className="btn btn-secondary" onClick={onCancel} type="button">
+                    <button className="btn btn-del" onClick={onCancel} type="button">
                         ✕
                     </button>
                 </div>

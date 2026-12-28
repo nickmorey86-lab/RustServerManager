@@ -1,10 +1,8 @@
-import "./languageFilter.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
     loadLanguageFilterSettings,
     saveLanguageFilterSettings
 } from "../../../../../../../utils/languageFilterAPI";
-import { ModalError } from "../../../../../../../components/notificationsModal/errorModal";
 
 interface LanguageFilterSettings {
 
@@ -30,12 +28,6 @@ export function LanguageFilter({
         numWarnings: 0
     });
 
-
-
-    const [errorMessage, setErrorMessage] = useState<string | null>(null);
-    const closeError = () => setErrorMessage(null);
-
-    // For a friendlier textarea UX.
     const wordListText = useMemo(() => settings.wordList.join("\n"), [settings.wordList]);
 
     // Guard against async load races during mount/unmount churn (tab animations).
@@ -108,19 +100,28 @@ export function LanguageFilter({
                 </div>
 
                 <div className="rsm-field">
-                    <div className="rsm-inline">
+
+                    <label className="rsm-checkbox-row">
+
                         <input
                             type="checkbox"
                             checked={settings.enable}
-                            onChange={(e) => update({ enable: e.target.checked })}
+                            onChange={(e) =>
+                                update({
+                                    enable: e.target.checked
+                                })
+                            }
                         />
-                        <label>Enable</label>
 
-                    </div>
+                        Enable Language Filter
+
+                    </label>
+
                 </div>
                 {settings.enable && (
                     <div className="rsm-field">
-                        <label>Word List (Comma separated list.)</label>
+                        <label>Word List (one word or phrase per line)</label>
+
                         <textarea
                             className="rsm-textarea"
                             value={wordListText}
@@ -136,41 +137,76 @@ export function LanguageFilter({
                     </div>
                 )}
             </section>
+            {/* -----------------------------------------
+                LANGUAGE FILTER ACTION SETTINGS
+            ----------------------------------------- */}
+
             {settings.enable && (
+
                 <section className="rsm-section">
-                    <div className="lang-grid">
-                        <div className="rsm-field">
-                            <label>Kick Reason</label>
-                            <div className="rsm-field">
-                                <input
-                                    type="text"
-                                    value={settings.kickReason}
-                                    onChange={(e) => update({ kickReason: e.target.value })}
-                                    placeholder="Reason shown when the player is kicked"
-                                    disabled={!settings.enable}
-                                />
-                            </div>
-                        </div>
+
+                    <div className="rsm-section-header">
+                        Filter Actions
+                    </div>
+
+                    <div className="rsm-section-grid">
+
+                        {/* KICK REASON */}
 
                         <div className="rsm-field">
-                            <label>Number of Warnings:</label>
-                            
-                            <div className="rsm-inline-num">
-                                <input
-                                    type="number"
-                                    value={settings.numWarnings}
-                                    onChange={(e) => {
-                                        const raw = e.target.value;
-                                        const n = raw === "" ? 0 : Number(raw);
-                                        update({ numWarnings: n });
-                                    }}
-                                    disabled={!settings.enable}
-                                />
-                            </div>
+
+                            <label>Kick Reason</label>
+
+                            <input
+                                type="text"
+                                value={settings.kickReason}
+                                onChange={(e) =>
+                                    update({
+                                        kickReason: e.target.value
+                                    })
+                                }
+                                placeholder="Reason shown when the player is kicked"
+                            />
+
+                        </div>
+
+
+                        {/* NUMBER OF WARNINGS */}
+
+                        <div className="rsm-field">
+
+                            <label>Number of Warnings Before Kick</label>
+
+                            <input
+                                type="number"
+                                className="rsm-number-input"
+                                min={1}
+                                step={1}
+                                value={settings.numWarnings}
+                                onChange={(e) => {
+
+                                    const raw = e.target.value;
+
+                                    const value =
+                                        raw === ""
+                                            ? 0
+                                            : Number(raw);
+
+                                    update({
+                                        numWarnings: value
+                                    });
+
+                                }}
+                            />
+
+                        </div>
+
                     </div>
-                    </div>
+
                 </section>
+
             )}
+
 
             <section className="rsm-footer">
                 <div className="rsm-inline">
