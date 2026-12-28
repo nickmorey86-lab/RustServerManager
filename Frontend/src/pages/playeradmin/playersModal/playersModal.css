@@ -1,14 +1,13 @@
 /* -------------------------------------------------------
    PLAYER MANAGEMENT MODAL
 ------------------------------------------------------- */
-
-.rsm-player-modal {
+.rsm-functional-modal.rsm-player-modal {
     width: min(95vw, 1200px);
     max-height: 90vh;
 
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto;
+    grid-template-rows: auto auto auto;
 
     gap: 12px;
 
@@ -23,53 +22,24 @@
 }
 
 
-/* -------------------------------------------------------
-   PLAYER INFORMATION - LEFT COLUMN
-------------------------------------------------------- */
-
-.rsm-player-modal > .rsm-section:nth-of-type(1) {
-    grid-column: 1;
-    grid-row: 1 / 3;
-}
-
-
-/* -------------------------------------------------------
-   STEAM PROFILE - RIGHT COLUMN TOP
-------------------------------------------------------- */
-
-.rsm-player-modal > .rsm-section:nth-of-type(2) {
-    grid-column: 2;
+.rsm-player-modal-header {
+    grid-column: 1 / -1;
     grid-row: 1;
 }
 
+.rsm-player-information {
+    grid-column: 1;
+    grid-row: 2;
+}
 
-/* -------------------------------------------------------
-   STEAM BANS - RIGHT COLUMN BOTTOM
-------------------------------------------------------- */
-
-.rsm-player-modal > .rsm-section:nth-of-type(3) {
+.rsm-player-steam-bans {
     grid-column: 2;
     grid-row: 2;
 }
 
-
-/* -------------------------------------------------------
-   PLAYER ACTIONS
-------------------------------------------------------- */
-
-.rsm-player-modal > .rsm-section:nth-of-type(4) {
+.rsm-player-actions {
     grid-column: 1 / -1;
     grid-row: 3;
-}
-
-
-/* -------------------------------------------------------
-   FOOTER
-------------------------------------------------------- */
-
-.rsm-player-modal > .rsm-footer {
-    grid-column: 1 / -1;
-    grid-row: 4;
 }
 
 
@@ -77,7 +47,7 @@
    PREVENT GRID CONTENT OVERFLOW
 ------------------------------------------------------- */
 
-.rsm-player-modal > .rsm-section {
+.rsm-player-modal>.rsm-section {
     min-width: 0;
     margin-bottom: 0;
 }
@@ -96,29 +66,38 @@
     width: 100%;
 }
 
-
-/* -------------------------------------------------------
-   RESPONSIVE LAYOUT
-------------------------------------------------------- */
-
 @media (max-width: 900px) {
 
-    .rsm-player-modal {
+    .rsm-functional-modal.rsm-player-modal {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: auto;
     }
 
-    .rsm-player-modal > .rsm-section:nth-of-type(1),
-    .rsm-player-modal > .rsm-section:nth-of-type(2),
-    .rsm-player-modal > .rsm-section:nth-of-type(3),
-    .rsm-player-modal > .rsm-section:nth-of-type(4),
-    .rsm-player-modal > .rsm-footer {
+    .rsm-player-modal-header,
+    .rsm-player-information,
+    .rsm-player-steam-bans,
+    .rsm-player-actions {
         grid-column: 1;
         grid-row: auto;
     }
+
 
     .rsm-player-modal .rsm-section-grid {
         grid-template-columns: minmax(0, 1fr);
     }
 
+}
+
+.rsm-player-avatar {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 16px;
+}
+
+.rsm-player-avatar img {
+    width: 96px;
+    height: 96px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid var(--panelBorder);
 }

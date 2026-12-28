@@ -562,6 +562,19 @@ export function Console({
     serverStatus?.state === "running" &&
     rconStatus.state === "connected";
 
+  // -------------------------------------------------------
+  // STATUS DISPLAY
+  // -------------------------------------------------------
+
+  const displayServerState =
+    serverStatus?.state ?? "unknown";
+
+  const displayRconState =
+    rconStatus.state;
+
+  const formatStatus = (value: string) =>
+    value.charAt(0).toUpperCase() + value.slice(1);
+
   // ---------------------------------------------------
   // RENDER
   // ---------------------------------------------------
@@ -569,19 +582,49 @@ export function Console({
   return (
 
     <div className="rsm-main-container">
-      <div className="rsm-inner-container">
+
+      <div className="rsm-inner-container rsm-console-page">
+        {/* -------------------------------------------------------
+    CONSOLE HEADER
+------------------------------------------------------- */}
+
         <section className="rsm-section">
-          <div className="rsm-section-header">
-            Console
+
+          <div className="rsm-section-header console-page-header">
+
+            <span>Console</span>
+
             <div className="console-status-group">
-              <span>
-                Server: {serverStatus?.state ?? "unknown"}
+
+              {/* SERVER STATUS */}
+
+              <span
+                className={`console-status-badge console-status-${displayServerState}`}
+              >
+
+                <span className="console-status-dot" />
+
+                Server: {formatStatus(displayServerState)}
+
               </span>
-              <span>
-                RCON: {rconStatus.state}
+
+
+              {/* RCON STATUS */}
+
+              <span
+                className={`console-status-badge console-status-${displayRconState}`}
+              >
+
+                <span className="console-status-dot" />
+
+                RCON: {formatStatus(displayRconState)}
+
               </span>
+
             </div>
+
           </div>
+
         </section>
 
 
@@ -669,9 +712,13 @@ export function Console({
                 <span className="console-stat-label">
                   Server
                 </span>
-                <span className="console-stat-value">
+                <span
+                  className="console-stat-value"
+                  title={`${statistics?.Hostname ?? "—"} (${statistics?.Map ?? "—"})`}
+                >
                   {statistics?.Hostname ?? "—"} ({statistics?.Map ?? "—"})
                 </span>
+
               </div>
 
               <div className="console-stat">

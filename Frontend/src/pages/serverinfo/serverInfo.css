@@ -1,5 +1,105 @@
-.serv-settings {
-  display: flex;
-  flex-direction: column;
-  color: var(--text);
+/* -------------------------------------------------------
+   SERVER INFO SCROLL CONTAINER
+------------------------------------------------------- */
+
+.rsm-inner-container.serv-settings {
+    display: flex;
+    flex-direction: column;
+
+    flex: 1;
+    min-height: 0;
+
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    color: var(--text);
+}
+
+
+/* -------------------------------------------------------
+   SERVER STATUS INDICATOR
+------------------------------------------------------- */
+
+.server-info-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: 8px;
+    padding: 6px 12px;
+
+    border: 1px solid var(--panelBorder);
+    border-radius: 20px;
+
+    background: var(--panelBg);
+    color: var(--text);
+
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+
+/* -------------------------------------------------------
+   STATUS DOT
+------------------------------------------------------- */
+
+.server-info-status-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+
+    background: var(--textMuted);
+}
+
+
+/* -------------------------------------------------------
+   RUNNING
+------------------------------------------------------- */
+
+.server-info-status-running .server-info-status-dot {
+    background: var(--success);
+    box-shadow: 0 0 8px var(--success);
+}
+
+
+/* -------------------------------------------------------
+   FAILED
+------------------------------------------------------- */
+
+.server-info-status-failed .server-info-status-dot {
+    background: var(--dangerText);
+    box-shadow: 0 0 8px var(--dangerText);
+}
+
+
+/* -------------------------------------------------------
+   TRANSITIONING
+------------------------------------------------------- */
+
+.server-info-status-starting .server-info-status-dot,
+.server-info-status-stopping .server-info-status-dot,
+.server-info-status-restarting .server-info-status-dot {
+    background: var(--warning);
+}
+
+
+/* -------------------------------------------------------
+   SERVER STATUS DETAILS
+------------------------------------------------------- */
+
+.serv-settings .rsm-table + .rsm-field {
+    margin-top: 12px;
+}
+
+/* -------------------------------------------------------
+   PROCESS INFORMATION
+------------------------------------------------------- */
+
+.server-info-process-details {
+   display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 12px;
 }

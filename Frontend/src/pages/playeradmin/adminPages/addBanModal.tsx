@@ -249,8 +249,7 @@ export function AddBanModal({
 
     return createPortal(
 
-        <div className="rsm-overlay">
-
+        <div className="rsm-modal-backdrop">
             {/* -----------------------------------------
                 VALIDATION ERROR
             ----------------------------------------- */}
@@ -271,16 +270,29 @@ export function AddBanModal({
                 BAN FORM
             ----------------------------------------- */}
 
-            <div className="adminwhitelist-settings">
+            <div className="rsm-functional-modal">
+
 
                 <section className="rsm-section">
 
-                    <div className="rsm-section-header">
-                        Add Player Ban
+                    <div className="rsm-modal-header">
+
+                        <h3>Add Player Ban</h3>
+
+                        <button
+                            type="button"
+                            className="btn btn-del"
+                            disabled={saving}
+                            onClick={onClose}
+                            aria-label="Close add ban"
+                        >
+                            ✕
+                        </button>
+
                     </div>
 
 
-                    <div className="adminwhitelist-grid">
+                    <div className="rsm-section-grid">
 
 
                         {/* ---------------------------------
@@ -493,16 +505,6 @@ export function AddBanModal({
                         {saving
                             ? "Adding Ban..."
                             : "Add Ban"}
-                    </button>
-
-
-                    <button
-                        className="btn btn-secondary"
-                        type="button"
-                        disabled={saving}
-                        onClick={onClose}
-                    >
-                        Cancel
                     </button>
 
                 </div>

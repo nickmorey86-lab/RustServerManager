@@ -174,64 +174,64 @@ export function ServerInstaller() {
     }
 
     async function handleInstallRust() {
-    if (
-        !status?.configured ||
-        !status.steamCMDInstalled ||
-        status.rustInstalled ||
-        installingRust ||
-        installingSteamCMD
-    ) {
-        return;
-    }
-
-    setInstallingRust(true);
-
-    const recovering = status.rustPresent;
-
-    setRustProgress({
-        stage: "starting",
-        message: recovering
-            ? "Preparing to complete Rust Dedicated Server installation..."
-            : "Preparing Rust Dedicated Server installation...",
-        percent: 0
-    });
-
-    try {
-        const result = await window.serverInstaller.installRustServer();
-
-        const updatedStatus = await window.serverInstaller.getStatus();
-
-        setStatus(updatedStatus);
-
-        if (!result.success) {
-            setError(result.error);
+        if (
+            !status?.configured ||
+            !status.steamCMDInstalled ||
+            status.rustInstalled ||
+            installingRust ||
+            installingSteamCMD
+        ) {
             return;
         }
 
-        if (!updatedStatus.rustInstalled) {
-            setError(
-                "SteamCMD completed, but RSM could not verify the Rust Dedicated Server installation."
+        setInstallingRust(true);
+
+        const recovering = status.rustPresent;
+
+        setRustProgress({
+            stage: "starting",
+            message: recovering
+                ? "Preparing to complete Rust Dedicated Server installation..."
+                : "Preparing Rust Dedicated Server installation...",
+            percent: 0
+        });
+
+        try {
+            const result = await window.serverInstaller.installRustServer();
+
+            const updatedStatus = await window.serverInstaller.getStatus();
+
+            setStatus(updatedStatus);
+
+            if (!result.success) {
+                setError(result.error);
+                return;
+            }
+
+            if (!updatedStatus.rustInstalled) {
+                setError(
+                    "SteamCMD completed, but RSM could not verify the Rust Dedicated Server installation."
+                );
+                return;
+            }
+
+            setMessage(
+                recovering
+                    ? "Rust Dedicated Server installation has been completed and verified successfully."
+                    : "Rust Dedicated Server has been installed and verified successfully."
             );
-            return;
+
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : String(err)
+            );
+
+        } finally {
+            setInstallingRust(false);
         }
-
-        setMessage(
-            recovering
-                ? "Rust Dedicated Server installation has been completed and verified successfully."
-                : "Rust Dedicated Server has been installed and verified successfully."
-        );
-
-    } catch (err) {
-        setError(
-            err instanceof Error
-                ? err.message
-                : String(err)
-        );
-
-    } finally {
-        setInstallingRust(false);
     }
-}
 
     async function handleRefresh() {
         setRefreshing(true);
@@ -248,247 +248,390 @@ export function ServerInstaller() {
 
     return (
 
+        <div className="rsm-main-container">
 
-        <div className="serv-settings">
-            <section className="rsm-section">
-                <div className="rsm-section-header">Server Installer</div>
-            </section>
+            <div className="rsm-inner-container rsm-server-installer">
 
-            <section className="rsm-section">
-                <div className="rsm-section-header">Installation Directory</div>
-                <div className="rsm-section-subtitle">
-                    Choose where RSM will store SteamCMD and Rust server files.
-                </div>
-                <div className="rsm-field">
-                    <label htmlFor="rsm-workspace-directory">Workspace Directory</label>
-                    <input
-                        id="rsm-workspace-directory"
-                        type="text"
-                        value={selectedPath}
-                        placeholder="Select an installation directory"
-                        readOnly
-                    />
-                </div>
-                <div className="rsm-field">
-                    <label htmlFor="rsm-server-directory-name">Server Directory Name</label>
-                    <input
-                        id="rsm-server-directory-name"
-                        type="text"
-                        value={serverName}
-                        maxLength={64}
-                        onChange={(e) => setServerName(e.target.value)}
-                        placeholder="e.g. DevelopmentServer"
-                    />
-                </div>
-            </section>
+                <section className="rsm-section">
+                    <div className="rsm-section-header">Server Installer</div>
+                </section>
 
-            <section className="rsm-section">
-                <div className="rsm-topper">
-                    <button type="button" className="btn btn-secondary" onClick={handleBrowse} disabled={loading || saving || installingSteamCMD || installingRust}>
-                        Browse
-                    </button>
-                    <button type="button" className="btn btn-primary" onClick={handleSave} disabled={loading || saving}>
-                        {saving ? "Saving..." : "Save Directory"}
-                    </button>
-                </div>
-            </section>
-
-            <section className="rsm-section">
-                <div className="rsm-section-header">Installation Status</div>
-                <div className="rsm-section-grid">
-                    {loading ? (
-                        <div className="rsm-field">Checking installation directories...</div>
-                    ) : status ? (
-                        <>
-                            <div className="rsm-field">
-                                <label>Workspace</label>
-                                <div className="rsm-field">{status.configured ? status.workspacePath : "Not configured"}</div>
-                            </div>
-                            <div className="rsm-field">
-                                <label>Server Directory</label>
-                                <div className="rsm-field">{status.serverName}</div>
-                            </div>
-                            <div className="rsm-field">
-                                <label>SteamCMD</label>
-                                <div className="rsm-field">
-                                    {status.steamCMDInstalled
-                                        ? "Installed"
-                                        : status.steamCMDPresent
-                                            ? "Requires Initialisation"
-                                            : "Not Installed"}
-                                </div>
-                                <small>{status.steamCMDPath}</small>
-                            </div>
-                            <div className="rsm-field">
-                                <label>Rust Dedicated Server</label>
-                                <div className="rsm-field">{status.rustInstalled
-                                    ? "Installed"
-                                    : status.rustPresent
-                                        ? "Requires Completion"
-                                        : "Not Installed"}</div>
-                                <small>{status.serverPath}</small>
-                            </div>
-                            <div className="rsm-field-inline">
-                                <button type="button" className="btn btn-secondary" onClick={handleRefresh} disabled={saving || refreshing}>
-                                    {refreshing ? "Checking..." : "Refresh Status"}
-                                </button>
-                            </div>
-                        </>
-                    ) : (
-                        <div className="validation-warning">Installation information unavailable.</div>
-                    )}
-                </div>
-            </section>
-            <section className="rsm-section">
-
-                <div className="rsm-section-header">
-                    SteamCMD Installation
-                </div>
-
-                <div className="rsm-section-subtitle">
-                    Download and install SteamCMD directly from Valve.
-                </div>
-
-                <div className="rsm-section-title">
-
-                    <label>Installation Location</label>
-
+                <section className="rsm-section">
+                    <div className="rsm-section-header">Installation Directory</div>
+                    <div className="rsm-section-subtitle">
+                        Choose where RSM will store SteamCMD and Rust server files.
+                    </div>
                     <div className="rsm-field">
-                        {status?.steamCMDPath ?? "Configure a workspace first"}
+                        <label htmlFor="rsm-workspace-directory">Workspace Directory</label>
+                        <input
+                            id="rsm-workspace-directory"
+                            type="text"
+                            value={selectedPath}
+                            placeholder="Select an installation directory"
+                            readOnly
+                        />
+                    </div>
+                    <div className="rsm-field">
+                        <label htmlFor="rsm-server-directory-name">Server Directory Name</label>
+                        <input
+                            id="rsm-server-directory-name"
+                            type="text"
+                            value={serverName}
+                            maxLength={64}
+                            onChange={(e) => setServerName(e.target.value)}
+                            placeholder="e.g. DevelopmentServer"
+                        />
                     </div>
 
-                </div>
+                    <div className="rsm-topper">
 
-                <div className="rsm-topper">
+                        <button
+                            type="button"
+                            className="btn btn-secondary"
+                            onClick={handleBrowse}
+                            disabled={
+                                loading ||
+                                saving ||
+                                installingSteamCMD ||
+                                installingRust
+                            }
+                        >
+                            Browse
+                        </button>
 
-                    <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={handleInstallSteamCMD}
-                        disabled={
-                            !status?.configured ||
-                            status.steamCMDInstalled ||
-                            installingSteamCMD
-                        }
-                    >
-                        {installingSteamCMD
-                            ? "Initialising..."
-                            : status?.steamCMDInstalled
-                                ? "SteamCMD Installed"
-                                : status?.steamCMDPresent
-                                    ? "Complete SteamCMD Setup"
-                                    : "Install SteamCMD"}
-                    </button>
-
-                </div>
-            </section>
-
-            {installingSteamCMD && (
-                <section className="rsm-section">
-
-                    <div className="rsm-field" role="status">
-
-                        <label>Installation Progress</label>
-
-                        <progress
-                            value={steamCMDProgress.percent}
-                            max={100}
-                        />
-
-                        <div className="rsm-field">{steamCMDProgress.message}</div>
+                        <button
+                            type="button"
+                            className="btn btn-primary"
+                            onClick={handleSave}
+                            disabled={
+                                loading ||
+                                saving ||
+                                installingSteamCMD ||
+                                installingRust
+                            }
+                        >
+                            {saving ? "Saving..." : "Save Directory"}
+                        </button>
 
                     </div>
                 </section>
 
-            )}
+                {/* -----------------------------------------
+    INSTALLATION STATUS
+----------------------------------------- */}
 
-            <section className="rsm-section">
+                <section className="rsm-section">
 
-                <div className="rsm-section-header">
-                    Rust Dedicated Server Installation
-                </div>
-
-                <div className="rsm-section-subtitle">
-                    Download and install Rust Dedicated Server using SteamCMD.
-                </div>
-
-                <div className="rsm-section-title">
-
-                    <label>Installation Location</label>
-
-                    <div className="rsm-field">
-                        {status?.serverPath ?? "Configure a workspace first"}
+                    <div className="rsm-section-header">
+                        Installation Status
                     </div>
 
-                </div>
+                    {loading ? (
 
-                <div className="rsm-topper">
+                        <div className="rsm-help-text">
+                            Checking installation directories...
+                        </div>
 
-                    <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={handleInstallRust}
-                        disabled={
-                            !status?.configured ||
-                            !status.steamCMDInstalled ||
-                            status.rustInstalled ||
-                            installingRust ||
-                            installingSteamCMD
-                        }
-                    >
-                        {installingRust
-                            ? "Installing Rust Server..."
-                            : status?.rustInstalled
-                                ? "Rust Server Installed"
-                                : status?.rustPresent
-                                    ? "Complete Installation"
-                                    : "Install Rust Server"}
-                    </button>
+                    ) : status ? (
 
-                </div>
+                        <>
 
-            </section>
+                            {/* WORKSPACE INFORMATION */}
 
-            {installingRust && (
+                            <div className="rsm-section-grid">
+
+                                <div className="rsm-field">
+
+                                    <label>Workspace</label>
+
+                                    <div className="rsm-installer-path">
+                                        {status.configured
+                                            ? status.workspacePath
+                                            : "Not configured"}
+                                    </div>
+
+                                </div>
+
+                                <div className="rsm-field">
+
+                                    <label>Server Directory</label>
+
+                                    <div className="rsm-installer-path">
+                                        {status.serverName}
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+
+                            {/* INSTALLATION STATUS CARDS */}
+
+                            <div className="rsm-installer-status-grid">
+
+                                {/* STEAMCMD */}
+
+                                <div
+                                    className={`rsm-installer-status-card ${status.steamCMDInstalled
+                                        ? "installed"
+                                        : status.steamCMDPresent
+                                            ? "incomplete"
+                                            : "missing"
+                                        }`}
+                                >
+
+                                    <div className="rsm-installer-status-title">
+                                        SteamCMD
+                                    </div>
+
+                                    <div className="rsm-installer-status-value">
+
+                                        <span className="rsm-installer-status-dot" />
+
+                                        {status.steamCMDInstalled
+                                            ? "Installed"
+                                            : status.steamCMDPresent
+                                                ? "Requires Initialisation"
+                                                : "Not Installed"}
+
+                                    </div>
+
+                                    <div className="rsm-installer-path">
+                                        {status.steamCMDPath}
+                                    </div>
+
+                                </div>
+
+
+                                {/* RUST SERVER */}
+
+                                <div
+                                    className={`rsm-installer-status-card ${status.rustInstalled
+                                        ? "installed"
+                                        : status.rustPresent
+                                            ? "incomplete"
+                                            : "missing"
+                                        }`}
+                                >
+
+                                    <div className="rsm-installer-status-title">
+                                        Rust Dedicated Server
+                                    </div>
+
+                                    <div className="rsm-installer-status-value">
+
+                                        <span className="rsm-installer-status-dot" />
+
+                                        {status.rustInstalled
+                                            ? "Installed"
+                                            : status.rustPresent
+                                                ? "Requires Completion"
+                                                : "Not Installed"}
+
+                                    </div>
+
+                                    <div className="rsm-installer-path">
+                                        {status.serverPath}
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+
+                            <div className="rsm-topper">
+
+                                <button
+                                    type="button"
+                                    className="btn btn-secondary"
+                                    onClick={handleRefresh}
+                                    disabled={
+                                        saving ||
+                                        refreshing ||
+                                        installingSteamCMD ||
+                                        installingRust
+                                    }
+                                >
+                                    {refreshing
+                                        ? "Checking..."
+                                        : "Refresh Status"}
+                                </button>
+
+                            </div>
+
+                        </>
+
+                    ) : (
+
+                        <div className="rsm-help-text">
+                            Installation information unavailable.
+                        </div>
+
+                    )
+                    }
+
+                </section >
                 <section className="rsm-section">
-                    <div className="rsm-field" role="status">
 
-                        <label>Rust Installation Progress</label>
+                    <div className="rsm-section-header">
+                        SteamCMD Installation
+                    </div>
 
-                        <progress
-                            value={rustProgress.percent}
-                            max={100}
-                        />
+                    <div className="rsm-section-subtitle">
+                        Download and install SteamCMD directly from Valve.
+                    </div>
+
+                    <div className="rsm-section-title">
+
+                        <label>Installation Location</label>
 
                         <div className="rsm-field">
-                            {rustProgress.message}
+                            {status?.steamCMDPath ?? "Configure a workspace first"}
                         </div>
 
                     </div>
+
+                    <div className="rsm-topper">
+
+                        <button
+                            type="button"
+                            className="btn btn-primary"
+                            onClick={handleInstallSteamCMD}
+                            disabled={
+                                !status?.configured ||
+                                status.steamCMDInstalled ||
+                                installingSteamCMD
+                            }
+                        >
+                            {installingSteamCMD
+                                ? "Initialising..."
+                                : status?.steamCMDInstalled
+                                    ? "SteamCMD Installed"
+                                    : status?.steamCMDPresent
+                                        ? "Complete SteamCMD Setup"
+                                        : "Install SteamCMD"}
+                        </button>
+
+                    </div>
+
+                    {/* -----------------------------------------
+    STEAMCMD INSTALLATION PROGRESS
+----------------------------------------- */}
+
+                    {installingSteamCMD && (
+
+                        <div className="rsm-installer-progress" role="status">
+
+                            <div className="rsm-section-title">
+                                Installation Progress
+                            </div>
+
+                            <progress
+                                value={steamCMDProgress.percent}
+                                max={100}
+                            />
+
+                            <div className="rsm-help-text">
+                                {steamCMDProgress.message}
+                            </div>
+
+                        </div>
+
+                    )}
                 </section>
 
+                <section className="rsm-section">
 
-            )}
+                    <div className="rsm-section-header">
+                        Rust Dedicated Server Installation
+                    </div>
 
+                    <div className="rsm-section-subtitle">
+                        Download and install Rust Dedicated Server using SteamCMD.
+                    </div>
 
+                    <div className="rsm-section-title">
 
+                        <label>Installation Location</label>
 
-            {error && createPortal(
-                <ModalError
-                    title="Server Installer Error"
-                    message={error}
-                    onClose={() => setError(null)}
-                />,
-                document.body
-            )}
-            {message && createPortal(
-                <ModalSave
-                    title="Server Installer"
-                    message={message}
-                    onClose={() => setMessage(null)}
-                />,
-                document.body
-            )}
-        </div>
+                        <div className="rsm-field">
+                            {status?.serverPath ?? "Configure a workspace first"}
+                        </div>
+
+                    </div>
+
+                    <div className="rsm-topper">
+
+                        <button
+                            type="button"
+                            className="btn btn-primary"
+                            onClick={handleInstallRust}
+                            disabled={
+                                !status?.configured ||
+                                !status.steamCMDInstalled ||
+                                status.rustInstalled ||
+                                installingRust ||
+                                installingSteamCMD
+                            }
+                        >
+                            {installingRust
+                                ? "Installing Rust Server..."
+                                : status?.rustInstalled
+                                    ? "Rust Server Installed"
+                                    : status?.rustPresent
+                                        ? "Complete Installation"
+                                        : "Install Rust Server"}
+                        </button>
+
+                    </div>
+
+                    {/* -----------------------------------------
+    RUST INSTALLATION PROGRESS
+----------------------------------------- */}
+
+                    {installingRust && (
+
+                        <div className="rsm-installer-progress" role="status">
+
+                            <div className="rsm-section-title">
+                                Rust Installation Progress
+                            </div>
+
+                            <progress
+                                value={rustProgress.percent}
+                                max={100}
+                            />
+
+                            <div className="rsm-help-text">
+                                {rustProgress.message}
+                            </div>
+
+                        </div>
+
+                    )}
+
+                </section>
+                {
+                    error && createPortal(
+                        <ModalError
+                            title="Server Installer Error"
+                            message={error}
+                            onClose={() => setError(null)}
+                        />,
+                        document.body
+                    )
+                }
+                {
+                    message && createPortal(
+                        <ModalSave
+                            title="Server Installer"
+                            message={message}
+                            onClose={() => setMessage(null)}
+                        />,
+                        document.body
+                    )
+                }
+            </div >
+        </div >
     );
 }

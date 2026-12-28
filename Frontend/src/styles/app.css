@@ -43,14 +43,56 @@
   display: none;
 }
 
+.main-page-transition {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .page-wrapper {
   width: 100%;
   flex: 1;
   min-height: 0;
+
   display: flex;
   flex-direction: column;
-  animation: slideIn 0.25s ease;
-  /*border: 4px solid red;*/
+}
+
+.page-wrapper.page-exiting {
+  animation: mainPageExit 0.4s ease forwards;
+}
+
+.page-wrapper.page-entering {
+  animation: mainPageEnter 0.4s ease forwards;
+}
+
+@keyframes mainPageExit {
+
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes mainPageEnter {
+
+  from {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 [class*="gs-"] {

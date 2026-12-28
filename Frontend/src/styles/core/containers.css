@@ -36,7 +36,6 @@
 
 .rsm-main-content {
     position: relative;
-    padding: 24px;
     overflow-y: auto;
     color: var(--background);
     flex: 1;

@@ -447,7 +447,7 @@ export function DisconnectedPlayers() {
 
             {loading && (
 
-                <div className="rsm-field">
+                <div className="rsm-help-text">
                     Loading player history...
                 </div>
 
@@ -475,13 +475,13 @@ export function DisconnectedPlayers() {
 
                 <thead>
                     <tr>
-                        <th>Username</th>
-                        <th>Steam ID</th>
-                        <th>Last Seen</th>
-                        <th>Last IP</th>
-                        <th>VAC Bans</th>
-                        <th>Last Ping</th>
-                        <th>Manage</th>
+                        <th className="cent">Username</th>
+                        <th className="cent">Steam ID</th>
+                        <th className="cent">Last Seen</th>
+                        <th className="cent">Last IP</th>
+                        <th className="cent">VAC Bans</th>
+                        <th className="cent">Last Ping</th>
+                        <th className="cent">Manage</th>
                     </tr>
                 </thead>
 
@@ -491,35 +491,35 @@ export function DisconnectedPlayers() {
 
                         <tr key={player.steamID}>
 
-                            <td>
+                            <td className="cent">
                                 {player.username || "Unknown"}
                             </td>
 
-                            <td>
+                            <td className="cent">
                                 {player.steamID}
                             </td>
 
-                            <td>
+                            <td className="cent">
                                 {formatLastSeen(player.lastSeen)}
                             </td>
 
-                            <td>
+                            <td className="cent">
                                 {player.lastIP ?? "—"}
                             </td>
 
-                            <td>
+                            <td className="cent">
                                 {typeof vacBanCounts[player.steamID] === "number"
                                     ? vacBanCounts[player.steamID]
                                     : "—"}
                             </td>
 
-                            <td>
+                            <td className="cent">
                                 {player.lastPing !== null
                                     ? `${player.lastPing} ms`
                                     : "—"}
                             </td>
 
-                            <td>
+                            <td className="cent">
 
                                 <button
                                     type="button"

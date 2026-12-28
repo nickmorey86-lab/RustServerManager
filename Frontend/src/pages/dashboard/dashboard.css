@@ -3,10 +3,10 @@
 ------------------------------------------------------- */
 
 .rsm-dashboard {
+    width: 95%;
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    width: 100%;
+    gap: 8px;
     box-sizing: border-box;
 }
 
@@ -15,15 +15,26 @@
    SERVER OVERVIEW
 ------------------------------------------------------- */
 
+.dashboard-overview-section {
+    position: relative;
+    overflow: hidden;
+    border-color: var(--accent);
+    background:
+        linear-gradient(
+            135deg,
+            var(--sidebarBg),
+            var(--panelBg)
+        );
+}
+
 .dashboard-overview {
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 24px;
-    padding: 12px 0;
+    gap: 20px;
+    padding: 14px 4px;
 }
-
 
 .dashboard-server-details {
     display: flex;
@@ -32,21 +43,19 @@
     min-width: 0;
 }
 
-
 .dashboard-server-name {
-    font-family: var(--font-display);
-    font-size: 26px;
+    font-family: var(--font);
+    font-size: clamp(20px, 2vw, 28px);
     font-weight: 600;
     color: var(--text);
     overflow-wrap: anywhere;
 }
 
-
 .dashboard-server-meta {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 24px;
+    gap: 20px;
     color: var(--text);
 }
 
@@ -59,23 +68,39 @@
     display: inline-flex;
     align-items: center;
     gap: 10px;
-    font-size: 14px;
+    padding: 7px 12px;
+    border: 1px solid var(--panelBorder);
+    border-radius: 20px;
+    background: var(--panelBg);
+    font-size: 13px;
+    font-weight: 600;
 }
 
-
 .dashboard-status-dot {
-    width: 10px;
-    height: 10px;
+    width: 9px;
+    height: 9px;
     border-radius: 50%;
-    background: var(--text);
-    opacity: 0.5;
+    background: var(--textMuted);
     flex-shrink: 0;
 }
 
+.dashboard-status-running .dashboard-status-dot {
+    background: var(--success);
+    box-shadow: 0 0 8px var(--success);
+}
+
+.dashboard-status-failed .dashboard-status-dot {
+    background: var(--dangerText);
+    box-shadow: 0 0 8px var(--dangerText);
+}
+
+.dashboard-status-transitioning .dashboard-status-dot {
+    background: var(--warning);
+}
 
 .dashboard-uptime {
-    font-size: 14px;
-    opacity: 0.8;
+    font-size: 13px;
+    color: var(--textMuted);
 }
 
 
@@ -90,9 +115,25 @@
     gap: 10px;
 }
 
-
 .dashboard-controls .btn {
     min-width: 120px;
+}
+
+
+/* -------------------------------------------------------
+   STATISTICS SECTION
+------------------------------------------------------- */
+
+.dashboard-statistics-section {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+}
+
+.dashboard-statistics-section > .rsm-section-header {
+    margin: 12px 0;
+    padding: 0 4px;
 }
 
 
@@ -103,8 +144,7 @@
 .dashboard-stats-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
-    padding: 8px 0;
+    gap: 14px;
 }
 
 
@@ -113,45 +153,129 @@
 ------------------------------------------------------- */
 
 .dashboard-stat-card {
+    --card-accent: var(--accent);
+
+    position: relative;
+
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 12px;
 
     min-width: 0;
-    min-height: 135px;
-    padding: 22px;
+    min-height: 150px;
 
-    border: 1px solid var(--border);
+    gap: 16px;
+    padding: 20px;
+
+    border: 1px solid var(--panelBorder);
     border-radius: 10px;
 
-    background: var(--panel);
+    background:
+        linear-gradient(
+            145deg,
+            var(--sidebarBg),
+            var(--panelBg)
+        );
 
-    box-sizing: border-box;
+    box-shadow: 0 4px 12px var(--shadow);
+
+    overflow: hidden;
+
+    transition:
+        transform 0.2s ease,
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
 }
 
+
+/* COLOURED ACCENT STRIP */
+
+.dashboard-stat-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: var(--card-accent);
+}
+
+
+/* HOVER */
+
+.dashboard-stat-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--card-accent);
+    box-shadow: 0 6px 16px var(--shadow);
+}
+
+
+/* -------------------------------------------------------
+   STATISTIC TYPOGRAPHY
+------------------------------------------------------- */
 
 .dashboard-stat-label {
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--text);
-    opacity: 0.8;
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--textMuted);
 }
 
-
 .dashboard-stat-value {
-    font-family: var(--font-display, inherit);
-    font-size: clamp(22px, 2.5vw, 34px);
+    font-family: var(--font);
+    font-size: clamp(24px, 2.5vw, 34px);
     font-weight: 600;
     color: var(--text);
     overflow-wrap: anywhere;
 }
 
 
-.dashboard-stat-detail {
-    font-size: 12px;
-    color: var(--text);
-    opacity: 0.65;
+/* -------------------------------------------------------
+   INDIVIDUAL CARD ACCENTS
+------------------------------------------------------- */
+
+.dashboard-stat-players {
+    --card-accent: var(--accent);
+}
+
+.dashboard-stat-fps {
+    --card-accent: var(--success);
+}
+
+.dashboard-stat-memory {
+    --card-accent: var(--accent);
+}
+
+.dashboard-stat-sleepers {
+    --card-accent: var(--warning);
+}
+
+.dashboard-stat-time {
+    --card-accent: var(--accent);
+}
+
+.dashboard-stat-plugins {
+    --card-accent: var(--textMuted);
+}
+
+
+/* -------------------------------------------------------
+   PLAYER OCCUPANCY BAR
+------------------------------------------------------- */
+
+.dashboard-player-progress {
+    width: 100%;
+    height: 7px;
+    border-radius: 8px;
+    background: var(--panelBorder);
+    overflow: hidden;
+}
+
+.dashboard-player-progress-fill {
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
+    transition: width 0.4s ease;
 }
 
 
@@ -166,7 +290,6 @@
     }
 
 }
-
 
 @media (max-width: 700px) {
 
@@ -188,8 +311,8 @@
         grid-template-columns: 1fr;
     }
 
-    .dashboard-server-name {
-        font-size: 22px;
+    .dashboard-stat-card {
+        min-height: 125px;
     }
 
 }

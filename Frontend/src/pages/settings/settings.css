@@ -1,0 +1,16 @@
+/* -------------------------------------------------------
+   SETTINGS PAGE LAYOUT
+------------------------------------------------------- */
+
+.rsm-settings-page .rsm-main-content {
+    padding: 0;
+}
+
+/* -------------------------------------------------------
+   SETTINGS MAIN NAVIGATION
+------------------------------------------------------- */
+
+.rsm-settings-page .rsm-main-tabs-sidebar {
+    border-radius: 8px;
+    margin-bottom: 6px;
+}

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import { ModalError } from "./components/notificationsModal/errorModal";
 import { ModalSave } from "./components/notificationsModal/saveModal";
@@ -30,8 +30,26 @@ export default function App() {
 
   const [processBusy, setProcessBusy] = useState(false);
 
-  const [activePage, setActivePage] = useState("dashboard");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  type PageTransition = "idle" | "exiting" | "entering";
+
+  const [activePage, setActivePage] =
+    useState("dashboard");
+
+  const [displayedPage, setDisplayedPage] =
+    useState("dashboard");
+
+  const [pageTransition, setPageTransition] =
+    useState<PageTransition>("idle");
+
+  const pageAnimationTimer =
+    useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const pendingPage =
+    useRef<string | null>(null);
+
+  const [sidebarCollapsed, setSidebarCollapsed] =
+    useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const showServerError = useCallback((message: string) => {
@@ -117,57 +135,156 @@ export default function App() {
     }
   }
 
+  const renderPage = (page: string) => {
+
+    switch (page) {
+
+      case "servers":
+        return (
+          <ServerInfo
+            servers={servers}
+            onStartServer={() => void handleServerAction("start")}
+            onStopServer={() => void handleServerAction("stop")}
+            onRestartServer={() => void handleServerAction("restart")}
+            processStatus={processStatus}
+            processBusy={processBusy}
+            showError={showServerError}
+            showSave={(message) => setSaveMessage(message)}
+          />
+        );
+
+      case "dashboard":
+        return (
+          <Dashboard
+            processStatus={processStatus}
+            processBusy={processBusy}
+            onStartServer={() => void handleServerAction("start")}
+            onStopServer={() => void handleServerAction("stop")}
+            onRestartServer={() => void handleServerAction("restart")}
+          />
+        );
+
+      case "players":
+        return <Players />;
+
+      case "carbon":
+        return <Carbon />;
+
+      case "oxideinstaller":
+        return <OxideInstaller />;
+
+      case "pluginmanager":
+        return <PluginManager />;
+
+      case "serverinstaller":
+        return <ServerInstaller />;
+
+      case "console":
+        return (
+          <Console
+            servers={servers}
+            onStartServer={() => void handleServerAction("start")}
+            onStopServer={() => void handleServerAction("stop")}
+            onRestartServer={() => void handleServerAction("restart")}
+            processStatus={processStatus}
+            processBusy={processBusy}
+          />
+        );
+
+      case "settings":
+        return <Settings />;
+
+      default:
+        return null;
+    }
+  };
+
+  const handleNavigate = (page: string) => {
+
+    if (
+      page === activePage &&
+      pageTransition === "idle"
+    ) {
+      return;
+    }
+
+    // Record the latest requested destination.
+
+    pendingPage.current = page;
+    setActivePage(page);
+
+    // If already transitioning, don't restart it.
+
+    if (pageTransition !== "idle") {
+      return;
+    }
+
+    // Begin exiting the current page.
+
+    setPageTransition("exiting");
+
+    pageAnimationTimer.current = setTimeout(() => {
+
+      const nextPage = pendingPage.current;
+
+      if (!nextPage) {
+        setPageTransition("idle");
+        return;
+      }
+
+      // Replace the outgoing page only after
+      // its exit animation has completed.
+
+      setDisplayedPage(nextPage);
+
+      // Begin the incoming page animation.
+
+      setPageTransition("entering");
+
+      pageAnimationTimer.current = setTimeout(() => {
+
+        setPageTransition("idle");
+        pendingPage.current = null;
+        pageAnimationTimer.current = null;
+
+      }, 400);
+
+    }, 400);
+  };
+
+  useEffect(() => {
+
+    return () => {
+
+      if (pageAnimationTimer.current !== null) {
+        clearTimeout(pageAnimationTimer.current);
+      }
+
+    };
+
+  }, []);
+
 
   return (
     <div className="app-root">
       <Sidebar
         activePage={activePage}
-        onNavigate={setActivePage}
+        onNavigate={handleNavigate}
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
       />
 
       <div className="main-content">
 
-        <div key={activePage} className="page-wrapper">
-          {activePage === "servers" && (
-            <ServerInfo
-              servers={servers}
-              onStartServer={() => void handleServerAction("start")}
-              onStopServer={() => void handleServerAction("stop")}
-              onRestartServer={() => void handleServerAction("restart")}
-              processStatus={processStatus}
-              processBusy={processBusy}
-              showError={showServerError}
-              showSave={(message) => setSaveMessage(message)}
-            />
-          )}
+        <div className="main-page-transition">
 
-          {activePage === "dashboard" && (
-            <Dashboard
-              processStatus={processStatus}
-              processBusy={processBusy}
-              onStartServer={() => void handleServerAction("start")}
-              onStopServer={() => void handleServerAction("stop")}
-              onRestartServer={() => void handleServerAction("restart")}
-            />
-          )}
-          {activePage === "players" && <Players />}
-          {activePage === "carbon" && <Carbon />}
-          {activePage === "oxideinstaller" && <OxideInstaller />}
-          {activePage === "pluginmanager" && <PluginManager />}
-          {activePage === "serverinstaller" && <ServerInstaller />}
-          {activePage === "console" && (
-            <Console
-              servers={servers}
-              onStartServer={() => void handleServerAction("start")}
-              onStopServer={() => void handleServerAction("stop")}
-              onRestartServer={() => void handleServerAction("restart")}
-              processStatus={processStatus}
-              processBusy={processBusy}
-            />
-          )}
-          {activePage === "settings" && <Settings />}
+          <div
+            key={displayedPage}
+            className={`page-wrapper page-${pageTransition}`}
+          >
+            {renderPage(displayedPage)}
+          </div>
+
         </div>
 
       </div>

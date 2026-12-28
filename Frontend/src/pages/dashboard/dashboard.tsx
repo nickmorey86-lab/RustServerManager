@@ -11,7 +11,6 @@ interface DashboardStat {
   id: string;
   label: string;
   value: string;
-  detail: string;
 }
 
 interface DashboardProps {
@@ -99,6 +98,17 @@ export function Dashboard({
     state === "failed";
 
   const isRunning = state === "running";
+
+  const statusClass =
+    processStatus === null
+      ? "checking"
+      : state === "running"
+        ? "running"
+        : state === "failed"
+          ? "failed"
+          : state === "stopped"
+            ? "stopped"
+            : "transitioning";
 
   const canStart =
     isStopped &&
@@ -242,7 +252,7 @@ export function Dashboard({
       value: statistics
         ? `${statistics.Players} / ${statistics.MaxPlayers}`
         : "— / —",
-      detail: ""
+      
     },
 
     {
@@ -251,7 +261,7 @@ export function Dashboard({
       value: statistics?.Sleepers != null
         ? String(statistics.Sleepers)
         : "—",
-      detail: ""
+      
     },
 
     {
@@ -260,7 +270,7 @@ export function Dashboard({
       value: statistics
         ? String(Math.round(statistics.Framerate))
         : "—",
-      detail: ""
+      
     },
 
     {
@@ -269,7 +279,7 @@ export function Dashboard({
       value: statistics
         ? `${statistics.MemoryUsageSystem.toLocaleString("en-GB")} MB`
         : "—",
-      detail: ""
+      
     },
 
     {
@@ -278,14 +288,14 @@ export function Dashboard({
       value: statistics
         ? formatGameTime(statistics.GameTime)
         : "—",
-      detail: ""
+      
     },
 
     {
       id: "plugins",
       label: "Installed Plugins",
       value: "Not Available",
-      detail: ""
+      
     }
 
   ];
@@ -300,159 +310,178 @@ export function Dashboard({
 
   return (
 
-    <div className="rsm-main-container">
-      <div className="rsm-inner-container">
+  <div className="rsm-main-container">
 
-        {/* ---------------------------------------------------
-                PAGE HEADER
-            --------------------------------------------------- */}
+    <div className="rsm-inner-container rsm-dashboard">
 
-        <section className="rsm-section">
+      {/* -----------------------------------------
+          PAGE HEADER
+      ----------------------------------------- */}
 
-          <div className="rsm-section-header">
-            Dashboard
-          </div>
+      <section className="rsm-section">
 
-        </section>
+        <div className="rsm-section-header">
+          Dashboard
+        </div>
+
+      </section>
 
 
-        {/* ---------------------------------------------------
-                SERVER OVERVIEW
-            --------------------------------------------------- */}
+      {/* -----------------------------------------
+          SERVER OVERVIEW
+      ----------------------------------------- */}
 
-        <section className="rsm-section">
+      <section className="rsm-section dashboard-overview-section">
 
-          <div className="rsm-section-header">
-            Server Overview
-          </div>
+        <div className="rsm-section-header">
+          Server Overview
+        </div>
 
-          <div className="dashboard-overview">
+        <div className="dashboard-overview">
 
-            <div className="dashboard-server-details">
+          <div className="dashboard-server-details">
 
-              <div className="rsm-section-title">
-                {statistics?.Hostname?.trim() ||
-                  configuredServerName ||
-                  "Server Name Unavailable"}
-              </div>
+            <div className="dashboard-server-name">
+              {statistics?.Hostname?.trim() ||
+                configuredServerName ||
+                "Server Name Unavailable"}
+            </div>
 
-              <div className="dashboard-server-meta">
+            <div className="dashboard-server-meta">
 
-                <span className="dashboard-status">
-                  <span className="dashboard-status-dot" />
+              <span
+                className={`dashboard-status dashboard-status-${statusClass}`}
+              >
+                <span className="dashboard-status-dot" />
 
-                  {processStatus === null
-                    ? "Checking Server..."
-                    : state.charAt(0).toUpperCase() + state.slice(1)}
-                </span>
+                {processStatus === null
+                  ? "Checking Server..."
+                  : state.charAt(0).toUpperCase() + state.slice(1)}
+              </span>
 
-                <span className="dashboard-uptime">
-                  Uptime: {statistics
-                    ? formatUptime(statistics.Uptime)
-                    : "—"}
-                </span>
-
-              </div>
+              <span className="dashboard-uptime">
+                Uptime: {statistics
+                  ? formatUptime(statistics.Uptime)
+                  : "—"}
+              </span>
 
             </div>
 
-            <div className="dashboard-controls">
-
-              {/* ---------------------------------------------------
-        COMBINED START / STOP CONTROL
-    --------------------------------------------------- */}
-
-              {isStopped ? (
-
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={!canStart}
-                  onClick={onStartServer}
-                >
-                  Start Server
-                </button>
-
-              ) : (
-
-                <button
-                  type="button"
-                  className="btn btn-del"
-                  disabled={!canStop}
-                  onClick={onStopServer}
-                >
-                  {state === "starting"
-                    ? "Starting..."
-                    : state === "stopping"
-                      ? "Stopping..."
-                      : state === "restarting"
-                        ? "Restarting..."
-                        : "Stop Server"}
-                </button>
-
-              )}
+          </div>
 
 
-              {/* ---------------------------------------------------
-        RESTART CONTROL
-    --------------------------------------------------- */}
+          <div className="dashboard-controls">
+
+            {isStopped ? (
 
               <button
                 type="button"
-                className="btn btn-secondary"
-                disabled={!canRestart}
-                onClick={onRestartServer}
+                className="btn btn-primary"
+                disabled={!canStart}
+                onClick={onStartServer}
               >
-                Restart Server
+                Start Server
               </button>
+
+            ) : (
+
+              <button
+                type="button"
+                className="btn btn-del"
+                disabled={!canStop}
+                onClick={onStopServer}
+              >
+                {state === "starting"
+                  ? "Starting..."
+                  : state === "stopping"
+                    ? "Stopping..."
+                    : state === "restarting"
+                      ? "Restarting..."
+                      : "Stop Server"}
+              </button>
+
+            )}
+
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={!canRestart}
+              onClick={onRestartServer}
+            >
+              Restart Server
+            </button>
+
+          </div>
+
+        </div>
+
+      </section>
+
+
+      {/* -----------------------------------------
+          SERVER STATISTICS
+      ----------------------------------------- */}
+
+      <section className="rsm-section dashboard-statistics-section">
+
+        <div className="rsm-section-header">
+          Live Server Statistics
+        </div>
+
+        <div className="dashboard-stats-grid">
+
+          {dashboardStats.map(stat => (
+
+            <div
+              key={stat.id}
+              className={`dashboard-stat-card dashboard-stat-${stat.id}`}
+            >
+
+              <div className="dashboard-stat-label">
+                {stat.label}
+              </div>
+
+              <div className="dashboard-stat-value">
+                {stat.value}
+              </div>
+
+              {stat.id === "players" && statistics && (
+
+                <div className="dashboard-player-progress">
+
+                  <div
+                    className="dashboard-player-progress-fill"
+                    style={{
+                      width: `${
+                        statistics.MaxPlayers > 0
+                          ? Math.min(
+                              100,
+                              Math.max(
+                                0,
+                                (statistics.Players /
+                                  statistics.MaxPlayers) * 100
+                              )
+                            )
+                          : 0
+                      }%`
+                    }}
+                  />
+
+                </div>
+
+              )}
 
             </div>
 
-          </div>
+          ))}
 
-        </section>
+        </div>
 
+      </section>
 
-        {/* ---------------------------------------------------
-                SERVER STATISTICS
-            --------------------------------------------------- */}
-
-        <section className="rsm-section">
-
-          <div className="rsm-section-header">
-            Server Statistics
-          </div>
-
-          <div className="dashboard-stats-grid">
-
-            {dashboardStats.map(stat => (
-
-              <div
-                key={stat.id}
-                className="dashboard-stat-card"
-              >
-
-                <div className="dashboard-stat-label">
-                  {stat.label}
-                </div>
-
-                <div className="dashboard-stat-value">
-                  {stat.value}
-                </div>
-
-                <div className="dashboard-stat-detail">
-                  {stat.detail}
-                </div>
-
-              </div>
-
-            ))}
-
-          </div>
-
-        </section>
-
-      </div>
     </div>
-  );
+
+  </div>
+
+);
 }

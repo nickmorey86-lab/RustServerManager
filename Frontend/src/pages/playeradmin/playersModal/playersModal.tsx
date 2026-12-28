@@ -576,30 +576,58 @@ export function PlayersModal({
 
     return createPortal(
 
-        <div className="rsm-overlay">
+
+
+        <div className="rsm-modal-backdrop">
 
             <div
-                className="rsm-player-modal"
+                className="rsm-functional-modal rsm-functional-modal-wide rsm-player-modal"
                 style={{
                     visibility: showAddBan ? "hidden" : "visible"
                 }}
             >
 
-                <section className="rsm-section">
+                <section className="rsm-section rsm-player-modal-header">
 
+                    <div className="rsm-modal-header">
 
-                    {/* ---------------------------------
-                        HEADER
-                    --------------------------------- */}
+                        <h3>Manage Player</h3>
 
-                    <div className="rsm-section-header">
-                        Manage Player
+                        <button
+                            type="button"
+                            className="btn btn-del"
+                            disabled={addingBan || kicking}
+                            onClick={onClose}
+                            aria-label="Close player management"
+                        >
+                            ✕
+                        </button>
+
                     </div>
 
+                </section>
+                <section className="rsm-section rsm-player-information">
 
-                    {/* ---------------------------------
-                        PLAYER INFORMATION
-                    --------------------------------- */}
+
+                    <div className="rsm-section-header">
+                        Player Information
+                    </div>
+
+                    {steamInformation?.profile.avatarUrl && (
+
+                        <div className="rsm-player-avatar">
+
+                            <img
+                                src={steamInformation.profile.avatarUrl}
+                                alt="Steam profile avatar"
+                                width={96}
+                                height={96}
+                                referrerPolicy="no-referrer"
+                            />
+
+                        </div>
+
+                    )}
 
                     <div className="rsm-section-grid">
 
@@ -746,69 +774,15 @@ export function PlayersModal({
 
                         )}
 
-                    </div>
 
-                </section>
+                        {steamInformation && (
 
-
-                {/* -------------------------------------------------------
-    STEAM PROFILE INFORMATION
-------------------------------------------------------- */}
-
-                <section className="rsm-section">
-
-                    <div className="rsm-section-header">
-                        Steam Profile Information
-                    </div>
-
-                    {loadingSteamInformation && (
-                        <div className="rsm-help-text">
-                            Loading Steam profile information...
-                        </div>
-                    )}
-
-                    {steamInformationError && (
-                        <div className="rsm-help-text">
-                            Steam information unavailable: {steamInformationError}
-                        </div>
-                    )}
-
-                    {steamInformation && (
-                        <>
-                            {/* STEAM AVATAR */}
-
-                            {steamInformation.profile.avatarUrl && (
-                                <div className="rsm-field">
-                                    <img
-                                        src={steamInformation.profile.avatarUrl}
-                                        alt="Steam profile avatar"
-                                        width={96}
-                                        height={96}
-                                        referrerPolicy="no-referrer"
-                                    />
-                                </div>
-                            )}
-
-                            <div className="rsm-section-grid">
-
-                                {/* STEAM DISPLAY NAME */}
+                            <>
 
                                 <div className="rsm-field">
-                                    <label>Steam Display Name</label>
-                                    <input
-                                        type="text"
-                                        value={
-                                            steamInformation.profile.displayName
-                                            ?? "Not Available"
-                                        }
-                                        readOnly
-                                    />
-                                </div>
 
-                                {/* PROFILE VISIBILITY */}
-
-                                <div className="rsm-field">
                                     <label>Profile Visibility</label>
+
                                     <input
                                         type="text"
                                         value={formatSteamVisibility(
@@ -816,12 +790,14 @@ export function PlayersModal({
                                         )}
                                         readOnly
                                     />
+
                                 </div>
 
-                                {/* COUNTRY */}
 
                                 <div className="rsm-field">
+
                                     <label>Steam Profile Country</label>
+
                                     <input
                                         type="text"
                                         value={
@@ -830,9 +806,9 @@ export function PlayersModal({
                                         }
                                         readOnly
                                     />
+
                                 </div>
 
-                                {/* STEAM PROFILE LINK */}
 
                                 <div className="rsm-field">
 
@@ -862,20 +838,44 @@ export function PlayersModal({
 
                                     )}
 
+
                                 </div>
 
-                            </div>
-                        </>
+
+                            </>
+
+
+                        )}
+
+
+
+                    </div>
+
+                    {loadingSteamInformation && (
+
+                        <div className="rsm-help-text">
+                            Loading Steam profile information...
+                        </div>
+
                     )}
 
-                </section>
+                    {steamInformationError && (
 
+                        <div className="rsm-help-text">
+                            Steam information unavailable: {steamInformationError}
+                        </div>
+
+                    )}
+                    
+
+
+                </section>
 
                 {/* -------------------------------------------------------
     STEAM BAN INFORMATION
 ------------------------------------------------------- */}
 
-                <section className="rsm-section">
+                <section className="rsm-section rsm-player-steam-bans">
 
                     <div className="rsm-section-header">
                         Steam Ban Information
@@ -979,7 +979,7 @@ export function PlayersModal({
                     ACTIONS
                 ------------------------------------- */}
 
-                <section className="rsm-section">
+                <section className="rsm-section rsm-player-actions">
 
                     <div className="rsm-section-header">
                         Player Actions
@@ -1084,17 +1084,6 @@ export function PlayersModal({
                     )}
 
                 </section>
-
-                <div className="rsm-footer">
-                    <button
-                        type="button"
-                        className="btn btn-secondary"
-                        disabled={addingBan || kicking}
-                        onClick={onClose}
-                    >
-                        Close
-                    </button>
-                </div>
 
             </div>
 

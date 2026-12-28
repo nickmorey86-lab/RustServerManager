@@ -100,9 +100,14 @@ export function ServerInfo({
   }
 
   return (
-    <div className="serv-settings">
+    <div className="rsm-main-container">
+      <div className="rsm-inner-container serv-settings">
         <section className="rsm-section">
-          <div className="rsm-section-header">Server config and info</div>
+
+          <div className="rsm-section-header">
+            Server Info
+          </div>
+
         </section>
 
         <section className="rsm-section">
@@ -117,15 +122,15 @@ export function ServerInfo({
               <tr>
                 <th>Name</th>
 
-                <th style={{ textAlign: "center" }}>
+                <th className="cent">
                   Status
                 </th>
 
-                <th style={{ textAlign: "center" }}>
+                <th className="cent">
                   Start / Stop
                 </th>
 
-                <th style={{ textAlign: "center" }}>
+                <th className="cent">
                   Restart
                 </th>
               </tr>
@@ -167,12 +172,19 @@ export function ServerInfo({
 
                     </td>
 
-                    <td
-                      style={{ textAlign: "center" }}
-                      className={`server-status ${server.status}`}
-                    >
+                    <td className="cent">
 
-                      {state}
+                      <span
+                        className={`server-info-status server-info-status-${state}`}
+                      >
+
+                        <span className="server-info-status-dot" />
+
+                        {processStatus === null
+                          ? "Checking..."
+                          : state.charAt(0).toUpperCase() + state.slice(1)}
+
+                      </span>
 
                     </td>
 
@@ -235,17 +247,17 @@ export function ServerInfo({
 
           {processStatus && (
 
-            <div className="rsm-field">
+            <div className="server-info-process-details">
 
-              <small>
+              <div className="rsm-help-text">
                 {processStatus.message}
-              </small>
+              </div>
 
               {processStatus.pid !== null && (
 
-                <small>
-                  {" "}Process ID: {processStatus.pid}
-                </small>
+                <div className="rsm-help-text">
+                  Process ID: {processStatus.pid}
+                </div>
 
               )}
 
@@ -255,15 +267,19 @@ export function ServerInfo({
 
         </section>
 
-        <section className="rsm-section">
-          <div className="rsm-section-header">Server Config</div>
-        </section>
+        {loading && (
 
-        {loading && <section className="rsm-section">
-          <div className="rsm-field">Loading server configuration...</div>
-        </section>}
+          <section className="rsm-section">
+
+            <div className="rsm-help-text">
+              Loading server configuration...
+            </div>
+
+          </section>
+
+        )}
         <section className="rsm-section">
-          <div className="rsm-section-title">Server details</div>
+          <div className="rsm-section-header">Server details</div>
           <div className="rsm-section-grid">
             <div className="rsm-field"><label>Server Name</label>
               <input type="text" value={serv.serverName} onChange={e => setText("serverName", e.target.value)} placeholder="My Server Name" />
@@ -285,7 +301,7 @@ export function ServerInfo({
         </section>
 
         <section className="rsm-section">
-          <div className="rsm-section-title">URLs</div>
+          <div className="rsm-section-header">Server URLs</div>
           <div className="rsm-section-subtitle">Website and image URLs</div>
           <div className="rsm-section-grid">
             <div className="rsm-field"><label>Server URL</label>
@@ -301,7 +317,7 @@ export function ServerInfo({
         </section>
 
         <section className="rsm-section">
-          <div className="rsm-section-title">Map details</div>
+          <div className="rsm-section-header">Map Configuration</div>
           <div className="rsm-section-grid">
             <div className="rsm-field"><label>Map type</label>
               <select value={serv.serverMap} onChange={e => setText("serverMap", e.target.value)}>
@@ -330,7 +346,7 @@ export function ServerInfo({
         </section>
 
         <section className="rsm-section">
-          <div className="rsm-section-title">IP addresses and ports</div>
+          <div className="rsm-section-header">Network Configuration</div>
           <div className="rsm-section-grid">
             <div className="rsm-field"><label>Server IP</label>
               <input type="text" value={serv.serverIP} onChange={e => setText("serverIP", e.target.value)} />
@@ -360,7 +376,7 @@ export function ServerInfo({
         </section>
 
         <section className="rsm-section">
-          <div className="rsm-section-title">RCON password</div>
+          <div className="rsm-section-header">RCON Configuration</div>
           <div className="rsm-field"><label>Password</label>
             <input type="password" autoComplete="new-password" value={serv.rconPassword}
               onChange={e => setText("rconPassword", e.target.value)} placeholder={rconPasswordConfigured ? "Leave blank to keep saved password" : "Enter a new RCON password"} />
@@ -370,7 +386,7 @@ export function ServerInfo({
 
         <section className="rsm-section">
 
-          <div className="rsm-section-title">
+          <div className="rsm-section-header">
             Console Options
           </div>
 
@@ -404,7 +420,7 @@ export function ServerInfo({
         </section>
 
         <section className="rsm-section">
-          <div className="rsm-section-title">Fav list Endpoint</div>
+          <div className="rsm-section-header">Favourites List Endpoint</div>
           <div className="rsm-field"><label>Address (DNS hostname)</label>
             <input type="text" value={serv.favListendpoint} onChange={e => setText("favListendpoint", e.target.value)} placeholder="play.example.com" />
           </div>
@@ -415,5 +431,6 @@ export function ServerInfo({
           </button>
         </div></section>
       </div>
+    </div>
   );
 }

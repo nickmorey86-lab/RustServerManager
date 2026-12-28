@@ -1,20 +1,21 @@
-.rsm-scroll {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    position: relative;
-   /* border: 4px solid magenta;*/
-}
-
-.rsm-scroll::-webkit-scrollbar {
+::-webkit-scrollbar {
     width: 8px;
-
+    height: 8px;
 }
 
-.rsm-scroll::-webkit-scrollbar-thumb {
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
     background: var(--panelBorder);
+    border-radius: 8px;
 }
 
-.rsm-scroll::-webkit-scrollbar-thumb:hover {
+::-webkit-scrollbar-thumb:hover {
     background: var(--accent);
+}
+
+::-webkit-scrollbar-corner {
+    background: transparent;
 }

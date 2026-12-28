@@ -471,29 +471,18 @@ export function BannedPlayers() {
     };
 
 
-    // ---------------------------------------------------
-    // PAGE
-    // ---------------------------------------------------
-
     return (
 
-        <div className="rsm-settings">
+        <>
 
             <section className="rsm-section">
 
 
-                {/* -------------------------------------
-                    SECTION HEADER
-                ------------------------------------- */}
 
                 <div className="rsm-section-header">
                     Banned Players
                 </div>
 
-
-                {/* -------------------------------------
-                    ACTIONS
-                ------------------------------------- */}
 
                 <div className="rsm-topper">
 
@@ -517,22 +506,14 @@ export function BannedPlayers() {
                 </div>
 
 
-                {/* -------------------------------------
-                    LOADING
-                ------------------------------------- */}
-
                 {loading && (
 
-                    <div className="rsm-field">
+                    <div className="rsm-help-text">
                         Loading server bans...
                     </div>
 
                 )}
 
-
-                {/* -------------------------------------
-                    ERROR
-                ------------------------------------- */}
 
                 {error && (
 
@@ -543,21 +524,17 @@ export function BannedPlayers() {
                 )}
 
 
-                {/* -------------------------------------
-                    BAN TABLE
-                ------------------------------------- */}
-
                 <table className="rsm-table">
 
                     <thead>
 
                         <tr>
-                            <th>Username</th>
-                            <th>Steam ID</th>
-                            <th>Ban Type</th>
-                            <th>Remaining</th>
-                            <th>Reason</th>
-                            <th>Manage</th>
+                            <th className="cent">Username</th>
+                            <th className="cent">Steam ID</th>
+                            <th className="cent">Ban Type</th>
+                            <th className="cent">Remaining</th>
+                            <th className="cent">Reason</th>
+                            <th className="cent">Manage</th>
                         </tr>
 
                     </thead>
@@ -572,21 +549,21 @@ export function BannedPlayers() {
 
                                 {/* USERNAME */}
 
-                                <td>
+                                <td className="cent">
                                     {ban.username || "Unknown"}
                                 </td>
 
 
                                 {/* STEAM ID */}
 
-                                <td>
+                                <td className="cent">
                                     {ban.steamID}
                                 </td>
 
 
                                 {/* BAN TYPE */}
 
-                                <td>
+                                <td className="cent">
 
                                     {ban.banType === "permanent"
                                         ? "Permanent"
@@ -597,7 +574,7 @@ export function BannedPlayers() {
 
                                 {/* REMAINING */}
 
-                                <td>
+                                <td className="cent">
 
                                     {formatRemainingTime(
                                         ban.expiresAt,
@@ -609,14 +586,14 @@ export function BannedPlayers() {
 
                                 {/* REASON */}
 
-                                <td>
+                                <td className="cent">
                                     {ban.reason || "No reason provided"}
                                 </td>
 
 
                                 {/* MANAGE */}
 
-                                <td>
+                                <td className="cent">
 
                                     <button
                                         type="button"
@@ -644,10 +621,6 @@ export function BannedPlayers() {
                         ))}
 
 
-                        {/* ---------------------------------
-                            EMPTY STATE
-                        --------------------------------- */}
-
                         {!loading &&
                             !error &&
                             bans.length === 0 && (
@@ -667,10 +640,6 @@ export function BannedPlayers() {
                 </table>
 
 
-                {/* -------------------------------------
-                    REFRESH INFORMATION
-                ------------------------------------- */}
-
                 {refreshing && !loading && (
 
                     <div className="rsm-help-text">
@@ -680,121 +649,109 @@ export function BannedPlayers() {
                 )}
 
             </section>
+            {
+                showAddBan && (
 
+                    <AddBanModal
+                        saving={addingBan}
+                        onSave={(request) => {
 
-            {/* -----------------------------------------
-                ADD BAN MODAL
-            ----------------------------------------- */}
+                            void handleAddBan(request);
 
-            {showAddBan && (
+                        }}
+                        onClose={() => {
 
-                <AddBanModal
-                    saving={addingBan}
-                    onSave={(request) => {
+                            if (!addingBanRef.current) {
+                                setShowAddBan(false);
+                            }
 
-                        void handleAddBan(request);
+                        }}
+                    />
 
-                    }}
-                    onClose={() => {
+                )
+            }
 
-                        if (!addingBanRef.current) {
-                            setShowAddBan(false);
+            {
+                selectedBan && createPortal(
+
+                    <ModalWarn
+                        title="Confirm Player Unban"
+                        message={
+
+                            "You are about to remove the server ban for:\n\n" +
+
+                            `Username: ${selectedBan.username}\n` +
+
+                            `Steam ID: ${selectedBan.steamID}\n` +
+
+                            `Ban Type: ${selectedBan.banType === "permanent"
+                                ? "Permanent"
+                                : "Temporary"
+                            }\n` +
+
+                            (
+                                selectedBan.banType === "temporary"
+                                    ? `Time Remaining: ${formatRemainingTime(
+                                        selectedBan.expiresAt,
+                                        now
+                                    )}\n`
+                                    : ""
+                            ) +
+
+                            `Reason: ${selectedBan.reason}\n\n` +
+
+                            "Removing this ban will allow the player to " +
+                            "reconnect, subject to any other server " +
+                            "access restrictions.\n\n" +
+
+                            "Are you sure you want to continue?"
                         }
+                        confirmLabel="Unban Player"
+                        cancelLabel="Cancel"
+                        onConfirm={() => {
+                            void handleRemoveBan();
+                        }}
+                        onCancel={() => {
+                            setSelectedBan(null);
+                        }}
+                    />,
 
-                    }}
-                />
+                    document.body
 
-            )}
-
-            {/* -----------------------------------------
-    UNBAN CONFIRMATION
------------------------------------------ */}
-
-            {selectedBan && createPortal(
-
-                <ModalWarn
-                    title="Confirm Player Unban"
-                    message={
-
-                        "You are about to remove the server ban for:\n\n" +
-
-                        `Username: ${selectedBan.username}\n` +
-
-                        `Steam ID: ${selectedBan.steamID}\n` +
-
-                        `Ban Type: ${selectedBan.banType === "permanent"
-                            ? "Permanent"
-                            : "Temporary"
-                        }\n` +
-
-                        (
-                            selectedBan.banType === "temporary"
-                                ? `Time Remaining: ${formatRemainingTime(
-                                    selectedBan.expiresAt,
-                                    now
-                                )}\n`
-                                : ""
-                        ) +
-
-                        `Reason: ${selectedBan.reason}\n\n` +
-
-                        "Removing this ban will allow the player to " +
-                        "reconnect, subject to any other server " +
-                        "access restrictions.\n\n" +
-
-                        "Are you sure you want to continue?"
-                    }
-                    confirmLabel="Unban Player"
-                    cancelLabel="Cancel"
-                    onConfirm={() => {
-                        void handleRemoveBan();
-                    }}
-                    onCancel={() => {
-                        setSelectedBan(null);
-                    }}
-                />,
-
-                document.body
-
-            )}
+                )
+            }
 
 
-            {/* -----------------------------------------
-                ERROR NOTIFICATION
-            ----------------------------------------- */}
+            {
+                errorMessage && createPortal(
 
-            {errorMessage && createPortal(
+                    <ModalError
+                        message={errorMessage}
+                        onClose={() =>
+                            setErrorMessage(null)
+                        }
+                    />,
 
-                <ModalError
-                    message={errorMessage}
-                    onClose={() =>
-                        setErrorMessage(null)
-                    }
-                />,
+                    document.body
 
-                document.body
+                )
+            }
 
-            )}
+            {
+                saveMessage && createPortal(
 
+                    <ModalSave
+                        title={saveTitle}
+                        message={saveMessage}
+                        onClose={() =>
+                            setSaveMessage(null)
+                        }
+                    />,
 
-            {/* -----------------------------------------
-                SUCCESS NOTIFICATION
-            ----------------------------------------- */}
+                    document.body
 
-            {saveMessage && createPortal(
-
-                <ModalSave
-                    title={saveTitle}
-                    message={saveMessage}
-                    onClose={() =>
-                        setSaveMessage(null)
-                    }
-                />,
-
-                document.body
-
-            )}
-
-        </div>
+                )
+            }
+        </>
     );
 }

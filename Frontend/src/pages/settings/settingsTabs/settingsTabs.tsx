@@ -18,7 +18,7 @@ export function SettingsTabs() {
     setTimeout(() => {
       setDisplayedTab(tab);
       setIsAnimating(false);
-    }, 200); // match CSS animation duration
+    }, 400); // match CSS animation duration
 
     setActiveTab(tab);
   };
