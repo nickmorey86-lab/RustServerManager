@@ -29,16 +29,16 @@ contextBridge.exposeInMainWorld("rules", {
 
 contextBridge.exposeInMainWorld("serverMessages", {
 
-    load: () =>
-        ipcRenderer.invoke(
-            "serverMessages:load"
-        ),
+  load: () =>
+    ipcRenderer.invoke(
+      "serverMessages:load"
+    ),
 
-    save: (messages: unknown[]) =>
-        ipcRenderer.invoke(
-            "serverMessages:save",
-            messages
-        )
+  save: (messages: unknown[]) =>
+    ipcRenderer.invoke(
+      "serverMessages:save",
+      messages
+    )
 
 });
 
@@ -247,6 +247,23 @@ contextBridge.exposeInMainWorld("WhitelistUser", {
 
   checkPlayers: () =>
     ipcRenderer.invoke("WhitelistUser:checkPlayers")
+
+});
+
+// -------------------------------------------------------
+// FRAMEWORK MANAGER API
+// -------------------------------------------------------
+
+contextBridge.exposeInMainWorld("frameworkManager", {
+
+    getStatus: () =>
+        ipcRenderer.invoke("framework:getStatus"),
+
+    installCarbon: () =>
+        ipcRenderer.invoke("framework:installCarbon"),
+
+    installUmod: () =>
+        ipcRenderer.invoke("framework:installUmod")
 
 });
 

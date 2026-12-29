@@ -134,11 +134,11 @@ export function Sidebar({
 
         <button
           type="button"
-          className={`btn btn-nav ${activePage === "carbon" ? "active" : ""}`}
-          onClick={() => onNavigate("carbon")}
+          className={`btn btn-nav ${activePage === "framework" ? "active" : ""}`}
+          onClick={() => onNavigate("framework")}
         >
           <div className="sidebar-item-inner">
-            <span className="label">Carbon Installer</span>
+            <span className="label">Framework</span>
             {icons.carbon && (
               <img
                 src={themeVar("--theme-icons-carbon")}

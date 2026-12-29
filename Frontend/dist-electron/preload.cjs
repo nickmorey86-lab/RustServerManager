@@ -125,6 +125,11 @@ import_electron.contextBridge.exposeInMainWorld("WhitelistUser", {
   connectedPlayers: () => import_electron.ipcRenderer.invoke("WhitelistUser:connectedPlayers"),
   checkPlayers: () => import_electron.ipcRenderer.invoke("WhitelistUser:checkPlayers")
 });
+import_electron.contextBridge.exposeInMainWorld("frameworkManager", {
+  getStatus: () => import_electron.ipcRenderer.invoke("framework:getStatus"),
+  installCarbon: () => import_electron.ipcRenderer.invoke("framework:installCarbon"),
+  installUmod: () => import_electron.ipcRenderer.invoke("framework:installUmod")
+});
 import_electron.contextBridge.exposeInMainWorld("serverInstaller", {
   getStatus: () => import_electron.ipcRenderer.invoke(
     "installation:getStatus"

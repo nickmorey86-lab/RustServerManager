@@ -32,7 +32,7 @@ __export(electron_exports, {
   resolveThemeUrl: () => resolveThemeUrl
 });
 module.exports = __toCommonJS(electron_exports);
-var import_electron8 = require("electron");
+var import_electron9 = require("electron");
 var import_crypto = __toESM(require("crypto"));
 var import_fs2 = __toESM(require("fs"));
 var import_path2 = __toESM(require("path"));
@@ -564,7 +564,7 @@ function getInstallationStatus() {
     config?.workspacePath ?? getDefaultWorkspacePath(),
     config?.serverName ?? DEFAULT_SERVER_NAME
   );
-  function isFile2(filePath) {
+  function isFile3(filePath) {
     try {
       return import_fs.default.statSync(filePath).isFile();
     } catch {
@@ -585,7 +585,7 @@ function getInstallationStatus() {
     configured: config !== null,
     ...paths,
     workspaceExists: import_fs.default.existsSync(paths.workspacePath),
-    steamCMDPresent: isFile2(
+    steamCMDPresent: isFile3(
       import_path.default.join(paths.steamCMDPath, "steamcmd.exe")
     ),
     steamCMDInstalled: isSteamCMDReady(
@@ -705,6 +705,18 @@ function registerInstallationHandlers() {
     (_event, workspacePath, serverName) => saveWorkspaceDirectory(workspacePath, serverName)
   );
 }
+
+// backend/frameworkManager.ts
+var import_electron7 = require("electron");
+var import_node_fs5 = __toESM(require("node:fs"));
+var import_node_path5 = __toESM(require("node:path"));
+
+// backend/serverProcessManager.ts
+var import_electron6 = require("electron");
+var import_node_child_process3 = require("node:child_process");
+var import_node_util = require("node:util");
+var import_node_fs4 = __toESM(require("node:fs"));
+var import_node_path4 = __toESM(require("node:path"));
 
 // backend/serverConfigManager.ts
 var import_electron4 = require("electron");
@@ -1166,13 +1178,6 @@ function registerServerConfigHandlers() {
     }
   });
 }
-
-// backend/serverProcessManager.ts
-var import_electron6 = require("electron");
-var import_node_child_process3 = require("node:child_process");
-var import_node_util = require("node:util");
-var import_node_fs4 = __toESM(require("node:fs"));
-var import_node_path4 = __toESM(require("node:path"));
 
 // backend/serverConsoleManager.ts
 var import_electron5 = require("electron");
@@ -2316,10 +2321,622 @@ function registerServerProcessHandlers() {
   );
 }
 
+// backend/frameworkManager.ts
+var import_node_https2 = __toESM(require("node:https"));
+var import_node_os2 = __toESM(require("node:os"));
+var import_node_stream = require("node:stream");
+var import_promises2 = require("node:stream/promises");
+var import_node_child_process4 = require("node:child_process");
+var import_node_util2 = require("node:util");
+var execFileAsync2 = (0, import_node_util2.promisify)(import_node_child_process4.execFile);
+function isFile2(filePath) {
+  try {
+    return import_node_fs5.default.statSync(filePath).isFile();
+  } catch {
+    return false;
+  }
+}
+function isDirectory2(directory) {
+  try {
+    return import_node_fs5.default.statSync(directory).isDirectory();
+  } catch {
+    return false;
+  }
+}
+function getFrameworkStatus() {
+  const installation = getInstallationStatus();
+  const serverPath = installation.serverPath;
+  const rustPresent = isFile2(
+    import_node_path5.default.join(serverPath, "RustDedicated.exe")
+  );
+  const carbonDirectory = isDirectory2(
+    import_node_path5.default.join(serverPath, "carbon")
+  );
+  const carbonLoader = isFile2(
+    import_node_path5.default.join(serverPath, "winhttp.dll")
+  );
+  const carbonConfiguration = isFile2(
+    import_node_path5.default.join(serverPath, "doorstop_config.ini")
+  );
+  const carbonTargets = isFile2(
+    import_node_path5.default.join(serverPath, "Carbon.targets")
+  );
+  const carbonDetected = carbonDirectory && carbonLoader && carbonConfiguration && carbonTargets;
+  const carbonEvidence = carbonDirectory || carbonLoader || carbonConfiguration || carbonTargets;
+  const managedPath = import_node_path5.default.join(
+    serverPath,
+    "RustDedicated_Data",
+    "Managed"
+  );
+  const oxideCore = isFile2(
+    import_node_path5.default.join(managedPath, "Oxide.Core.dll")
+  );
+  const oxideRust = isFile2(
+    import_node_path5.default.join(managedPath, "Oxide.Rust.dll")
+  );
+  const umodDetected = oxideCore && oxideRust;
+  const umodEvidence = oxideCore || oxideRust;
+  let framework = "vanilla";
+  let message = "Vanilla Rust server detected.";
+  if (!rustPresent) {
+    framework = "missing";
+    message = "Rust Dedicated Server was not found.";
+  } else if (carbonEvidence && umodEvidence) {
+    framework = "conflict";
+    message = "Carbon and uMod installation files were both detected.";
+  } else if (carbonEvidence && !carbonDetected || umodEvidence && !umodDetected) {
+    framework = "incomplete";
+    message = "Incomplete framework installation detected.";
+  } else if (carbonDetected) {
+    framework = "carbon";
+    message = "Carbon framework installation detected.";
+  } else if (umodDetected) {
+    framework = "umod";
+    message = "uMod/Oxide framework installation detected.";
+  }
+  return {
+    framework,
+    serverPath,
+    rustPresent,
+    carbonDetected,
+    umodDetected,
+    message
+  };
+}
+var CARBON_RELEASE_API = "https://api.github.com/repos/CarbonCommunity/Carbon/releases/tags/production_build";
+var UMOD_RELEASE_API = "https://api.github.com/repos/OxideMod/Oxide.Rust/releases/latest";
+function getJson(url) {
+  return new Promise((resolve, reject) => {
+    import_node_https2.default.get(
+      url,
+      {
+        headers: {
+          "User-Agent": "RustServerManager",
+          "Accept": "application/vnd.github+json"
+        },
+        timeout: 3e4
+      },
+      (response) => {
+        if (response.statusCode !== 200) {
+          response.resume();
+          reject(new Error(
+            `Carbon release request failed: HTTP ${response.statusCode}`
+          ));
+          return;
+        }
+        let data = "";
+        response.setEncoding("utf8");
+        response.on("data", (chunk) => {
+          data += chunk;
+        });
+        response.on("end", () => {
+          try {
+            resolve(JSON.parse(data));
+          } catch {
+            reject(new Error(
+              "Unable to read Carbon release information."
+            ));
+          }
+        });
+        response.on("error", reject);
+      }
+    ).on("error", reject);
+  });
+}
+var MAX_CARBON_DOWNLOAD = 200 * 1024 * 1024;
+async function downloadFrameworkArchive(destination, releaseApi, archiveName) {
+  const release = await getJson(releaseApi);
+  const asset = release.assets.find(
+    (item) => item.name === archiveName
+  );
+  if (!asset) {
+    throw new Error(
+      `The framework archive ${archiveName} could not be found.`
+    );
+  }
+  async function downloadFile(url, redirects = 0) {
+    if (redirects > 5) {
+      throw new Error(
+        "Too many redirects while downloading Carbon."
+      );
+    }
+    const address = new URL(url);
+    if (address.protocol !== "https:" || ![
+      "github.com",
+      "release-assets.githubusercontent.com"
+    ].includes(address.hostname)) {
+      throw new Error(
+        "Carbon download redirected to an unexpected destination."
+      );
+    }
+    const response = await new Promise((resolve, reject) => {
+      const request = import_node_https2.default.get(
+        address,
+        {
+          headers: {
+            "User-Agent": "RustServerManager"
+          },
+          timeout: 3e4
+        },
+        resolve
+      );
+      request.once("error", reject);
+      request.once("timeout", () => {
+        request.destroy(
+          new Error("Carbon download timed out.")
+        );
+      });
+    });
+    if (response.statusCode === 301 || response.statusCode === 302 || response.statusCode === 303 || response.statusCode === 307 || response.statusCode === 308) {
+      const location = response.headers.location;
+      response.resume();
+      if (!location) {
+        throw new Error(
+          "Carbon download redirect was missing its destination."
+        );
+      }
+      return downloadFile(
+        new URL(location, address).href,
+        redirects + 1
+      );
+    }
+    if (response.statusCode !== 200) {
+      response.resume();
+      throw new Error(
+        `Carbon download failed: HTTP ${response.statusCode}`
+      );
+    }
+    const declaredSize = Number(
+      response.headers["content-length"] ?? 0
+    );
+    if (!Number.isFinite(declaredSize) || declaredSize > MAX_CARBON_DOWNLOAD) {
+      response.destroy();
+      throw new Error(
+        "Carbon archive exceeds the download size limit."
+      );
+    }
+    let downloaded = 0;
+    const sizeLimiter = new import_node_stream.Transform({
+      transform(chunk, _encoding, callback) {
+        downloaded += chunk.length;
+        if (downloaded > MAX_CARBON_DOWNLOAD) {
+          callback(
+            new Error(
+              "Carbon archive exceeded the download size limit."
+            )
+          );
+          return;
+        }
+        callback(null, chunk);
+      }
+    });
+    await (0, import_promises2.pipeline)(
+      response,
+      sizeLimiter,
+      import_node_fs5.default.createWriteStream(destination, {
+        flags: "wx"
+      })
+    );
+    if (downloaded === 0) {
+      throw new Error(
+        "The downloaded Carbon archive was empty."
+      );
+    }
+    console.log(
+      "[RSM Framework] Framework archive downloaded:",
+      downloaded,
+      "bytes"
+    );
+  }
+  console.log(
+    "[RSM Framework] Downloading:",
+    asset.name
+  );
+  await downloadFile(asset.browser_download_url);
+}
+async function inspectCarbonArchive(archivePath, extractionPath) {
+  const psQuote = (value) => "'" + value.replace(/'/g, "''") + "'";
+  const command = `Expand-Archive -LiteralPath ${psQuote(archivePath)} -DestinationPath ${psQuote(extractionPath)} -ErrorAction Stop`;
+  await execFileAsync2(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      command
+    ],
+    {
+      windowsHide: true
+    }
+  );
+  const requiredFiles = [
+    "winhttp.dll",
+    "doorstop_config.ini",
+    "Carbon.targets"
+  ];
+  const requiredDirectories = [
+    "carbon"
+  ];
+  for (const file of requiredFiles) {
+    if (!isFile2(import_node_path5.default.join(extractionPath, file))) {
+      throw new Error(
+        `Carbon archive is missing required file: ${file}`
+      );
+    }
+  }
+  for (const directory of requiredDirectories) {
+    if (!isDirectory2(import_node_path5.default.join(extractionPath, directory))) {
+      throw new Error(
+        `Carbon archive is missing required directory: ${directory}`
+      );
+    }
+  }
+  const entries = import_node_fs5.default.readdirSync(
+    extractionPath,
+    {
+      withFileTypes: true
+    }
+  );
+  console.log(
+    "[RSM Framework] Carbon archive contents:"
+  );
+  for (const entry of entries) {
+    console.log(
+      `[RSM Framework] ${entry.isDirectory() ? "[DIR]" : "[FILE]"} ${entry.name}`
+    );
+  }
+  console.log(
+    "[RSM Framework] Carbon archive structure verified."
+  );
+}
+async function inspectUmodArchive(archivePath, extractionPath) {
+  const psQuote = (value) => "'" + value.replace(/'/g, "''") + "'";
+  const command = `Expand-Archive -LiteralPath ${psQuote(archivePath)} -DestinationPath ${psQuote(extractionPath)} -ErrorAction Stop`;
+  await execFileAsync2(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      command
+    ],
+    {
+      windowsHide: true
+    }
+  );
+  const managedPath = import_node_path5.default.join(
+    extractionPath,
+    "RustDedicated_Data",
+    "Managed"
+  );
+  if (!isDirectory2(managedPath)) {
+    throw new Error(
+      "uMod archive does not contain RustDedicated_Data/Managed."
+    );
+  }
+  const requiredFiles = [
+    "Oxide.Core.dll",
+    "Oxide.Rust.dll"
+  ];
+  for (const file of requiredFiles) {
+    if (!isFile2(import_node_path5.default.join(managedPath, file))) {
+      throw new Error(
+        `uMod archive is missing required file: ${file}`
+      );
+    }
+  }
+  console.log(
+    "[RSM Framework] uMod archive structure verified."
+  );
+  const entries = import_node_fs5.default.readdirSync(
+    managedPath,
+    {
+      withFileTypes: true
+    }
+  );
+  console.log(
+    "[RSM Framework] uMod Managed directory contents:"
+  );
+  for (const entry of entries) {
+    console.log(
+      `[RSM Framework] ${entry.isDirectory() ? "[DIR]" : "[FILE]"} ${entry.name}`
+    );
+  }
+}
+function installUmodFiles(extractionPath, serverPath) {
+  const sourcePath = import_node_path5.default.join(
+    extractionPath,
+    "RustDedicated_Data",
+    "Managed"
+  );
+  const destinationPath = import_node_path5.default.join(
+    serverPath,
+    "RustDedicated_Data",
+    "Managed"
+  );
+  import_node_fs5.default.cpSync(
+    sourcePath,
+    destinationPath,
+    {
+      recursive: true,
+      force: true
+    }
+  );
+  console.log(
+    "[RSM Framework] uMod files copied successfully."
+  );
+}
+function installCarbonFiles(extractionPath, serverPath) {
+  import_node_fs5.default.cpSync(
+    import_node_path5.default.join(extractionPath, "carbon"),
+    import_node_path5.default.join(serverPath, "carbon"),
+    {
+      recursive: true
+    }
+  );
+  const files = [
+    "Carbon.targets",
+    "doorstop_config.ini",
+    "winhttp.dll"
+  ];
+  for (const file of files) {
+    import_node_fs5.default.copyFileSync(
+      import_node_path5.default.join(extractionPath, file),
+      import_node_path5.default.join(serverPath, file)
+    );
+  }
+  console.log(
+    "[RSM Framework] Carbon files copied successfully."
+  );
+}
+async function installCarbon() {
+  try {
+    const installation = getInstallationStatus();
+    if (!installation.configured) {
+      throw new Error(
+        "Please configure your Rust server workspace first."
+      );
+    }
+    if (!installation.rustInstalled) {
+      throw new Error(
+        "Rust Dedicated Server must be installed before installing Carbon."
+      );
+    }
+    const processStatus = getServerProcessStatus();
+    if (processStatus.state !== "stopped" && processStatus.state !== "failed") {
+      throw new Error(
+        "Please stop the Rust server before installing Carbon."
+      );
+    }
+    const frameworkStatus = getFrameworkStatus();
+    switch (frameworkStatus.framework) {
+      case "carbon":
+        throw new Error(
+          "Carbon is already installed."
+        );
+      case "umod":
+        throw new Error(
+          "uMod/Oxide is currently installed. Use the framework switching process instead."
+        );
+      case "conflict":
+        throw new Error(
+          "Conflicting framework files were detected. Resolve the conflict before installing Carbon."
+        );
+      case "incomplete":
+        throw new Error(
+          "An incomplete framework installation was detected. Resolve this before installing Carbon."
+        );
+      case "missing":
+        throw new Error(
+          "Rust Dedicated Server could not be found."
+        );
+      case "vanilla":
+        break;
+    }
+    const temporaryDirectory = import_node_fs5.default.mkdtempSync(
+      import_node_path5.default.join(import_node_os2.default.tmpdir(), "rsm-carbon-")
+    );
+    const archivePath = import_node_path5.default.join(
+      temporaryDirectory,
+      "Carbon.Windows.Release.zip"
+    );
+    const extractionPath = import_node_path5.default.join(
+      temporaryDirectory,
+      "extracted"
+    );
+    try {
+      await downloadFrameworkArchive(
+        archivePath,
+        CARBON_RELEASE_API,
+        "Carbon.Windows.Release.zip"
+      );
+      const archiveStat = import_node_fs5.default.statSync(archivePath);
+      if (!archiveStat.isFile() || archiveStat.size === 0) {
+        throw new Error(
+          "Carbon archive download could not be verified."
+        );
+      }
+      console.log(
+        "[RSM Framework] Carbon download verified:",
+        archiveStat.size,
+        "bytes"
+      );
+      await inspectCarbonArchive(
+        archivePath,
+        extractionPath
+      );
+      console.log(
+        "[RSM Framework] Installing Carbon into:",
+        installation.serverPath
+      );
+      installCarbonFiles(
+        extractionPath,
+        installation.serverPath
+      );
+      const installedFramework = getFrameworkStatus();
+      if (installedFramework.framework !== "carbon") {
+        throw new Error(
+          "Carbon files were copied, but framework detection could not verify the installation."
+        );
+      }
+      console.log(
+        "[RSM Framework] Carbon installation verified."
+      );
+      return {
+        success: true
+      };
+    } finally {
+      import_node_fs5.default.rmSync(
+        temporaryDirectory,
+        {
+          recursive: true,
+          force: true
+        }
+      );
+    }
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : String(error)
+    };
+  }
+}
+async function installUmod() {
+  try {
+    const installation = getInstallationStatus();
+    if (!installation.configured) {
+      throw new Error(
+        "Please configure your Rust server workspace first."
+      );
+    }
+    if (!installation.rustInstalled) {
+      throw new Error(
+        "Rust Dedicated Server must be installed before installing uMod."
+      );
+    }
+    const processStatus = getServerProcessStatus();
+    if (processStatus.state !== "stopped" && processStatus.state !== "failed") {
+      throw new Error(
+        "Please stop the Rust server before installing uMod."
+      );
+    }
+    const frameworkStatus = getFrameworkStatus();
+    if (frameworkStatus.framework !== "vanilla") {
+      throw new Error(
+        "A framework is already installed or the installation requires attention. uMod can only be installed on a Vanilla Rust server."
+      );
+    }
+    const temporaryDirectory = import_node_fs5.default.mkdtempSync(
+      import_node_path5.default.join(import_node_os2.default.tmpdir(), "rsm-umod-")
+    );
+    const archivePath = import_node_path5.default.join(
+      temporaryDirectory,
+      "Oxide.Rust.zip"
+    );
+    try {
+      await downloadFrameworkArchive(
+        archivePath,
+        UMOD_RELEASE_API,
+        "Oxide.Rust.zip"
+      );
+      const extractionPath = import_node_path5.default.join(
+        temporaryDirectory,
+        "extracted"
+      );
+      await inspectUmodArchive(
+        archivePath,
+        extractionPath
+      );
+      const archiveStat = import_node_fs5.default.statSync(archivePath);
+      if (!archiveStat.isFile() || archiveStat.size === 0) {
+        throw new Error(
+          "uMod archive download could not be verified."
+        );
+      }
+      console.log(
+        "[RSM Framework] uMod download verified:",
+        archiveStat.size,
+        "bytes"
+      );
+      console.log(
+        "[RSM Framework] Installing uMod into:",
+        installation.serverPath
+      );
+      installUmodFiles(
+        extractionPath,
+        installation.serverPath
+      );
+      const installedFramework = getFrameworkStatus();
+      if (installedFramework.framework !== "umod") {
+        throw new Error(
+          "uMod files were copied, but framework detection could not verify the installation."
+        );
+      }
+      console.log(
+        "[RSM Framework] uMod installation verified."
+      );
+      return {
+        success: true
+      };
+    } finally {
+      import_node_fs5.default.rmSync(
+        temporaryDirectory,
+        {
+          recursive: true,
+          force: true
+        }
+      );
+    }
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : String(error)
+    };
+  }
+}
+function registerFrameworkHandlers() {
+  import_electron7.ipcMain.handle(
+    "framework:getStatus",
+    () => getFrameworkStatus()
+  );
+  import_electron7.ipcMain.handle(
+    "framework:installCarbon",
+    async () => {
+      return await installCarbon();
+    }
+  );
+  import_electron7.ipcMain.handle(
+    "framework:installUmod",
+    async () => {
+      return await installUmod();
+    }
+  );
+}
+
 // backend/apiServicesManager.ts
-var import_node_fs5 = __toESM(require("node:fs"));
-var import_node_path5 = __toESM(require("node:path"));
-var import_electron7 = require("electron");
+var import_node_fs6 = __toESM(require("node:fs"));
+var import_node_path6 = __toESM(require("node:path"));
+var import_electron8 = require("electron");
 var import_node_crypto3 = __toESM(require("node:crypto"));
 var apiServicesPath = null;
 var steamCredentialChangedCallback = null;
@@ -2381,10 +2998,10 @@ function isApiServicesSettings(value) {
 }
 function loadApiServicesFromDisk() {
   const filePath = getStoragePath();
-  if (!import_node_fs5.default.existsSync(filePath)) {
+  if (!import_node_fs6.default.existsSync(filePath)) {
     return createDefaultSettings();
   }
-  const raw = import_node_fs5.default.readFileSync(
+  const raw = import_node_fs6.default.readFileSync(
     filePath,
     "utf8"
   );
@@ -2403,25 +3020,25 @@ function saveApiServicesToDisk(settings) {
     );
   }
   const filePath = getStoragePath();
-  import_node_fs5.default.mkdirSync(
-    import_node_path5.default.dirname(filePath),
+  import_node_fs6.default.mkdirSync(
+    import_node_path6.default.dirname(filePath),
     { recursive: true }
   );
   const temporaryPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
   try {
-    import_node_fs5.default.writeFileSync(
+    import_node_fs6.default.writeFileSync(
       temporaryPath,
       JSON.stringify(settings, null, 2),
       "utf8"
     );
-    import_node_fs5.default.renameSync(
+    import_node_fs6.default.renameSync(
       temporaryPath,
       filePath
     );
   } catch (error) {
     try {
-      if (import_node_fs5.default.existsSync(temporaryPath)) {
-        import_node_fs5.default.unlinkSync(temporaryPath);
+      if (import_node_fs6.default.existsSync(temporaryPath)) {
+        import_node_fs6.default.unlinkSync(temporaryPath);
       }
     } catch {
     }
@@ -2430,13 +3047,13 @@ function saveApiServicesToDisk(settings) {
 }
 function getSteamCredentialPath() {
   const settingsPath = getStoragePath();
-  return import_node_path5.default.join(
-    import_node_path5.default.dirname(settingsPath),
+  return import_node_path6.default.join(
+    import_node_path6.default.dirname(settingsPath),
     "steamCredential.dat"
   );
 }
 function requireEncryption() {
-  if (!import_electron7.safeStorage.isEncryptionAvailable()) {
+  if (!import_electron8.safeStorage.isEncryptionAvailable()) {
     throw new Error(
       "Secure credential storage is unavailable."
     );
@@ -2451,10 +3068,10 @@ async function saveProtectedSteamKey(key) {
   requireEncryption();
   const cleanKey = key.trim();
   const filePath = getSteamCredentialPath();
-  if (import_node_fs5.default.existsSync(filePath)) {
+  if (import_node_fs6.default.existsSync(filePath)) {
     try {
-      const existingEncrypted = import_node_fs5.default.readFileSync(filePath);
-      import_electron7.safeStorage.decryptString(
+      const existingEncrypted = import_node_fs6.default.readFileSync(filePath);
+      import_electron8.safeStorage.decryptString(
         existingEncrypted
       );
     } catch {
@@ -2463,39 +3080,39 @@ async function saveProtectedSteamKey(key) {
       );
     }
   }
-  const encrypted = import_electron7.safeStorage.encryptString(cleanKey);
-  const verification = import_electron7.safeStorage.decryptString(encrypted);
+  const encrypted = import_electron8.safeStorage.encryptString(cleanKey);
+  const verification = import_electron8.safeStorage.decryptString(encrypted);
   if (verification !== cleanKey) {
     throw new Error(
       "Steam credential encryption verification failed."
     );
   }
-  import_node_fs5.default.mkdirSync(
-    import_node_path5.default.dirname(filePath),
+  import_node_fs6.default.mkdirSync(
+    import_node_path6.default.dirname(filePath),
     { recursive: true }
   );
   const temporaryPath = `${filePath}.${process.pid}.${import_node_crypto3.default.randomUUID()}.tmp`;
   try {
-    import_node_fs5.default.writeFileSync(
+    import_node_fs6.default.writeFileSync(
       temporaryPath,
       encrypted,
       { flag: "wx" }
     );
-    const savedEncrypted = import_node_fs5.default.readFileSync(temporaryPath);
-    const savedDecrypted = import_electron7.safeStorage.decryptString(savedEncrypted);
+    const savedEncrypted = import_node_fs6.default.readFileSync(temporaryPath);
+    const savedDecrypted = import_electron8.safeStorage.decryptString(savedEncrypted);
     if (savedDecrypted !== cleanKey) {
       throw new Error(
         "Saved Steam credential verification failed."
       );
     }
-    import_node_fs5.default.renameSync(
+    import_node_fs6.default.renameSync(
       temporaryPath,
       filePath
     );
   } catch (error) {
     try {
-      if (import_node_fs5.default.existsSync(temporaryPath)) {
-        import_node_fs5.default.unlinkSync(temporaryPath);
+      if (import_node_fs6.default.existsSync(temporaryPath)) {
+        import_node_fs6.default.unlinkSync(temporaryPath);
       }
     } catch {
     }
@@ -2504,22 +3121,22 @@ async function saveProtectedSteamKey(key) {
 }
 async function loadProtectedSteamKey() {
   const filePath = getSteamCredentialPath();
-  if (!import_node_fs5.default.existsSync(filePath)) {
+  if (!import_node_fs6.default.existsSync(filePath)) {
     return null;
   }
   requireEncryption();
-  const encrypted = import_node_fs5.default.readFileSync(filePath);
-  const decrypted = import_electron7.safeStorage.decryptString(encrypted);
+  const encrypted = import_node_fs6.default.readFileSync(filePath);
+  const decrypted = import_electron8.safeStorage.decryptString(encrypted);
   return decrypted;
 }
 function hasProtectedSteamKey() {
-  return import_node_fs5.default.existsSync(
+  return import_node_fs6.default.existsSync(
     getSteamCredentialPath()
   );
 }
 async function migrateSteamCredential() {
   const settingsPath = getStoragePath();
-  if (!import_node_fs5.default.existsSync(settingsPath)) {
+  if (!import_node_fs6.default.existsSync(settingsPath)) {
     return false;
   }
   const settings = loadApiServicesFromDisk();
@@ -2536,17 +3153,17 @@ async function migrateSteamCredential() {
     }
   }
   const backupPath = `${settingsPath}.migration-backup`;
-  if (import_node_fs5.default.existsSync(backupPath)) {
+  if (import_node_fs6.default.existsSync(backupPath)) {
     throw new Error(
       "An API Services migration backup already exists. Migration has been stopped to protect existing data."
     );
   }
-  import_node_fs5.default.copyFileSync(
+  import_node_fs6.default.copyFileSync(
     settingsPath,
     backupPath,
-    import_node_fs5.default.constants.COPYFILE_EXCL
+    import_node_fs6.default.constants.COPYFILE_EXCL
   );
-  import_node_fs5.default.chmodSync(backupPath, 384);
+  import_node_fs6.default.chmodSync(backupPath, 384);
   try {
     if (!hasProtectedSteamKey()) {
       await saveProtectedSteamKey(legacyKey);
@@ -2571,7 +3188,7 @@ async function migrateSteamCredential() {
         "Plaintext Steam credential removal failed."
       );
     }
-    import_node_fs5.default.unlinkSync(backupPath);
+    import_node_fs6.default.unlinkSync(backupPath);
     return true;
   } catch (error) {
     console.error(
@@ -2650,7 +3267,7 @@ async function savePublicApiServicesSettings(request) {
     );
   }
   const credentialPath = getSteamCredentialPath();
-  const previousCredential = import_node_fs5.default.existsSync(credentialPath) ? import_node_fs5.default.readFileSync(credentialPath) : null;
+  const previousCredential = import_node_fs6.default.existsSync(credentialPath) ? import_node_fs6.default.readFileSync(credentialPath) : null;
   const removalBackupPath = `${credentialPath}.${import_node_crypto3.default.randomUUID()}.removal`;
   let credentialChanged = false;
   let credentialStagedForRemoval = false;
@@ -2667,7 +3284,7 @@ async function savePublicApiServicesSettings(request) {
     }
     if (credential.action === "remove") {
       if (previousCredential !== null) {
-        import_node_fs5.default.renameSync(
+        import_node_fs6.default.renameSync(
           credentialPath,
           removalBackupPath
         );
@@ -2679,12 +3296,12 @@ async function savePublicApiServicesSettings(request) {
     if (credentialChanged) {
       try {
         if (previousCredential !== null) {
-          import_node_fs5.default.writeFileSync(
+          import_node_fs6.default.writeFileSync(
             credentialPath,
             previousCredential
           );
-        } else if (import_node_fs5.default.existsSync(credentialPath)) {
-          import_node_fs5.default.unlinkSync(credentialPath);
+        } else if (import_node_fs6.default.existsSync(credentialPath)) {
+          import_node_fs6.default.unlinkSync(credentialPath);
         }
       } catch (rollbackError) {
         throw new Error(
@@ -2700,7 +3317,7 @@ async function savePublicApiServicesSettings(request) {
     }
     if (credentialStagedForRemoval) {
       try {
-        import_node_fs5.default.renameSync(
+        import_node_fs6.default.renameSync(
           removalBackupPath,
           credentialPath
         );
@@ -2720,7 +3337,7 @@ async function savePublicApiServicesSettings(request) {
   }
   if (credentialStagedForRemoval) {
     try {
-      import_node_fs5.default.unlinkSync(removalBackupPath);
+      import_node_fs6.default.unlinkSync(removalBackupPath);
     } catch {
       throw new Error(
         "API Services settings were saved, but the staged Steam credential could not be deleted. Manual cleanup is required."
@@ -2733,12 +3350,12 @@ async function savePublicApiServicesSettings(request) {
 }
 function inspectSteamCredentialRecovery() {
   const credentialPath = getSteamCredentialPath();
-  const credentialDirectory = import_node_path5.default.dirname(credentialPath);
-  const credentialName = import_node_path5.default.basename(credentialPath);
+  const credentialDirectory = import_node_path6.default.dirname(credentialPath);
+  const credentialName = import_node_path6.default.basename(credentialPath);
   const settingsPath = getStoragePath();
   const recoveryFiles = [];
-  if (import_node_fs5.default.existsSync(credentialDirectory)) {
-    const files = import_node_fs5.default.readdirSync(credentialDirectory);
+  if (import_node_fs6.default.existsSync(credentialDirectory)) {
+    const files = import_node_fs6.default.readdirSync(credentialDirectory);
     for (const file of files) {
       if (file.startsWith(`${credentialName}.`) && file.endsWith(".removal")) {
         recoveryFiles.push(file);
@@ -2746,9 +3363,9 @@ function inspectSteamCredentialRecovery() {
     }
   }
   const migrationBackup = `${settingsPath}.migration-backup`;
-  if (import_node_fs5.default.existsSync(migrationBackup)) {
+  if (import_node_fs6.default.existsSync(migrationBackup)) {
     recoveryFiles.push(
-      import_node_path5.default.basename(migrationBackup)
+      import_node_path6.default.basename(migrationBackup)
     );
   }
   if (recoveryFiles.length > 0) {
@@ -3227,8 +3844,8 @@ async function getSteamPlayersInformation(steamIDs) {
 }
 
 // backend/serverAdminManager.ts
-var import_node_fs6 = __toESM(require("node:fs"));
-var import_node_path6 = __toESM(require("node:path"));
+var import_node_fs7 = __toESM(require("node:fs"));
+var import_node_path7 = __toESM(require("node:path"));
 var import_node_crypto4 = require("node:crypto");
 var adminOperationInProgress = false;
 var AdminRecoveryRequiredError = class extends Error {
@@ -3256,7 +3873,7 @@ function calculateRevision(content) {
 function readUsersCfg() {
   const filePath = getUsersCfgPath();
   try {
-    return import_node_fs6.default.readFileSync(filePath, "utf8");
+    return import_node_fs7.default.readFileSync(filePath, "utf8");
   } catch (error) {
     if (error.code === "ENOENT") {
       return "";
@@ -3272,7 +3889,7 @@ function getUsersCfgPath() {
     );
   }
   const config = getServerLaunchConfig();
-  return import_node_path6.default.join(
+  return import_node_path7.default.join(
     installation.serverPath,
     "server",
     config.identity,
@@ -3403,13 +4020,13 @@ function writeUsersCfg(content, expectedRevision) {
       "users.cfg has changed since the Admin list was loaded. Refresh the list before saving."
     );
   }
-  const directory = import_node_path6.default.dirname(filePath);
-  import_node_fs6.default.mkdirSync(directory, {
+  const directory = import_node_path7.default.dirname(filePath);
+  import_node_fs7.default.mkdirSync(directory, {
     recursive: true
   });
   const temporaryPath = `${filePath}.rsm-tmp`;
   try {
-    import_node_fs6.default.writeFileSync(
+    import_node_fs7.default.writeFileSync(
       temporaryPath,
       content,
       "utf8"
@@ -3420,13 +4037,13 @@ function writeUsersCfg(content, expectedRevision) {
         "users.cfg changed during the save. Nothing was overwritten."
       );
     }
-    import_node_fs6.default.renameSync(
+    import_node_fs7.default.renameSync(
       temporaryPath,
       filePath
     );
   } finally {
-    if (import_node_fs6.default.existsSync(temporaryPath)) {
-      import_node_fs6.default.unlinkSync(temporaryPath);
+    if (import_node_fs7.default.existsSync(temporaryPath)) {
+      import_node_fs7.default.unlinkSync(temporaryPath);
     }
   }
 }
@@ -4115,8 +4732,8 @@ function stopWhitelistMonitor() {
 }
 
 // backend/serverPlayerManager.ts
-var import_node_fs7 = __toESM(require("node:fs"));
-var import_node_path7 = __toESM(require("node:path"));
+var import_node_fs8 = __toESM(require("node:fs"));
+var import_node_path8 = __toESM(require("node:path"));
 async function loadConnectedServerPlayers() {
   try {
     const players = await getConnectedRustPlayers();
@@ -4169,10 +4786,10 @@ function isPlayerHistoryRecord(value) {
 }
 function loadPlayerHistory() {
   const filePath = getPlayerHistoryPath();
-  if (!import_node_fs7.default.existsSync(filePath)) {
+  if (!import_node_fs8.default.existsSync(filePath)) {
     return [];
   }
-  const raw = import_node_fs7.default.readFileSync(
+  const raw = import_node_fs8.default.readFileSync(
     filePath,
     "utf8"
   );
@@ -4218,25 +4835,25 @@ function savePlayerHistory(records) {
     );
   }
   const filePath = getPlayerHistoryPath();
-  const directory = import_node_path7.default.dirname(filePath);
-  import_node_fs7.default.mkdirSync(directory, {
+  const directory = import_node_path8.default.dirname(filePath);
+  import_node_fs8.default.mkdirSync(directory, {
     recursive: true
   });
   const temporaryPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
   try {
-    import_node_fs7.default.writeFileSync(
+    import_node_fs8.default.writeFileSync(
       temporaryPath,
       JSON.stringify(records, null, 2),
       "utf8"
     );
-    import_node_fs7.default.renameSync(
+    import_node_fs8.default.renameSync(
       temporaryPath,
       filePath
     );
   } catch (error) {
     try {
-      if (import_node_fs7.default.existsSync(temporaryPath)) {
-        import_node_fs7.default.unlinkSync(temporaryPath);
+      if (import_node_fs8.default.existsSync(temporaryPath)) {
+        import_node_fs8.default.unlinkSync(temporaryPath);
       }
     } catch {
     }
@@ -4891,8 +5508,8 @@ async function removeServerBan(steamID) {
 }
 
 // electron.ts
-var isDev = !import_electron8.app.isPackaged;
-var consolidatedDataRoot = import_path2.default.join(import_electron8.app.getAppPath(), "app-data", "RustServerManager");
+var isDev = !import_electron9.app.isPackaged;
+var consolidatedDataRoot = import_path2.default.join(import_electron9.app.getAppPath(), "app-data", "RustServerManager");
 var userThemesDir = import_path2.default.join(consolidatedDataRoot, "themes");
 var userApiServicesDirBase = import_path2.default.join(consolidatedDataRoot, "apiServices");
 var userApiServicesPath = import_path2.default.join(userApiServicesDirBase, "apiServices.json");
@@ -5031,7 +5648,7 @@ if (import_fs2.default.existsSync(sourceThemesDir)) {
   }
 }
 function registerThemeProtocol() {
-  import_electron8.protocol.registerFileProtocol("theme", (request, callback) => {
+  import_electron9.protocol.registerFileProtocol("theme", (request, callback) => {
     try {
       let url = request.url;
       if (!url.startsWith("theme://")) return callback({ path: "" });
@@ -5113,7 +5730,7 @@ function loadThemesFromDisk() {
   }
   return themes;
 }
-import_electron8.ipcMain.handle("themes:save", async (_event, theme) => {
+import_electron9.ipcMain.handle("themes:save", async (_event, theme) => {
   if (!theme.id) theme.id = slugify(theme.name || import_crypto.default.randomUUID());
   const themeFolder = import_path2.default.join(userThemesDir, theme.id);
   if (!import_fs2.default.existsSync(themeFolder)) import_fs2.default.mkdirSync(themeFolder, { recursive: true });
@@ -5240,8 +5857,8 @@ import_electron8.ipcMain.handle("themes:save", async (_event, theme) => {
   import_fs2.default.writeFileSync(import_path2.default.join(themeFolder, "theme.json"), JSON.stringify(finalTheme, null, 2));
   return true;
 });
-import_electron8.ipcMain.handle("themes:loadAll", () => loadThemesFromDisk());
-import_electron8.ipcMain.handle("fonts:list", () => {
+import_electron9.ipcMain.handle("themes:loadAll", () => loadThemesFromDisk());
+import_electron9.ipcMain.handle("fonts:list", () => {
   try {
     const devFontsDir = import_path2.default.join(__dirname, "../public/fonts");
     const prodFontsDir = import_path2.default.join(process.resourcesPath, "fonts");
@@ -5257,7 +5874,7 @@ import_electron8.ipcMain.handle("fonts:list", () => {
     return [];
   }
 });
-import_electron8.ipcMain.handle("theme:saveIcon", async (_event, args) => {
+import_electron9.ipcMain.handle("theme:saveIcon", async (_event, args) => {
   const { themeId, filename, buffer } = args;
   const themeIconDir = import_path2.default.join(userThemesDir, themeId, "icons");
   await import_fs2.default.promises.mkdir(themeIconDir, { recursive: true });
@@ -5265,7 +5882,7 @@ import_electron8.ipcMain.handle("theme:saveIcon", async (_event, args) => {
   await import_fs2.default.promises.writeFile(filePath, buffer);
   return `theme://${themeId}/icons/${filename}`;
 });
-import_electron8.ipcMain.handle("theme:saveLogo", async (_event, args) => {
+import_electron9.ipcMain.handle("theme:saveLogo", async (_event, args) => {
   const { themeId, filename, buffer } = args;
   const dir = import_path2.default.join(userThemesDir, themeId, "images");
   await import_fs2.default.promises.mkdir(dir, { recursive: true });
@@ -5273,7 +5890,7 @@ import_electron8.ipcMain.handle("theme:saveLogo", async (_event, args) => {
   await import_fs2.default.promises.writeFile(filePath, buffer);
   return `theme://${themeId}/images/${filename}`;
 });
-import_electron8.ipcMain.handle("theme:saveFont", async (_event, args) => {
+import_electron9.ipcMain.handle("theme:saveFont", async (_event, args) => {
   const { themeId, filename, buffer } = args;
   const dir = import_path2.default.join(userThemesDir, themeId, "fonts");
   await import_fs2.default.promises.mkdir(dir, { recursive: true });
@@ -5281,7 +5898,7 @@ import_electron8.ipcMain.handle("theme:saveFont", async (_event, args) => {
   await import_fs2.default.promises.writeFile(filePath, buffer);
   return `theme://${themeId}/fonts/${filename}`;
 });
-import_electron8.ipcMain.handle("themes:delete", async (_event, themeId) => {
+import_electron9.ipcMain.handle("themes:delete", async (_event, themeId) => {
   try {
     const themeFolder = import_path2.default.join(userThemesDir, themeId);
     if (!import_fs2.default.existsSync(themeFolder)) return { success: false, error: "Theme not found" };
@@ -5292,7 +5909,7 @@ import_electron8.ipcMain.handle("themes:delete", async (_event, themeId) => {
     return { success: false, error: String(err) };
   }
 });
-import_electron8.ipcMain.handle("languageFilter:load", () => {
+import_electron9.ipcMain.handle("languageFilter:load", () => {
   try {
     if (!import_fs2.default.existsSync(userLanguageFilterPath)) return null;
     const raw = import_fs2.default.readFileSync(userLanguageFilterPath, "utf8");
@@ -5308,7 +5925,7 @@ import_electron8.ipcMain.handle("languageFilter:load", () => {
     return null;
   }
 });
-import_electron8.ipcMain.handle("languageFilter:save", async (_event, settings) => {
+import_electron9.ipcMain.handle("languageFilter:save", async (_event, settings) => {
   try {
     const safe = {
       enable: !!settings.enable,
@@ -5323,7 +5940,7 @@ import_electron8.ipcMain.handle("languageFilter:save", async (_event, settings) 
     return { success: false, error: String(err) };
   }
 });
-import_electron8.ipcMain.handle("AntiCheat:load", () => {
+import_electron9.ipcMain.handle("AntiCheat:load", () => {
   try {
     if (!import_fs2.default.existsSync(userAntiCheatPath)) return null;
     const raw = import_fs2.default.readFileSync(userAntiCheatPath, "utf8");
@@ -5349,7 +5966,7 @@ import_electron8.ipcMain.handle("AntiCheat:load", () => {
     return null;
   }
 });
-import_electron8.ipcMain.handle("AntiCheat:save", async (_event, settings) => {
+import_electron9.ipcMain.handle("AntiCheat:save", async (_event, settings) => {
   try {
     const errors = [];
     if (settings.banIP && (!settings.banHours || settings.banHours <= 0)) errors.push("Please set the number of hours for IP bans.");
@@ -5384,7 +6001,7 @@ import_electron8.ipcMain.handle("AntiCheat:save", async (_event, settings) => {
     return { success: false, error: String(err) };
   }
 });
-import_electron8.ipcMain.handle("OtherStuff:load", () => {
+import_electron9.ipcMain.handle("OtherStuff:load", () => {
   try {
     if (!import_fs2.default.existsSync(userOtherStuffPath)) return null;
     const raw = import_fs2.default.readFileSync(userOtherStuffPath, "utf8");
@@ -5406,7 +6023,7 @@ import_electron8.ipcMain.handle("OtherStuff:load", () => {
     return null;
   }
 });
-import_electron8.ipcMain.handle("OtherStuff:save", async (_event, settings) => {
+import_electron9.ipcMain.handle("OtherStuff:save", async (_event, settings) => {
   try {
     const errors = [];
     if (settings.enableHP) {
@@ -5442,7 +6059,7 @@ import_electron8.ipcMain.handle("OtherStuff:save", async (_event, settings) => {
     return { success: false, error: String(err) };
   }
 });
-import_electron8.ipcMain.handle("rules:loadAll", () => {
+import_electron9.ipcMain.handle("rules:loadAll", () => {
   try {
     if (!import_fs2.default.existsSync(userRulesDir)) return [];
     const files = import_fs2.default.readdirSync(userRulesDir).filter((f) => f.endsWith(".json"));
@@ -5457,7 +6074,7 @@ import_electron8.ipcMain.handle("rules:loadAll", () => {
     return [];
   }
 });
-import_electron8.ipcMain.handle("rules:save", async (_event, rule) => {
+import_electron9.ipcMain.handle("rules:save", async (_event, rule) => {
   try {
     const fileName = `${String(rule.ruleName ?? "rule").replace(/\s+/g, "_")}_${Date.now()}.json`;
     const filePath = import_path2.default.join(userRulesDir, fileName);
@@ -5468,7 +6085,7 @@ import_electron8.ipcMain.handle("rules:save", async (_event, rule) => {
     return { success: false, error: String(err) };
   }
 });
-import_electron8.ipcMain.handle("rules:delete", async (_event, fileName) => {
+import_electron9.ipcMain.handle("rules:delete", async (_event, fileName) => {
   try {
     const filePath = import_path2.default.join(userRulesDir, fileName);
     if (!import_fs2.default.existsSync(filePath)) return { success: false, error: "File not found" };
@@ -5479,9 +6096,9 @@ import_electron8.ipcMain.handle("rules:delete", async (_event, fileName) => {
     return { success: false, error: String(err) };
   }
 });
-import_electron8.ipcMain.handle("apiServices:openSteamKeyPage", async () => {
+import_electron9.ipcMain.handle("apiServices:openSteamKeyPage", async () => {
   try {
-    await import_electron8.shell.openExternal(
+    await import_electron9.shell.openExternal(
       "https://steamcommunity.com/dev/apikey"
     );
     return { success: true };
@@ -5492,7 +6109,7 @@ import_electron8.ipcMain.handle("apiServices:openSteamKeyPage", async () => {
     };
   }
 });
-import_electron8.ipcMain.handle("apiServices:load", async () => {
+import_electron9.ipcMain.handle("apiServices:load", async () => {
   try {
     return await loadPublicApiServicesSettings();
   } catch (error) {
@@ -5503,7 +6120,7 @@ import_electron8.ipcMain.handle("apiServices:load", async () => {
     throw error;
   }
 });
-import_electron8.ipcMain.handle(
+import_electron9.ipcMain.handle(
   "apiServices:save",
   async (_event, request) => {
     try {
@@ -5525,7 +6142,7 @@ import_electron8.ipcMain.handle(
     }
   }
 );
-import_electron8.ipcMain.handle(
+import_electron9.ipcMain.handle(
   "apiServices:testSteamKey",
   async () => {
     try {
@@ -5542,7 +6159,7 @@ import_electron8.ipcMain.handle(
     }
   }
 );
-import_electron8.ipcMain.handle(
+import_electron9.ipcMain.handle(
   "playeradmin:openSteamProfile",
   async (_event, profileUrl) => {
     try {
@@ -5563,7 +6180,7 @@ import_electron8.ipcMain.handle(
           "The supplied URL is not a valid Steam profile link."
         );
       }
-      await import_electron8.shell.openExternal(url.href);
+      await import_electron9.shell.openExternal(url.href);
       return {
         success: true
       };
@@ -5575,7 +6192,7 @@ import_electron8.ipcMain.handle(
     }
   }
 );
-import_electron8.ipcMain.handle(
+import_electron9.ipcMain.handle(
   "playeradmin:steamInformationBatch",
   async (_event, steamIDs) => {
     try {
@@ -5594,7 +6211,7 @@ import_electron8.ipcMain.handle(
     }
   }
 );
-import_electron8.ipcMain.handle(
+import_electron9.ipcMain.handle(
   "playeradmin:steamInformation",
   async (_event, steamID) => {
     try {
@@ -5613,43 +6230,43 @@ import_electron8.ipcMain.handle(
     }
   }
 );
-import_electron8.ipcMain.handle(
+import_electron9.ipcMain.handle(
   "playeradmin:connectedPlayers",
   async () => {
     return loadConnectedServerPlayers();
   }
 );
-import_electron8.ipcMain.handle(
+import_electron9.ipcMain.handle(
   "playeradmin:disconnectedPlayers",
   async () => {
     return loadDisconnectedServerPlayers();
   }
 );
-import_electron8.ipcMain.handle(
+import_electron9.ipcMain.handle(
   "playeradmin:clearDisconnected",
   async () => {
     return clearDisconnectedPlayerHistory();
   }
 );
-import_electron8.ipcMain.handle(
+import_electron9.ipcMain.handle(
   "playeradmin:bannedPlayers",
   async () => {
     return loadServerBans();
   }
 );
-import_electron8.ipcMain.handle(
+import_electron9.ipcMain.handle(
   "playeradmin:addBan",
   async (_event, request) => {
     return addServerBan(request);
   }
 );
-import_electron8.ipcMain.handle(
+import_electron9.ipcMain.handle(
   "playeradmin:removeBan",
   async (_event, steamID) => {
     return removeServerBan(steamID);
   }
 );
-import_electron8.ipcMain.handle(
+import_electron9.ipcMain.handle(
   "playeradmin:kickPlayer",
   async (_event, steamID, reason) => {
     return kickServerPlayer(
@@ -5658,7 +6275,7 @@ import_electron8.ipcMain.handle(
     );
   }
 );
-import_electron8.ipcMain.handle("AdminUser:load", () => {
+import_electron9.ipcMain.handle("AdminUser:load", () => {
   try {
     return loadServerAdmins();
   } catch (error) {
@@ -5669,7 +6286,7 @@ import_electron8.ipcMain.handle("AdminUser:load", () => {
     throw error;
   }
 });
-import_electron8.ipcMain.handle(
+import_electron9.ipcMain.handle(
   "AdminUser:add",
   async (_event, user, revision2) => {
     try {
@@ -5693,7 +6310,7 @@ import_electron8.ipcMain.handle(
     }
   }
 );
-import_electron8.ipcMain.handle(
+import_electron9.ipcMain.handle(
   "AdminUser:update",
   async (_event, originalSteamID, user, revision2) => {
     try {
@@ -5719,7 +6336,7 @@ import_electron8.ipcMain.handle(
     }
   }
 );
-import_electron8.ipcMain.handle(
+import_electron9.ipcMain.handle(
   "AdminUser:remove",
   async (_event, steamID, revision2) => {
     try {
@@ -5744,7 +6361,7 @@ import_electron8.ipcMain.handle(
     }
   }
 );
-import_electron8.ipcMain.handle(
+import_electron9.ipcMain.handle(
   "WhitelistUser:connectedPlayers",
   async () => {
     try {
@@ -5765,7 +6382,7 @@ import_electron8.ipcMain.handle(
     }
   }
 );
-import_electron8.ipcMain.handle(
+import_electron9.ipcMain.handle(
   "WhitelistUser:checkPlayers",
   async () => {
     try {
@@ -5803,7 +6420,7 @@ import_electron8.ipcMain.handle(
     }
   }
 );
-import_electron8.ipcMain.handle("WhitelistUser:load", () => {
+import_electron9.ipcMain.handle("WhitelistUser:load", () => {
   try {
     if (!import_fs2.default.existsSync(userWhitelistUserPath)) {
       return null;
@@ -5821,7 +6438,7 @@ import_electron8.ipcMain.handle("WhitelistUser:load", () => {
     throw new Error("Failed to load Whitelist settings.");
   }
 });
-import_electron8.ipcMain.handle("WhitelistUser:save", async (_event, settings) => {
+import_electron9.ipcMain.handle("WhitelistUser:save", async (_event, settings) => {
   try {
     import_fs2.default.mkdirSync(userWhitelistUserDir, {
       recursive: true
@@ -5845,7 +6462,7 @@ import_electron8.ipcMain.handle("WhitelistUser:save", async (_event, settings) =
     };
   }
 });
-import_electron8.ipcMain.handle("serverMessages:load", () => {
+import_electron9.ipcMain.handle("serverMessages:load", () => {
   try {
     if (!import_fs2.default.existsSync(userserverMessagesPath)) {
       return [];
@@ -5871,7 +6488,7 @@ import_electron8.ipcMain.handle("serverMessages:load", () => {
     return [];
   }
 });
-import_electron8.ipcMain.handle("serverMessages:save", async (_event, settings) => {
+import_electron9.ipcMain.handle("serverMessages:save", async (_event, settings) => {
   try {
     const errors = [];
     for (const setting of settings) {
@@ -5897,7 +6514,7 @@ import_electron8.ipcMain.handle("serverMessages:save", async (_event, settings) 
 });
 var mainWindow = null;
 function createWindow() {
-  mainWindow = new import_electron8.BrowserWindow({
+  mainWindow = new import_electron9.BrowserWindow({
     width: 1280,
     height: 800,
     webPreferences: {
@@ -5914,7 +6531,7 @@ function createWindow() {
     mainWindow = null;
   });
 }
-import_electron8.app.whenReady().then(() => {
+import_electron9.app.whenReady().then(() => {
   configureApiServicesStorage(userApiServicesPath);
   registerSteamCredentialChangedCallback(
     invalidateSteamPlayerCache
@@ -5926,6 +6543,7 @@ import_electron8.app.whenReady().then(() => {
   registerInstallationHandlers();
   registerSteamCMDHandlers(getInstallationStatus);
   registerRustServerHandlers(getInstallationStatus);
+  registerFrameworkHandlers();
   registerServerConfigHandlers();
   registerServerProcessHandlers();
   registerServerConsoleHandlers();
@@ -5933,18 +6551,18 @@ import_electron8.app.whenReady().then(() => {
   startWhitelistMonitor(
     loadWhitelistMonitorSettings
   );
-  import_electron8.app.on("activate", () => {
-    if (import_electron8.BrowserWindow.getAllWindows().length === 0) createWindow();
+  import_electron9.app.on("activate", () => {
+    if (import_electron9.BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
-import_electron8.app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") import_electron8.app.quit();
+import_electron9.app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") import_electron9.app.quit();
 });
-import_electron8.app.on("before-quit", (event) => {
+import_electron9.app.on("before-quit", (event) => {
   const status = getServerProcessStatus();
   if (status.state === "starting" || status.state === "running" || status.state === "stopping" || status.state === "restarting") {
     event.preventDefault();
-    import_electron8.dialog.showMessageBoxSync({
+    import_electron9.dialog.showMessageBoxSync({
       type: "warning",
       title: "Rust Server Manager",
       message: "A Rust server process is still active.",

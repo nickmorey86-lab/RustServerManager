@@ -8,7 +8,7 @@ import { Dashboard } from "./pages/dashboard/dashboard";
 import { Players } from "./pages/playeradmin/players";
 import { Console } from "./pages/console/console";
 import { Settings } from "./pages/settings/settings";
-import { Carbon } from "./pages/carbonmod/carbon";
+import { FrameworkInstaller } from "./pages/frameworkInstaller/frameworkInstaller";
 import { OxideInstaller } from "./pages/oxideinstaller/oxideinstaller";
 import { PluginManager } from "./pages/pluginmanager/pluginManager";
 import { ServerInstaller } from "./pages/serverinstaller/serverInstaller";
@@ -167,8 +167,8 @@ export default function App() {
       case "players":
         return <Players />;
 
-      case "carbon":
-        return <Carbon />;
+      case "framework":
+        return <FrameworkInstaller />;
 
       case "oxideinstaller":
         return <OxideInstaller />;

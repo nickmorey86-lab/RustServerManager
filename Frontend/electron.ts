@@ -15,6 +15,7 @@ import { pathToFileURL } from "url";
 import { registerInstallationHandlers, getInstallationStatus } from "./backend/installationManager";
 import { registerSteamCMDHandlers } from "./backend/steamCMDInstaller";
 import { registerRustServerHandlers } from "./backend/rustServerInstaller";
+import { registerFrameworkHandlers } from "./backend/frameworkManager";
 import { registerServerConfigHandlers } from "./backend/serverConfigManager";
 import {
   registerServerProcessHandlers,
@@ -1726,7 +1727,7 @@ app.whenReady().then(() => {
   configureApiServicesStorage(userApiServicesPath);
   registerSteamCredentialChangedCallback(
     invalidateSteamPlayerCache
-);
+  );
   configurePlayerHistoryStorage(userPlayerHistoryPath);
   migrateThemesOnStartup();
   startPlayerHistoryCollector();
@@ -1734,6 +1735,7 @@ app.whenReady().then(() => {
   registerInstallationHandlers();
   registerSteamCMDHandlers(getInstallationStatus);
   registerRustServerHandlers(getInstallationStatus);
+  registerFrameworkHandlers();
   registerServerConfigHandlers();
   registerServerProcessHandlers();
   registerServerConsoleHandlers();

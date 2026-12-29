@@ -1,6 +1,7 @@
 // global.d.ts
 import type { ThemeDefinition } from "./pages/settings/settingsTabs/themes/themeTypes";
 import type { Buffer } from "buffer";
+import type { FrameworkStatus } from "./pages/frameworkInstaller/frameworkInstaller";
 
 
 export { };
@@ -224,6 +225,24 @@ declare global {
             loadThemeId: () => string | null;
             saveThemeId: (id: string) => void;
         };
+
+        frameworkManager: {
+
+            getStatus: () =>
+                Promise<FrameworkStatus>;
+
+            installCarbon: () => Promise<
+                | { success: true }
+                | { success: false; error: string }
+            >;
+
+            installUmod: () => Promise<
+                | { success: true }
+                | { success: false; error: string }
+            >;
+
+        };
+
         serverInstaller: {
 
             getStatus: () =>
@@ -311,5 +330,7 @@ declare global {
             }>;
 
         };
+
+
     }
 }
