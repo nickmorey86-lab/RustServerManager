@@ -59,3 +59,15 @@
     background-position: 0% 50%;
   }
 }
+
+@keyframes tabWrapperExit {
+    from {
+        opacity: 1;
+        transform: translateX(0);
+    }
+
+    to {
+        opacity: 0;
+        transform: translateX(-100%);
+    }
+}

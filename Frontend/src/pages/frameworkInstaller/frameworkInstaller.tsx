@@ -1,4 +1,9 @@
 import "./frameworkInstaller.css";
+import "./frameworkPages/frameworkOverview.css";
+
+import { createPortal } from "react-dom";
+
+import { ModalSave } from "../../components/notificationsModal/saveModal";
 
 import {
     useCallback,
@@ -7,7 +12,6 @@ import {
     useState
 } from "react";
 
-import { FrameworkOverview } from "./frameworkPages/frameworkOverview";
 import { FrameworkInstall } from "./frameworkPages/frameworkInstall";
 
 import { CarbonOverview } from "./frameworkPages/carbonOverview";
@@ -52,7 +56,7 @@ type FrameworkTab =
 
 
 // -------------------------------------------------------
-// FRAMEWORK INSTALLER
+// FRAMEWORK MANAGER
 // -------------------------------------------------------
 
 export function FrameworkInstaller() {
@@ -69,6 +73,12 @@ export function FrameworkInstaller() {
     const [detectionError, setDetectionError] =
         useState<string | null>(null);
 
+    // -------------------------------------------------------
+    // FRAMEWORK NOTIFICATIONS
+    // -------------------------------------------------------
+
+    const [frameworkSaveMessage, setFrameworkSaveMessage] =
+        useState<string | null>(null);
 
     // ---------------------------------------------------
     // ACTIVE PAGE
@@ -76,6 +86,7 @@ export function FrameworkInstaller() {
 
     const [activeTab, setActiveTab] =
         useState<FrameworkTab>("status");
+
 
     // ---------------------------------------------------
     // SUBPAGE ANIMATION
@@ -90,8 +101,9 @@ export function FrameworkInstaller() {
     const animationTimer =
         useRef<ReturnType<typeof setTimeout> | null>(null);
 
+
     // ---------------------------------------------------
-    // DETECT / REFRESH FRAMEWORK
+    // DETECT FRAMEWORK
     // ---------------------------------------------------
 
     const detectFramework = useCallback(async () => {
@@ -135,6 +147,7 @@ export function FrameworkInstaller() {
 
     }, [detectFramework]);
 
+
     // ---------------------------------------------------
     // CLEAN UP ANIMATION TIMER
     // ---------------------------------------------------
@@ -151,6 +164,100 @@ export function FrameworkInstaller() {
 
     }, []);
 
+    // -------------------------------------------------------
+    // CARBON UNINSTALL COMPLETED
+    // -------------------------------------------------------
+
+    const handleCarbonUninstalled = async (
+        backupPath: string
+    ) => {
+
+        // Refresh the parent framework state.
+
+        await detectFramework();
+
+        // Display the notification from the parent.
+
+        setFrameworkSaveMessage(
+            "Carbon was uninstalled successfully.\n\n" +
+            "Your Carbon files, plugins, configuration and data " +
+            "have been preserved at:\n" +
+            backupPath
+        );
+
+    };
+
+    // -------------------------------------------------------
+    // FRAMEWORK SWITCH COMPLETED
+    // -------------------------------------------------------
+
+    const handleFrameworkSwitched = async (
+        backupPath: string,
+        preservedData: boolean
+    ) => {
+
+        // Refresh framework detection.
+
+        await detectFramework();
+
+        // Display notification from the parent.
+
+        setFrameworkSaveMessage(
+            "Framework switched successfully from Carbon to uMod/Oxide.\n\n" +
+            (
+                preservedData
+                    ? "Your Carbon files have been backed up and the selected " +
+                    "plugin, configuration and data folders have been transferred.\n\n"
+                    : "The old Carbon framework data was removed as requested.\n\n"
+            ) +
+            "Recovery backup location:\n" +
+            backupPath
+        );
+
+    };
+
+    // -------------------------------------------------------
+// UMOD UNINSTALL COMPLETED
+// -------------------------------------------------------
+
+const handleUmodUninstalled = async (
+    backupPath: string
+) => {
+
+    await detectFramework();
+
+    setFrameworkSaveMessage(
+        "uMod/Oxide was uninstalled successfully.\n\n" +
+        "Your framework backup is located at:\n" +
+        backupPath
+    );
+
+};
+
+
+// -------------------------------------------------------
+// UMOD TO CARBON SWITCH COMPLETED
+// -------------------------------------------------------
+
+const handleUmodToCarbonSwitched = async (
+    backupPath: string,
+    preservedData: boolean
+) => {
+
+    await detectFramework();
+
+    setFrameworkSaveMessage(
+        "Framework switched successfully from uMod/Oxide to Carbon.\n\n" +
+        (
+            preservedData
+                ? "Your Oxide data was preserved and compatible files were transferred.\n\n"
+                : "The old Oxide data was removed as requested.\n\n"
+        ) +
+        "Framework backup location:\n" +
+        backupPath
+    );
+
+};
 
     // ---------------------------------------------------
     // AVAILABLE NAVIGATION
@@ -161,7 +268,15 @@ export function FrameworkInstaller() {
         label: string;
     }[] => {
 
-        switch (frameworkStatus?.framework) {
+        if (loading || detectionError || !frameworkStatus) {
+
+            return [
+                { id: "status", label: "Framework Status" }
+            ];
+
+        }
+
+        switch (frameworkStatus.framework) {
 
             case "vanilla":
                 return [
@@ -204,6 +319,7 @@ export function FrameworkInstaller() {
         ? activeTab
         : availableTabs[0].id;
 
+
     // ---------------------------------------------------
     // CHANGE ACTIVE TAB
     // ---------------------------------------------------
@@ -236,6 +352,68 @@ export function FrameworkInstaller() {
 
 
     // ---------------------------------------------------
+    // RENDER FRAMEWORK STATUS
+    // ---------------------------------------------------
+
+    const renderFrameworkStatus = () => {
+
+        let message = "Checking framework installation...";
+
+        if (detectionError) {
+
+            message =
+                `Framework detection failed: ${detectionError}`;
+
+        } else if (!loading && frameworkStatus) {
+
+            switch (frameworkStatus.framework) {
+
+                case "missing":
+                    message =
+                        "Rust Dedicated Server was not found. " +
+                        "Please install Rust before installing a framework.";
+                    break;
+
+                case "incomplete":
+                    message =
+                        "An incomplete framework installation was detected. " +
+                        "Resolve the installation before continuing.";
+                    break;
+
+                case "conflict":
+                    message =
+                        "Carbon and uMod installation files were both detected. " +
+                        "Resolve the conflict before continuing.";
+                    break;
+
+                default:
+                    message = frameworkStatus.message;
+                    break;
+
+            }
+
+        }
+
+        return (
+
+            <section className="rsm-section">
+
+                <div className="rsm-section-header">
+                    Framework Status
+                </div>
+
+                <div className="rsm-help-text">
+                    {message}
+                </div>
+
+            </section>
+
+        );
+
+    };
+
+
+    // ---------------------------------------------------
     // RENDER ACTIVE PAGE
     // ---------------------------------------------------
 
@@ -250,9 +428,13 @@ export function FrameworkInstaller() {
                     />
                 );
 
-
             case "carbonOverview":
-                return <CarbonOverview />;
+                return (
+                    <CarbonOverview
+                        onCarbonUninstalled={handleCarbonUninstalled}
+                        onFrameworkSwitched={handleFrameworkSwitched}
+                    />
+                );
 
             case "carbonConfiguration":
                 return <CarbonConfiguration />;
@@ -261,21 +443,19 @@ export function FrameworkInstaller() {
                 return <CarbonModules />;
 
             case "umodOverview":
-                return <UmodOverview />;
+                return (
+                    <UmodOverview
+                        onUmodUninstalled={handleUmodUninstalled}
+                        onFrameworkSwitched={handleUmodToCarbonSwitched}
+                    />
+                );
 
             case "umodConfiguration":
                 return <UmodConfiguration />;
 
             case "status":
             default:
-                return (
-                    <FrameworkOverview
-                        status={frameworkStatus}
-                        loading={loading}
-                        error={detectionError}
-                        onRefresh={detectFramework}
-                    />
-                );
+                return renderFrameworkStatus();
 
         }
 
@@ -327,14 +507,16 @@ export function FrameworkInstaller() {
 
 
                 {/* -----------------------------------------
-    ANIMATED FRAMEWORK CONTENT
------------------------------------------ */}
+                    ANIMATED FRAMEWORK CONTENT
+                ----------------------------------------- */}
 
                 <div className="rsm-framework-content">
 
                     {isAnimating &&
                         prevTab &&
-                        availableTabs.some(tab => tab.id === prevTab) && (
+                        availableTabs.some(
+                            tab => tab.id === prevTab
+                        ) && (
 
                             <div className="tab-wrapper tab-exit">
 
@@ -348,7 +530,9 @@ export function FrameworkInstaller() {
                     <div
                         key={currentTab}
                         className={`tab-wrapper ${isAnimating &&
-                            availableTabs.some(tab => tab.id === prevTab)
+                            availableTabs.some(
+                                tab => tab.id === prevTab
+                            )
                             ? "tab-enter animating"
                             : ""
                             }`}
@@ -362,7 +546,27 @@ export function FrameworkInstaller() {
 
             </div>
 
+            {/* -----------------------------------------
+    FRAMEWORK SUCCESS NOTIFICATION
+----------------------------------------- */}
+
+            {frameworkSaveMessage && createPortal(
+
+                <ModalSave
+                    title="Carbon Framework"
+                    message={frameworkSaveMessage}
+                    onClose={() =>
+                        setFrameworkSaveMessage(null)
+                    }
+                />,
+
+                document.body
+
+            )}
+
         </div>
+
+
 
     );
 

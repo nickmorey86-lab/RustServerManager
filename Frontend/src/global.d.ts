@@ -228,18 +228,122 @@ declare global {
 
         frameworkManager: {
 
+
             getStatus: () =>
                 Promise<FrameworkStatus>;
+
+
+            getCarbonInstalledVersion: () => Promise<{
+                success: boolean;
+                version: string | null;
+                source: string | null;
+                error?: string;
+            }>;
+
+            getCarbonLatestVersion: () => Promise<{
+                success: boolean;
+                version: string | null;
+                error?: string;
+            }>;
+
 
             installCarbon: () => Promise<
                 | { success: true }
                 | { success: false; error: string }
             >;
 
+
             installUmod: () => Promise<
                 | { success: true }
                 | { success: false; error: string }
             >;
+
+            previewCarbonUpdate: () => Promise<{
+                success: boolean;
+                releaseVersion?: string;
+                newFiles?: string[];
+                changedFiles?: string[];
+                unchangedFiles?: string[];
+                error?: string;
+            }>;
+
+            updateCarbon: () => Promise<
+                | { success: true }
+                | { success: false; error: string }
+            >;
+
+            uninstallCarbon: () => Promise<
+                | {
+                    success: true;
+                    backupPath: string;
+                }
+                | {
+                    success: false;
+                    error: string;
+                }
+            >;
+
+            switchCarbonToUmod: (
+                preserveData: boolean
+            ) => Promise<
+                | {
+                    success: true;
+                    backupPath: string;
+                }
+                | {
+                    success: false;
+                    error: string;
+                }
+            >;
+
+            getUmodInstallationManifest: () => Promise<{
+                serverPath: string;
+                version: string | null;
+                managedFiles: string[];
+                installedAt: string;
+            } | null>;
+
+            uninstallUmod: () => Promise<
+                | {
+                    success: true;
+                    backupPath: string;
+                }
+                | {
+                    success: false;
+                    error: string;
+                }
+            >;
+
+            switchUmodToCarbon: (
+                preserveData: boolean
+            ) => Promise<
+                | {
+                    success: true;
+                    backupPath: string;
+                }
+                | {
+                    success: false;
+                    error: string;
+                }
+            >;
+
+            getUmodInstalledVersion: () => Promise<{
+                success: boolean;
+                version: string | null;
+                error?: string;
+            }>;
+
+            getUmodLatestVersion: () => Promise<{
+                success: boolean;
+                version: string | null;
+                error?: string;
+            }>;
+
+            updateUmod: () => Promise<
+                | { success: true }
+                | { success: false; error: string }
+            >;
+
 
         };
 

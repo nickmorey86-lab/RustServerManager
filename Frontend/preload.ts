@@ -254,16 +254,66 @@ contextBridge.exposeInMainWorld("WhitelistUser", {
 // FRAMEWORK MANAGER API
 // -------------------------------------------------------
 
+
 contextBridge.exposeInMainWorld("frameworkManager", {
 
-    getStatus: () =>
-        ipcRenderer.invoke("framework:getStatus"),
 
-    installCarbon: () =>
-        ipcRenderer.invoke("framework:installCarbon"),
+  getStatus: () =>
+    ipcRenderer.invoke("framework:getStatus"),
 
-    installUmod: () =>
-        ipcRenderer.invoke("framework:installUmod")
+
+  getCarbonInstalledVersion: () =>
+    ipcRenderer.invoke("framework:getCarbonInstalledVersion"),
+
+  getCarbonLatestVersion: () =>
+    ipcRenderer.invoke("framework:getCarbonLatestVersion"),
+
+
+  installCarbon: () =>
+    ipcRenderer.invoke("framework:installCarbon"),
+
+
+  installUmod: () =>
+    ipcRenderer.invoke("framework:installUmod"),
+
+  previewCarbonUpdate: () =>
+    ipcRenderer.invoke("framework:previewCarbonUpdate"),
+
+  updateCarbon: () =>
+    ipcRenderer.invoke("framework:updateCarbon"),
+
+  uninstallCarbon: () =>
+    ipcRenderer.invoke("framework:uninstallCarbon"),
+
+  switchCarbonToUmod: (preserveData: boolean) =>
+    ipcRenderer.invoke(
+      "framework:switchCarbonToUmod",
+      preserveData
+    ),
+
+  getUmodInstallationManifest: () =>
+    ipcRenderer.invoke(
+      "framework:getUmodInstallationManifest"
+    ),
+
+  uninstallUmod: () =>
+    ipcRenderer.invoke("framework:uninstallUmod"),
+
+  switchUmodToCarbon: (preserveData: boolean) =>
+    ipcRenderer.invoke(
+      "framework:switchUmodToCarbon",
+      preserveData
+    ),
+
+  getUmodInstalledVersion: () =>
+    ipcRenderer.invoke("framework:getUmodInstalledVersion"),
+
+  getUmodLatestVersion: () =>
+    ipcRenderer.invoke("framework:getUmodLatestVersion"),
+
+  updateUmod: () =>
+    ipcRenderer.invoke("framework:updateUmod"),
+
 
 });
 

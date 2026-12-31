@@ -82,7 +82,7 @@ const isDev = !app.isPackaged;
 // PATHS (single consolidated storage base)
 // -------------------------------------------------------
 // All user JSON + theme assets are stored under ONE stable folder.
-const consolidatedDataRoot = path.join(app.getAppPath(), "app-data", "RustServerManager");
+const consolidatedDataRoot = path.join(app.getPath("userData"), "Rust Server Manager");
 const userThemesDir = path.join(consolidatedDataRoot, "themes");
 
 const userApiServicesDirBase = path.join(consolidatedDataRoot, "apiServices");

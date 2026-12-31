@@ -78,6 +78,8 @@ let statusMessage = "Server is stopped.";
 
 let operationInProgress = false;
 
+let frameworkOperationInProgress = false;
+
 let expectedShutdown = false;
 
 let exitPromise: Promise<void> | null = null;
@@ -98,6 +100,30 @@ let rconRecoveryTimer:
     ReturnType<typeof setInterval> | null = null;
 
 let rconRecoveryInProgress = false;
+
+// -------------------------------------------------------
+// FRAMEWORK OPERATION LOCK
+// -------------------------------------------------------
+
+export function beginFrameworkFileOperation(): void {
+
+    if (frameworkOperationInProgress) {
+        throw new Error(
+            "Another framework operation is already in progress."
+        );
+    }
+
+    assertServerStoppedForFileEditing();
+
+    frameworkOperationInProgress = true;
+}
+
+
+export function endFrameworkFileOperation(): void {
+
+    frameworkOperationInProgress = false;
+
+}
 
 // -------------------------------------------------------
 // STATUS
@@ -220,8 +246,9 @@ export function assertServerStoppedForFileEditing(): void {
 
         throw new Error(
             "RustDedicated.exe is currently running on this computer. " +
-            "Stop the Rust server before modifying users.cfg."
+            "Stop the Rust server before modifying server files."
         );
+
     }
 }
 
@@ -1146,6 +1173,15 @@ function errorMessage(error: unknown): string {
 
 export async function startServer(): Promise<ProcessResult> {
 
+    if (frameworkOperationInProgress) {
+
+        return {
+            success: false,
+            error: "A framework operation is in progress. Please wait before starting Rust."
+        };
+
+    }
+
     if (operationInProgress || serverProcess) {
 
         return {
@@ -1214,6 +1250,15 @@ export async function stopServer(): Promise<ProcessResult> {
 
 export async function restartServer(): Promise<ProcessResult> {
 
+    if (frameworkOperationInProgress) {
+
+        return {
+            success: false,
+            error: "A framework operation is in progress. Please wait before restarting Rust."
+        };
+
+    }
+
     if (operationInProgress) {
 
         return {
@@ -1259,6 +1304,103 @@ export async function restartServer(): Promise<ProcessResult> {
 
         operationInProgress = false;
     }
+}
+
+// -------------------------------------------------------
+// FRAMEWORK RESTORATION STARTUP
+// -------------------------------------------------------
+
+export async function runFrameworkRestorationStartup(): Promise<void> {
+
+    if (!frameworkOperationInProgress) {
+        throw new Error(
+            "Framework restoration requires an active framework operation."
+        );
+    }
+
+    if (
+        operationInProgress ||
+        serverProcess !== null ||
+        currentState !== "stopped"
+    ) {
+        throw new Error(
+            "Rust must be stopped before framework restoration."
+        );
+    }
+
+    operationInProgress = true;
+
+    try {
+
+        // -----------------------------------------------
+        // START RUST
+        // -----------------------------------------------
+
+        await startServerInternal();
+
+        // -----------------------------------------------
+        // WAIT FOR SERVER STARTUP
+        // -----------------------------------------------
+
+        const timeout = 180000;
+        const started = Date.now();
+
+        while (true) {
+
+            const status = getServerProcessStatus();
+
+            if (status.state === "running") {
+                break;
+            }
+
+            if (
+                status.state === "failed" ||
+                status.state === "stopped" ||
+                serverProcess === null
+            ) {
+                throw new Error(
+                    "Rust exited before restoration startup completed."
+                );
+            }
+
+            if (Date.now() - started >= timeout) {
+                throw new Error(
+                    "Rust did not complete restoration startup within three minutes."
+                );
+            }
+
+            await new Promise<void>(resolve => {
+                setTimeout(resolve, 1000);
+            });
+
+        }
+
+        console.log(
+            "[RSM Framework] Vanilla Rust startup verified."
+        );
+
+        // -----------------------------------------------
+        // STOP RUST GRACEFULLY
+        // -----------------------------------------------
+
+        await stopServerInternal();
+
+        if (currentState !== "stopped") {
+            throw new Error(
+                "Rust did not confirm a complete shutdown."
+            );
+        }
+
+        console.log(
+            "[RSM Framework] Vanilla Rust restoration startup completed."
+        );
+
+    } finally {
+
+        operationInProgress = false;
+
+    }
+
 }
 
 // -------------------------------------------------------

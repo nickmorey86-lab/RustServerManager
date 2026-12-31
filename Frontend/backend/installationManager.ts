@@ -31,7 +31,7 @@ type SaveResult =
 const DEFAULT_SERVER_NAME = "Server1";
 
 function getConfigurationPath(): string {
-    return path.join(app.getPath("userData"), "RustServerManager", "workspace.json");
+    return path.join(app.getPath("userData"), "Rust Server Manager", "serverInfo", "workspace.json");
 }
 
 function getDefaultWorkspacePath(): string {

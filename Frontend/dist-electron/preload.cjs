@@ -127,8 +127,28 @@ import_electron.contextBridge.exposeInMainWorld("WhitelistUser", {
 });
 import_electron.contextBridge.exposeInMainWorld("frameworkManager", {
   getStatus: () => import_electron.ipcRenderer.invoke("framework:getStatus"),
+  getCarbonInstalledVersion: () => import_electron.ipcRenderer.invoke("framework:getCarbonInstalledVersion"),
+  getCarbonLatestVersion: () => import_electron.ipcRenderer.invoke("framework:getCarbonLatestVersion"),
   installCarbon: () => import_electron.ipcRenderer.invoke("framework:installCarbon"),
-  installUmod: () => import_electron.ipcRenderer.invoke("framework:installUmod")
+  installUmod: () => import_electron.ipcRenderer.invoke("framework:installUmod"),
+  previewCarbonUpdate: () => import_electron.ipcRenderer.invoke("framework:previewCarbonUpdate"),
+  updateCarbon: () => import_electron.ipcRenderer.invoke("framework:updateCarbon"),
+  uninstallCarbon: () => import_electron.ipcRenderer.invoke("framework:uninstallCarbon"),
+  switchCarbonToUmod: (preserveData) => import_electron.ipcRenderer.invoke(
+    "framework:switchCarbonToUmod",
+    preserveData
+  ),
+  getUmodInstallationManifest: () => import_electron.ipcRenderer.invoke(
+    "framework:getUmodInstallationManifest"
+  ),
+  uninstallUmod: () => import_electron.ipcRenderer.invoke("framework:uninstallUmod"),
+  switchUmodToCarbon: (preserveData) => import_electron.ipcRenderer.invoke(
+    "framework:switchUmodToCarbon",
+    preserveData
+  ),
+  getUmodInstalledVersion: () => import_electron.ipcRenderer.invoke("framework:getUmodInstalledVersion"),
+  getUmodLatestVersion: () => import_electron.ipcRenderer.invoke("framework:getUmodLatestVersion"),
+  updateUmod: () => import_electron.ipcRenderer.invoke("framework:updateUmod")
 });
 import_electron.contextBridge.exposeInMainWorld("serverInstaller", {
   getStatus: () => import_electron.ipcRenderer.invoke(

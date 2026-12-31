@@ -332,18 +332,20 @@ function runSteamCMD(executable, args, sender) {
       const progressMatch = text.match(
         /progress:\s*(\d+(?:\.\d+)?)/i
       );
-      if (progressMatch) {
-        const percent = Number(progressMatch[1]);
-        emit2(sender, {
-          stage: "downloading",
-          message: text.slice(0, 240),
-          percent: Math.max(0, Math.min(100, percent))
-        });
-      } else {
-        emit2(sender, {
-          stage: "installing",
-          message: text.slice(0, 240)
-        });
+      if (sender) {
+        if (progressMatch) {
+          const percent = Number(progressMatch[1]);
+          emit2(sender, {
+            stage: "downloading",
+            message: text.slice(0, 240),
+            percent: Math.max(0, Math.min(100, percent))
+          });
+        } else {
+          emit2(sender, {
+            stage: "installing",
+            message: text.slice(0, 240)
+          });
+        }
       }
     }
     function consume(chunk) {
@@ -481,7 +483,6 @@ async function installRustServer(paths, sender) {
       percent: 100
     });
     return { success: true };
-    return { success: true };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     emit2(sender, {
@@ -492,6 +493,72 @@ async function installRustServer(paths, sender) {
       success: false,
       error: message
     };
+  } finally {
+    busy2 = false;
+  }
+}
+async function validateExistingRustServer(steamCMDPath, serverPath) {
+  if (busy2) {
+    throw new Error(
+      "Another Rust installation or validation is already running."
+    );
+  }
+  busy2 = true;
+  try {
+    if (process.platform !== "win32") {
+      throw new Error(
+        "Rust validation currently supports Windows only."
+      );
+    }
+    if (!import_node_path2.default.isAbsolute(steamCMDPath) || !import_node_path2.default.isAbsolute(serverPath)) {
+      throw new Error(
+        "The configured SteamCMD or Rust server path is invalid."
+      );
+    }
+    const steamExecutable = import_node_path2.default.join(
+      steamCMDPath,
+      "steamcmd.exe"
+    );
+    const rustExecutable = import_node_path2.default.join(
+      serverPath,
+      "RustDedicated.exe"
+    );
+    if (!isFile(steamExecutable)) {
+      throw new Error(
+        "SteamCMD could not be found."
+      );
+    }
+    if (!isFile(rustExecutable)) {
+      throw new Error(
+        "RustDedicated.exe could not be found."
+      );
+    }
+    const args = [
+      "+force_install_dir",
+      import_node_path2.default.resolve(serverPath),
+      "+login",
+      "anonymous",
+      "+app_update",
+      RUST_APP_ID,
+      "validate",
+      "+quit"
+    ];
+    console.log(
+      "[RSM Rust] Validating existing Rust installation..."
+    );
+    await runSteamCMD(
+      steamExecutable,
+      args
+    );
+    if (!isFile(rustExecutable)) {
+      throw new Error(
+        "SteamCMD completed, but RustDedicated.exe is missing."
+      );
+    }
+    markRustServerReady(serverPath);
+    console.log(
+      "[RSM Rust] Existing Rust installation validated successfully."
+    );
   } finally {
     busy2 = false;
   }
@@ -519,7 +586,7 @@ function registerRustServerHandlers(getPaths) {
 // backend/installationManager.ts
 var DEFAULT_SERVER_NAME = "Server1";
 function getConfigurationPath() {
-  return import_path.default.join(import_electron3.app.getPath("userData"), "RustServerManager", "workspace.json");
+  return import_path.default.join(import_electron3.app.getPath("userData"), "Rust Server Manager", "serverInfo", "workspace.json");
 }
 function getDefaultWorkspacePath() {
   return import_path.default.join(import_electron3.app.getPath("documents"), "RustServerManager");
@@ -710,6 +777,7 @@ function registerInstallationHandlers() {
 var import_electron7 = require("electron");
 var import_node_fs5 = __toESM(require("node:fs"));
 var import_node_path5 = __toESM(require("node:path"));
+var import_node_crypto3 = require("node:crypto");
 
 // backend/serverProcessManager.ts
 var import_electron6 = require("electron");
@@ -1621,6 +1689,7 @@ var startedAt = null;
 var lastExitCode = null;
 var statusMessage = "Server is stopped.";
 var operationInProgress = false;
+var frameworkOperationInProgress = false;
 var expectedShutdown = false;
 var exitPromise = null;
 var resolveExit = null;
@@ -1630,6 +1699,18 @@ var RCON_RETRY_INTERVAL = 3e3;
 var RCON_RECOVERY_INTERVAL = 1e4;
 var rconRecoveryTimer = null;
 var rconRecoveryInProgress = false;
+function beginFrameworkFileOperation() {
+  if (frameworkOperationInProgress) {
+    throw new Error(
+      "Another framework operation is already in progress."
+    );
+  }
+  assertServerStoppedForFileEditing();
+  frameworkOperationInProgress = true;
+}
+function endFrameworkFileOperation() {
+  frameworkOperationInProgress = false;
+}
 function getServerProcessStatus() {
   return {
     state: currentState,
@@ -1701,7 +1782,7 @@ function assertServerStoppedForFileEditing() {
   }
   if (isRustDedicatedRunning()) {
     throw new Error(
-      "RustDedicated.exe is currently running on this computer. Stop the Rust server before modifying users.cfg."
+      "RustDedicated.exe is currently running on this computer. Stop the Rust server before modifying server files."
     );
   }
 }
@@ -2223,6 +2304,12 @@ function errorMessage(error) {
   return error instanceof Error ? error.message : String(error);
 }
 async function startServer() {
+  if (frameworkOperationInProgress) {
+    return {
+      success: false,
+      error: "A framework operation is in progress. Please wait before starting Rust."
+    };
+  }
   if (operationInProgress || serverProcess) {
     return {
       success: false,
@@ -2269,6 +2356,12 @@ async function stopServer() {
   }
 }
 async function restartServer() {
+  if (frameworkOperationInProgress) {
+    return {
+      success: false,
+      error: "A framework operation is in progress. Please wait before restarting Rust."
+    };
+  }
   if (operationInProgress) {
     return {
       success: false,
@@ -2302,6 +2395,57 @@ async function restartServer() {
     operationInProgress = false;
   }
 }
+async function runFrameworkRestorationStartup() {
+  if (!frameworkOperationInProgress) {
+    throw new Error(
+      "Framework restoration requires an active framework operation."
+    );
+  }
+  if (operationInProgress || serverProcess !== null || currentState !== "stopped") {
+    throw new Error(
+      "Rust must be stopped before framework restoration."
+    );
+  }
+  operationInProgress = true;
+  try {
+    await startServerInternal();
+    const timeout = 18e4;
+    const started = Date.now();
+    while (true) {
+      const status = getServerProcessStatus();
+      if (status.state === "running") {
+        break;
+      }
+      if (status.state === "failed" || status.state === "stopped" || serverProcess === null) {
+        throw new Error(
+          "Rust exited before restoration startup completed."
+        );
+      }
+      if (Date.now() - started >= timeout) {
+        throw new Error(
+          "Rust did not complete restoration startup within three minutes."
+        );
+      }
+      await new Promise((resolve) => {
+        setTimeout(resolve, 1e3);
+      });
+    }
+    console.log(
+      "[RSM Framework] Vanilla Rust startup verified."
+    );
+    await stopServerInternal();
+    if (currentState !== "stopped") {
+      throw new Error(
+        "Rust did not confirm a complete shutdown."
+      );
+    }
+    console.log(
+      "[RSM Framework] Vanilla Rust restoration startup completed."
+    );
+  } finally {
+    operationInProgress = false;
+  }
+}
 function registerServerProcessHandlers() {
   import_electron6.ipcMain.handle(
     "serverprocess:status",
@@ -2329,6 +2473,158 @@ var import_promises2 = require("node:stream/promises");
 var import_node_child_process4 = require("node:child_process");
 var import_node_util2 = require("node:util");
 var execFileAsync2 = (0, import_node_util2.promisify)(import_node_child_process4.execFile);
+var carbonUpdateInProgress = false;
+function getUmodManifestPath(serverPath) {
+  const installation = getInstallationStatus();
+  return import_node_path5.default.join(
+    installation.userPreferencesPath,
+    "Frameworks",
+    import_node_path5.default.basename(serverPath),
+    "umod-installation.json"
+  );
+}
+function collectUmodManagedFiles(extractionPath) {
+  const managedPath = import_node_path5.default.join(
+    extractionPath,
+    "RustDedicated_Data",
+    "Managed"
+  );
+  const files = [];
+  function walk(directory) {
+    for (const entry of import_node_fs5.default.readdirSync(
+      directory,
+      { withFileTypes: true }
+    )) {
+      const fullPath = import_node_path5.default.join(
+        directory,
+        entry.name
+      );
+      if (entry.isDirectory()) {
+        walk(fullPath);
+      } else if (entry.isFile()) {
+        files.push(
+          import_node_path5.default.relative(managedPath, fullPath)
+        );
+      } else {
+        throw new Error(
+          `Unsupported uMod archive entry: ${fullPath}`
+        );
+      }
+    }
+  }
+  walk(managedPath);
+  return files.sort();
+}
+function saveUmodInstallationManifest(serverPath, version, managedFiles) {
+  const manifestPath = getUmodManifestPath(serverPath);
+  const manifest = {
+    serverPath: import_node_path5.default.resolve(serverPath),
+    version,
+    managedFiles,
+    installedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  import_node_fs5.default.mkdirSync(
+    import_node_path5.default.dirname(manifestPath),
+    { recursive: true }
+  );
+  const temporaryPath = manifestPath + ".tmp";
+  import_node_fs5.default.writeFileSync(
+    temporaryPath,
+    JSON.stringify(manifest, null, 2),
+    "utf8"
+  );
+  import_node_fs5.default.renameSync(
+    temporaryPath,
+    manifestPath
+  );
+}
+function loadUmodInstallationManifest(serverPath) {
+  const manifestPath = getUmodManifestPath(serverPath);
+  if (!isFile2(manifestPath)) {
+    return null;
+  }
+  const manifest = JSON.parse(
+    import_node_fs5.default.readFileSync(manifestPath, "utf8")
+  );
+  if (import_node_path5.default.resolve(manifest.serverPath) !== import_node_path5.default.resolve(serverPath) || !Array.isArray(manifest.managedFiles) || !manifest.managedFiles.every(
+    (file) => typeof file === "string" && file.length > 0 && !import_node_path5.default.isAbsolute(file) && !file.split(/[\\/]/).includes("..")
+  )) {
+    throw new Error(
+      "The saved uMod installation manifest is invalid."
+    );
+  }
+  return manifest;
+}
+var OXIDE_MANAGED_FILES = [
+  "Oxide.Unity.dll",
+  "Oxide.SQLite.dll",
+  "Oxide.Rust.dll",
+  "Oxide.References.dll",
+  "Oxide.MySql.dll",
+  "Oxide.CSharp.dll",
+  "Oxide.Core.dll",
+  "Oxide.Common.dll"
+];
+function removeOxideManagedFiles(serverPath) {
+  const managedPath = import_node_path5.default.join(
+    serverPath,
+    "RustDedicated_Data",
+    "Managed"
+  );
+  for (const filename of OXIDE_MANAGED_FILES) {
+    const filePath = import_node_path5.default.join(
+      managedPath,
+      filename
+    );
+    if (!import_node_fs5.default.existsSync(filePath)) {
+      continue;
+    }
+    if (!isFile2(filePath)) {
+      throw new Error(
+        `Expected an Oxide DLL but found another file type: ${filename}`
+      );
+    }
+    import_node_fs5.default.rmSync(filePath);
+    console.log(
+      "[RSM Framework] Removed Oxide assembly:",
+      filename
+    );
+  }
+}
+async function restoreVanillaFromUmod(serverPath, steamCMDPath) {
+  removeOxideManagedFiles(serverPath);
+  const compilerPath = import_node_path5.default.join(
+    serverPath,
+    "OxideCompiler.exe"
+  );
+  if (isFile2(compilerPath)) {
+    import_node_fs5.default.rmSync(compilerPath);
+  }
+  const oxidePath = import_node_path5.default.join(
+    serverPath,
+    "oxide"
+  );
+  if (isDirectory2(oxidePath)) {
+    import_node_fs5.default.rmSync(
+      oxidePath,
+      {
+        recursive: true,
+        force: true
+      }
+    );
+  }
+  await validateExistingRustServer(
+    steamCMDPath,
+    serverPath
+  );
+  await runFrameworkRestorationStartup();
+  const status = getFrameworkStatus();
+  if (status.framework !== "vanilla") {
+    throw new Error(
+      "Rust restoration completed, but Vanilla framework detection failed."
+    );
+  }
+}
 function isFile2(filePath) {
   try {
     return import_node_fs5.default.statSync(filePath).isFile();
@@ -2403,6 +2699,128 @@ function getFrameworkStatus() {
     message
   };
 }
+function saveCarbonVersionRecord(serverPath, version) {
+  const recordPath = import_node_path5.default.join(
+    serverPath,
+    "carbon",
+    ".rsm-version.json"
+  );
+  import_node_fs5.default.writeFileSync(
+    recordPath,
+    JSON.stringify(
+      { version },
+      null,
+      2
+    ),
+    "utf8"
+  );
+}
+function getCarbonInstalledVersion() {
+  const status = getFrameworkStatus();
+  if (status.framework !== "carbon") {
+    return {
+      success: false,
+      version: null,
+      source: null,
+      error: "Carbon is not currently installed."
+    };
+  }
+  const logsPath = import_node_path5.default.join(
+    status.serverPath,
+    "carbon",
+    "logs"
+  );
+  const coreLog = import_node_path5.default.join(
+    logsPath,
+    "Carbon.Core.log"
+  );
+  if (isFile2(coreLog)) {
+    try {
+      const content = import_node_fs5.default.readFileSync(
+        coreLog,
+        "utf8"
+      );
+      const matches = [
+        ...content.matchAll(
+          /\bCarbon\s+(\d+\.\d+\.\d+(?:\.\d+)?)\s+\[/g
+        )
+      ];
+      const latestMatch = matches.at(-1);
+      if (latestMatch) {
+        return {
+          success: true,
+          version: latestMatch[1],
+          source: "Carbon.Core.log"
+        };
+      }
+    } catch (error) {
+      console.warn(
+        "[RSM Framework] Unable to read Carbon core log:",
+        error
+      );
+    }
+  }
+  const preloaderLog = import_node_path5.default.join(
+    logsPath,
+    "Carbon.Preloader.log"
+  );
+  if (isFile2(preloaderLog)) {
+    try {
+      const content = import_node_fs5.default.readFileSync(
+        preloaderLog,
+        "utf8"
+      );
+      const matches = [
+        ...content.matchAll(
+          /Running Production build \[(\d+\.\d+\.\d+)\]/g
+        )
+      ];
+      const latestMatch = matches.at(-1);
+      if (latestMatch) {
+        return {
+          success: true,
+          version: latestMatch[1],
+          source: "Carbon.Preloader.log"
+        };
+      }
+    } catch (error) {
+      console.warn(
+        "[RSM Framework] Unable to read Carbon preloader log:",
+        error
+      );
+    }
+  }
+  const recordPath = import_node_path5.default.join(
+    status.serverPath,
+    "carbon",
+    ".rsm-version.json"
+  );
+  if (isFile2(recordPath)) {
+    try {
+      const record = JSON.parse(
+        import_node_fs5.default.readFileSync(recordPath, "utf8")
+      );
+      if (typeof record.version === "string" && /^\d+\.\d+\.\d+(?:\.\d+)?$/.test(record.version)) {
+        return {
+          success: true,
+          version: record.version,
+          source: "RSM Installation Record"
+        };
+      }
+    } catch (error) {
+      console.warn(
+        "[RSM Framework] Unable to read Carbon installation record:",
+        error
+      );
+    }
+  }
+  return {
+    success: false,
+    version: null,
+    source: null,
+    error: "Carbon version information could not be found."
+  };
+}
 var CARBON_RELEASE_API = "https://api.github.com/repos/CarbonCommunity/Carbon/releases/tags/production_build";
 var UMOD_RELEASE_API = "https://api.github.com/repos/OxideMod/Oxide.Rust/releases/latest";
 function getJson(url) {
@@ -2442,6 +2860,97 @@ function getJson(url) {
       }
     ).on("error", reject);
   });
+}
+function compareFrameworkVersions(installed, latest) {
+  const installedParts = installed.split(".").map(Number);
+  const latestParts = latest.split(".").map(Number);
+  const length = Math.max(
+    installedParts.length,
+    latestParts.length
+  );
+  for (let i = 0; i < length; i++) {
+    const installedPart = installedParts[i] ?? 0;
+    const latestPart = latestParts[i] ?? 0;
+    if (installedPart < latestPart) return -1;
+    if (installedPart > latestPart) return 1;
+  }
+  return 0;
+}
+async function getCarbonLatestVersion() {
+  try {
+    const release = await getJson(CARBON_RELEASE_API);
+    const match = release.name.match(
+      /\bv?(\d+\.\d+\.\d+(?:\.\d+)?)\b/i
+    );
+    if (!match) {
+      return {
+        success: false,
+        version: null,
+        error: "The latest Carbon release version could not be identified."
+      };
+    }
+    return {
+      success: true,
+      version: match[1]
+    };
+  } catch (error) {
+    return {
+      success: false,
+      version: null,
+      error: error instanceof Error ? error.message : String(error)
+    };
+  }
+}
+async function getUmodLatestVersion() {
+  const release = await getJson(UMOD_RELEASE_API);
+  const match = release.name.match(
+    /\bv?(\d+\.\d+\.\d+(?:\.\d+)?)\b/i
+  );
+  return match ? match[1] : null;
+}
+function getUmodInstalledVersion() {
+  try {
+    const status = getFrameworkStatus();
+    if (status.framework !== "umod") {
+      throw new Error("uMod/Oxide is not installed.");
+    }
+    const manifest = loadUmodInstallationManifest(status.serverPath);
+    if (!manifest?.version) {
+      throw new Error(
+        "The installed uMod version could not be determined."
+      );
+    }
+    return {
+      success: true,
+      version: manifest.version
+    };
+  } catch (error) {
+    return {
+      success: false,
+      version: null,
+      error: error instanceof Error ? error.message : String(error)
+    };
+  }
+}
+async function getUmodLatestVersionInfo() {
+  try {
+    const version = await getUmodLatestVersion();
+    if (!version) {
+      throw new Error(
+        "The latest uMod release version could not be determined."
+      );
+    }
+    return {
+      success: true,
+      version
+    };
+  } catch (error) {
+    return {
+      success: false,
+      version: null,
+      error: error instanceof Error ? error.message : String(error)
+    };
+  }
 }
 var MAX_CARBON_DOWNLOAD = 200 * 1024 * 1024;
 async function downloadFrameworkArchive(destination, releaseApi, archiveName) {
@@ -2709,6 +3218,924 @@ function installCarbonFiles(extractionPath, serverPath) {
     "[RSM Framework] Carbon files copied successfully."
   );
 }
+async function previewCarbonUpdate() {
+  let temporaryDirectory = null;
+  try {
+    let getFileHash = function(filePath) {
+      const content = import_node_fs5.default.readFileSync(filePath);
+      return (0, import_node_crypto3.createHash)("sha256").update(content).digest("hex");
+    }, inspectDirectory = function(directory) {
+      const entries = import_node_fs5.default.readdirSync(
+        directory,
+        { withFileTypes: true }
+      );
+      for (const entry of entries) {
+        const sourcePath = import_node_path5.default.join(
+          directory,
+          entry.name
+        );
+        if (entry.isDirectory()) {
+          inspectDirectory(sourcePath);
+          continue;
+        }
+        if (!entry.isFile()) {
+          continue;
+        }
+        const relativePath = import_node_path5.default.relative(
+          extractionPath,
+          sourcePath
+        );
+        const destinationPath = import_node_path5.default.join(
+          frameworkStatus.serverPath,
+          relativePath
+        );
+        if (!isFile2(destinationPath)) {
+          newFiles.push(relativePath);
+          continue;
+        }
+        const sourceHash = getFileHash(sourcePath);
+        const destinationHash = getFileHash(destinationPath);
+        if (sourceHash === destinationHash) {
+          unchangedFiles.push(relativePath);
+        } else {
+          changedFiles.push(relativePath);
+        }
+      }
+    };
+    const frameworkStatus = getFrameworkStatus();
+    if (frameworkStatus.framework !== "carbon") {
+      throw new Error(
+        "Carbon must be installed before checking for updates."
+      );
+    }
+    assertServerStoppedForFileEditing();
+    const release = await getCarbonLatestVersion();
+    if (!release.success || !release.version) {
+      throw new Error(
+        release.error ?? "Unable to retrieve the latest Carbon version."
+      );
+    }
+    temporaryDirectory = import_node_fs5.default.mkdtempSync(
+      import_node_path5.default.join(import_node_os2.default.tmpdir(), "rsm-carbon-preview-")
+    );
+    const archivePath = import_node_path5.default.join(
+      temporaryDirectory,
+      "Carbon.Windows.Release.zip"
+    );
+    const extractionPath = import_node_path5.default.join(
+      temporaryDirectory,
+      "extracted"
+    );
+    await downloadFrameworkArchive(
+      archivePath,
+      CARBON_RELEASE_API,
+      "Carbon.Windows.Release.zip"
+    );
+    await inspectCarbonArchive(
+      archivePath,
+      extractionPath
+    );
+    const newFiles = [];
+    const changedFiles = [];
+    const unchangedFiles = [];
+    inspectDirectory(extractionPath);
+    newFiles.sort();
+    changedFiles.sort();
+    unchangedFiles.sort();
+    console.log(
+      "[RSM Framework] Carbon update preview complete."
+    );
+    console.log(
+      "[RSM Framework] Release version:",
+      release.version
+    );
+    console.log(
+      "[RSM Framework] New files:",
+      newFiles.length
+    );
+    console.log(
+      "[RSM Framework] Changed files:",
+      changedFiles.length
+    );
+    console.log(
+      "[RSM Framework] Unchanged files:",
+      unchangedFiles.length
+    );
+    return {
+      success: true,
+      releaseVersion: release.version,
+      newFiles,
+      changedFiles,
+      unchangedFiles
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : String(error)
+    };
+  } finally {
+    if (temporaryDirectory) {
+      import_node_fs5.default.rmSync(
+        temporaryDirectory,
+        {
+          recursive: true,
+          force: true
+        }
+      );
+    }
+  }
+}
+async function updateCarbon() {
+  if (carbonUpdateInProgress) {
+    return {
+      success: false,
+      error: "A Carbon update is already in progress."
+    };
+  }
+  carbonUpdateInProgress = true;
+  let temporaryDirectory = null;
+  let frameworkLockAcquired = false;
+  try {
+    let collectFiles = function(directory) {
+      const entries = import_node_fs5.default.readdirSync(
+        directory,
+        { withFileTypes: true }
+      );
+      for (const entry of entries) {
+        const fullPath = import_node_path5.default.join(
+          directory,
+          entry.name
+        );
+        if (entry.isDirectory()) {
+          collectFiles(fullPath);
+          continue;
+        }
+        if (entry.isFile()) {
+          releaseFiles.push(
+            import_node_path5.default.relative(
+              extractionPath,
+              fullPath
+            )
+          );
+        }
+      }
+    };
+    beginFrameworkFileOperation();
+    frameworkLockAcquired = true;
+    const frameworkStatus = getFrameworkStatus();
+    if (frameworkStatus.framework !== "carbon") {
+      throw new Error(
+        "Carbon must be installed before it can be updated."
+      );
+    }
+    assertServerStoppedForFileEditing();
+    const installed = getCarbonInstalledVersion();
+    if (!installed.success || !installed.version) {
+      throw new Error(
+        installed.error ?? "Unable to determine installed Carbon version."
+      );
+    }
+    const latest = await getCarbonLatestVersion();
+    if (!latest.success || !latest.version) {
+      throw new Error(
+        latest.error ?? "Unable to determine latest Carbon version."
+      );
+    }
+    const comparison = compareFrameworkVersions(
+      installed.version,
+      latest.version
+    );
+    if (comparison >= 0) {
+      throw new Error(
+        comparison === 0 ? "Carbon is already up to date." : "The installed Carbon version is newer than the available release."
+      );
+    }
+    temporaryDirectory = import_node_fs5.default.mkdtempSync(
+      import_node_path5.default.join(import_node_os2.default.tmpdir(), "rsm-carbon-update-")
+    );
+    const archivePath = import_node_path5.default.join(
+      temporaryDirectory,
+      "Carbon.Windows.Release.zip"
+    );
+    const extractionPath = import_node_path5.default.join(
+      temporaryDirectory,
+      "extracted"
+    );
+    const backupPath = import_node_path5.default.join(
+      temporaryDirectory,
+      "backup"
+    );
+    await downloadFrameworkArchive(
+      archivePath,
+      CARBON_RELEASE_API,
+      "Carbon.Windows.Release.zip"
+    );
+    await inspectCarbonArchive(
+      archivePath,
+      extractionPath
+    );
+    const releaseFiles = [];
+    collectFiles(extractionPath);
+    const allowedRoots = /* @__PURE__ */ new Set([
+      "Carbon.targets",
+      "doorstop_config.ini",
+      "winhttp.dll"
+    ]);
+    for (const relativePath of releaseFiles) {
+      const parts = relativePath.split(import_node_path5.default.sep);
+      const allowed = allowedRoots.has(relativePath) || parts[0] === "carbon" && (parts[1] === "managed" || parts[1] === "native") && parts.length > 2;
+      if (!allowed) {
+        throw new Error(
+          `Unexpected Carbon release file: ${relativePath}`
+        );
+      }
+    }
+    if (releaseFiles.length === 0) {
+      throw new Error(
+        "The Carbon release contains no framework files."
+      );
+    }
+    const existingFiles = [];
+    const newFiles = [];
+    for (const relativePath of releaseFiles) {
+      const destination = import_node_path5.default.join(
+        frameworkStatus.serverPath,
+        relativePath
+      );
+      if (isFile2(destination)) {
+        const backupDestination = import_node_path5.default.join(
+          backupPath,
+          relativePath
+        );
+        import_node_fs5.default.mkdirSync(
+          import_node_path5.default.dirname(backupDestination),
+          { recursive: true }
+        );
+        import_node_fs5.default.copyFileSync(
+          destination,
+          backupDestination
+        );
+        existingFiles.push(relativePath);
+      } else {
+        if (import_node_fs5.default.existsSync(destination)) {
+          throw new Error(
+            `A non-file entry blocks the update: ${relativePath}`
+          );
+        }
+        newFiles.push(relativePath);
+      }
+    }
+    console.log(
+      "[RSM Framework] Carbon backup complete:",
+      existingFiles.length,
+      "existing files."
+    );
+    assertServerStoppedForFileEditing();
+    const modifiedFiles = [];
+    try {
+      for (const relativePath of releaseFiles) {
+        const source = import_node_path5.default.join(
+          extractionPath,
+          relativePath
+        );
+        const destination = import_node_path5.default.join(
+          frameworkStatus.serverPath,
+          relativePath
+        );
+        import_node_fs5.default.mkdirSync(
+          import_node_path5.default.dirname(destination),
+          { recursive: true }
+        );
+        modifiedFiles.push(relativePath);
+        import_node_fs5.default.copyFileSync(
+          source,
+          destination
+        );
+      }
+      for (const relativePath of releaseFiles) {
+        const source = import_node_path5.default.join(
+          extractionPath,
+          relativePath
+        );
+        const destination = import_node_path5.default.join(
+          frameworkStatus.serverPath,
+          relativePath
+        );
+        const sourceHash = (0, import_node_crypto3.createHash)("sha256").update(import_node_fs5.default.readFileSync(source)).digest("hex");
+        const destinationHash = (0, import_node_crypto3.createHash)("sha256").update(import_node_fs5.default.readFileSync(destination)).digest("hex");
+        if (sourceHash !== destinationHash) {
+          throw new Error(
+            `Carbon update verification failed: ${relativePath}`
+          );
+        }
+      }
+    } catch (updateError) {
+      console.error(
+        "[RSM Framework] Carbon update failed. Restoring backup.",
+        updateError
+      );
+      const rollbackErrors = [];
+      for (const relativePath of modifiedFiles.reverse()) {
+        const destination = import_node_path5.default.join(
+          frameworkStatus.serverPath,
+          relativePath
+        );
+        const backupSource = import_node_path5.default.join(
+          backupPath,
+          relativePath
+        );
+        try {
+          if (isFile2(backupSource)) {
+            import_node_fs5.default.copyFileSync(
+              backupSource,
+              destination
+            );
+          } else if (newFiles.includes(relativePath)) {
+            import_node_fs5.default.rmSync(
+              destination,
+              { force: true }
+            );
+          }
+        } catch (rollbackError) {
+          rollbackErrors.push(
+            `${relativePath}: ${String(rollbackError)}`
+          );
+        }
+      }
+      if (rollbackErrors.length > 0) {
+        const recoveryPath = import_node_path5.default.join(
+          frameworkStatus.serverPath,
+          "..",
+          `rsm-carbon-recovery-${Date.now()}`
+        );
+        import_node_fs5.default.cpSync(
+          backupPath,
+          recoveryPath,
+          { recursive: true }
+        );
+        throw new Error(
+          `Carbon update failed and automatic restoration was incomplete. A recovery backup was saved to: ${recoveryPath}. ` + rollbackErrors.join("; ")
+        );
+      }
+      throw new Error(
+        "Carbon update failed. Previous framework files were restored. " + (updateError instanceof Error ? updateError.message : String(updateError))
+      );
+    }
+    try {
+      saveCarbonVersionRecord(
+        frameworkStatus.serverPath,
+        latest.version
+      );
+    } catch (error) {
+      console.warn(
+        "[RSM Framework] Carbon updated, but the version record could not be saved:",
+        error
+      );
+    }
+    console.log(
+      "[RSM Framework] Carbon framework updated successfully."
+    );
+    console.log(
+      "[RSM Framework] Updated release:",
+      latest.version
+    );
+    return {
+      success: true
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : String(error)
+    };
+  } finally {
+    if (temporaryDirectory) {
+      try {
+        import_node_fs5.default.rmSync(
+          temporaryDirectory,
+          {
+            recursive: true,
+            force: true
+          }
+        );
+      } catch (cleanupError) {
+        console.warn(
+          "[RSM Framework] Unable to remove update workspace:",
+          cleanupError
+        );
+      }
+    }
+    if (frameworkLockAcquired) {
+      endFrameworkFileOperation();
+    }
+    carbonUpdateInProgress = false;
+  }
+}
+async function uninstallCarbon() {
+  let frameworkLockAcquired = false;
+  try {
+    const status = getFrameworkStatus();
+    if (status.framework !== "carbon") {
+      throw new Error(
+        "Carbon is not currently installed."
+      );
+    }
+    beginFrameworkFileOperation();
+    frameworkLockAcquired = true;
+    const serverPath = status.serverPath;
+    const backupRoot = import_node_path5.default.join(
+      import_node_path5.default.dirname(serverPath),
+      "RSM-FrameworkBackups"
+    );
+    import_node_fs5.default.mkdirSync(
+      backupRoot,
+      { recursive: true }
+    );
+    const backupPath = import_node_fs5.default.mkdtempSync(
+      import_node_path5.default.join(
+        backupRoot,
+        "carbon-"
+      )
+    );
+    const components = [
+      "carbon",
+      "Carbon.targets",
+      "doorstop_config.ini",
+      "winhttp.dll"
+    ];
+    const movedComponents = [];
+    try {
+      for (const component of components) {
+        const source = import_node_path5.default.join(
+          serverPath,
+          component
+        );
+        const destination = import_node_path5.default.join(
+          backupPath,
+          component
+        );
+        if (!import_node_fs5.default.existsSync(source)) {
+          throw new Error(
+            `Carbon component is missing: ${component}`
+          );
+        }
+        import_node_fs5.default.renameSync(
+          source,
+          destination
+        );
+        movedComponents.push(component);
+      }
+      const updatedStatus = getFrameworkStatus();
+      if (updatedStatus.framework !== "vanilla") {
+        throw new Error(
+          "Carbon files were removed, but Vanilla Rust could not be verified."
+        );
+      }
+    } catch (uninstallError) {
+      const restoreErrors = [];
+      for (const component of movedComponents.reverse()) {
+        try {
+          import_node_fs5.default.renameSync(
+            import_node_path5.default.join(backupPath, component),
+            import_node_path5.default.join(serverPath, component)
+          );
+        } catch (restoreError) {
+          restoreErrors.push(
+            `${component}: ${String(restoreError)}`
+          );
+        }
+      }
+      if (restoreErrors.length > 0) {
+        throw new Error(
+          "Carbon uninstall failed and automatic restoration was incomplete. Recovery files remain at: " + backupPath + ". " + restoreErrors.join("; ")
+        );
+      }
+      import_node_fs5.default.rmSync(
+        backupPath,
+        {
+          recursive: true,
+          force: true
+        }
+      );
+      throw uninstallError;
+    }
+    console.log(
+      "[RSM Framework] Carbon uninstalled successfully."
+    );
+    console.log(
+      "[RSM Framework] Backup preserved at:",
+      backupPath
+    );
+    return {
+      success: true,
+      backupPath
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : String(error)
+    };
+  } finally {
+    if (frameworkLockAcquired) {
+      endFrameworkFileOperation();
+    }
+  }
+}
+async function switchCarbonToUmod(preserveData) {
+  let frameworkLockAcquired = false;
+  let temporaryDirectory = null;
+  let backupPath = null;
+  let installationStarted = false;
+  let switchSucceeded = false;
+  const modifiedRustFiles = [];
+  const newRustFiles = [];
+  try {
+    let collectFiles = function(directory) {
+      for (const entry of import_node_fs5.default.readdirSync(
+        directory,
+        { withFileTypes: true }
+      )) {
+        const fullPath = import_node_path5.default.join(
+          directory,
+          entry.name
+        );
+        if (entry.isDirectory()) {
+          collectFiles(fullPath);
+        } else if (entry.isFile()) {
+          releaseFiles.push(
+            import_node_path5.default.relative(sourceManaged, fullPath)
+          );
+        } else {
+          throw new Error(
+            `Unsupported archive entry: ${fullPath}`
+          );
+        }
+      }
+    };
+    const status = getFrameworkStatus();
+    if (status.framework !== "carbon") {
+      throw new Error(
+        "Carbon must be installed before switching to uMod."
+      );
+    }
+    beginFrameworkFileOperation();
+    frameworkLockAcquired = true;
+    const serverPath = status.serverPath;
+    temporaryDirectory = import_node_fs5.default.mkdtempSync(
+      import_node_path5.default.join(import_node_os2.default.tmpdir(), "rsm-framework-switch-")
+    );
+    const archivePath = import_node_path5.default.join(
+      temporaryDirectory,
+      "Oxide.Rust.zip"
+    );
+    const extractionPath = import_node_path5.default.join(
+      temporaryDirectory,
+      "extracted"
+    );
+    await downloadFrameworkArchive(
+      archivePath,
+      UMOD_RELEASE_API,
+      "Oxide.Rust.zip"
+    );
+    await inspectUmodArchive(
+      archivePath,
+      extractionPath
+    );
+    const sourceManaged = import_node_path5.default.join(
+      extractionPath,
+      "RustDedicated_Data",
+      "Managed"
+    );
+    const destinationManaged = import_node_path5.default.join(
+      serverPath,
+      "RustDedicated_Data",
+      "Managed"
+    );
+    const releaseFiles = [];
+    collectFiles(sourceManaged);
+    if (releaseFiles.length === 0) {
+      throw new Error(
+        "The uMod release contains no managed assemblies."
+      );
+    }
+    const migrations = [
+      ["plugins", "plugins"],
+      ["configs", "config"],
+      ["data", "data"],
+      ["lang", "lang"]
+    ];
+    if (preserveData) {
+      for (const [, destination] of migrations) {
+        const target = import_node_path5.default.join(
+          serverPath,
+          "oxide",
+          destination
+        );
+        if (import_node_fs5.default.existsSync(target) && import_node_fs5.default.readdirSync(target).length > 0) {
+          throw new Error(
+            `Existing Oxide data was found in ${target}. Resolve it before migrating Carbon data.`
+          );
+        }
+      }
+    }
+    const backupRoot = import_node_path5.default.join(
+      import_node_path5.default.dirname(serverPath),
+      "RSM-FrameworkBackups"
+    );
+    import_node_fs5.default.mkdirSync(
+      backupRoot,
+      { recursive: true }
+    );
+    backupPath = import_node_fs5.default.mkdtempSync(
+      import_node_path5.default.join(backupRoot, "carbon-to-umod-")
+    );
+    const rustBackup = import_node_path5.default.join(
+      backupPath,
+      "RustDedicated_Data",
+      "Managed"
+    );
+    for (const relativePath of releaseFiles) {
+      const existingFile = import_node_path5.default.join(
+        destinationManaged,
+        relativePath
+      );
+      if (!import_node_fs5.default.existsSync(existingFile)) {
+        newRustFiles.push(relativePath);
+        continue;
+      }
+      if (!isFile2(existingFile)) {
+        throw new Error(
+          `A non-file entry blocks the switch: ${relativePath}`
+        );
+      }
+      const backupFile = import_node_path5.default.join(
+        rustBackup,
+        relativePath
+      );
+      import_node_fs5.default.mkdirSync(
+        import_node_path5.default.dirname(backupFile),
+        { recursive: true }
+      );
+      import_node_fs5.default.copyFileSync(existingFile, backupFile);
+      const originalHash = (0, import_node_crypto3.createHash)("sha256").update(import_node_fs5.default.readFileSync(existingFile)).digest("hex");
+      const backupHash = (0, import_node_crypto3.createHash)("sha256").update(import_node_fs5.default.readFileSync(backupFile)).digest("hex");
+      if (originalHash !== backupHash) {
+        throw new Error(
+          `Backup verification failed: ${relativePath}`
+        );
+      }
+    }
+    assertServerStoppedForFileEditing();
+    const carbonComponents = [
+      "carbon",
+      "Carbon.targets",
+      "doorstop_config.ini",
+      "winhttp.dll"
+    ];
+    const movedComponents = [];
+    try {
+      for (const component of carbonComponents) {
+        const source = import_node_path5.default.join(
+          serverPath,
+          component
+        );
+        const destination = import_node_path5.default.join(
+          backupPath,
+          component
+        );
+        if (!import_node_fs5.default.existsSync(source)) {
+          throw new Error(
+            `Carbon component missing: ${component}`
+          );
+        }
+        import_node_fs5.default.renameSync(source, destination);
+        movedComponents.push(component);
+      }
+      installationStarted = true;
+      for (const relativePath of releaseFiles) {
+        const source = import_node_path5.default.join(
+          sourceManaged,
+          relativePath
+        );
+        const destination = import_node_path5.default.join(
+          destinationManaged,
+          relativePath
+        );
+        import_node_fs5.default.mkdirSync(
+          import_node_path5.default.dirname(destination),
+          { recursive: true }
+        );
+        modifiedRustFiles.push(relativePath);
+        import_node_fs5.default.copyFileSync(source, destination);
+      }
+      for (const relativePath of releaseFiles) {
+        const source = import_node_path5.default.join(
+          sourceManaged,
+          relativePath
+        );
+        const destination = import_node_path5.default.join(
+          destinationManaged,
+          relativePath
+        );
+        const sourceHash = (0, import_node_crypto3.createHash)("sha256").update(import_node_fs5.default.readFileSync(source)).digest("hex");
+        const destinationHash = (0, import_node_crypto3.createHash)("sha256").update(import_node_fs5.default.readFileSync(destination)).digest("hex");
+        if (sourceHash !== destinationHash) {
+          throw new Error(
+            `uMod assembly verification failed: ${relativePath}`
+          );
+        }
+      }
+      if (preserveData) {
+        for (const [sourceName, destinationName] of migrations) {
+          const source = import_node_path5.default.join(
+            backupPath,
+            "carbon",
+            sourceName
+          );
+          const destination = import_node_path5.default.join(
+            serverPath,
+            "oxide",
+            destinationName
+          );
+          if (!isDirectory2(source)) {
+            continue;
+          }
+          import_node_fs5.default.mkdirSync(
+            destination,
+            { recursive: true }
+          );
+          import_node_fs5.default.cpSync(
+            source,
+            destination,
+            {
+              recursive: true,
+              force: false,
+              errorOnExist: true
+            }
+          );
+        }
+      }
+      const updatedStatus = getFrameworkStatus();
+      if (updatedStatus.framework !== "umod") {
+        throw new Error(
+          "uMod files were installed, but framework detection could not verify the switch."
+        );
+      }
+      const managedFiles = collectUmodManagedFiles(extractionPath);
+      const version = await getUmodLatestVersion();
+      saveUmodInstallationManifest(
+        serverPath,
+        version,
+        managedFiles
+      );
+      switchSucceeded = true;
+    } catch (switchError) {
+      const rollbackErrors = [];
+      try {
+        const manifestPath = getUmodManifestPath(serverPath);
+        if (isFile2(manifestPath)) {
+          import_node_fs5.default.rmSync(manifestPath, { force: true });
+        }
+      } catch (error) {
+        rollbackErrors.push(
+          `uMod manifest cleanup: ${String(error)}`
+        );
+      }
+      if (installationStarted) {
+        for (const relativePath of modifiedRustFiles.reverse()) {
+          const destination = import_node_path5.default.join(
+            destinationManaged,
+            relativePath
+          );
+          const backupFile = import_node_path5.default.join(
+            rustBackup,
+            relativePath
+          );
+          try {
+            if (isFile2(backupFile)) {
+              import_node_fs5.default.copyFileSync(
+                backupFile,
+                destination
+              );
+            } else if (newRustFiles.includes(relativePath)) {
+              import_node_fs5.default.rmSync(
+                destination,
+                { force: true }
+              );
+            }
+          } catch (error) {
+            rollbackErrors.push(
+              `${relativePath}: ${String(error)}`
+            );
+          }
+        }
+      }
+      if (preserveData && installationStarted) {
+        for (const [, destinationName] of migrations) {
+          const destination = import_node_path5.default.join(
+            serverPath,
+            "oxide",
+            destinationName
+          );
+          try {
+            if (isDirectory2(destination)) {
+              import_node_fs5.default.rmSync(destination, {
+                recursive: true,
+                force: true
+              });
+            }
+          } catch (error) {
+            rollbackErrors.push(
+              `${destination}: ${String(error)}`
+            );
+          }
+        }
+      }
+      for (const component of movedComponents.reverse()) {
+        try {
+          import_node_fs5.default.renameSync(
+            import_node_path5.default.join(backupPath, component),
+            import_node_path5.default.join(serverPath, component)
+          );
+        } catch (error) {
+          rollbackErrors.push(
+            `${component}: ${String(error)}`
+          );
+        }
+      }
+      if (rollbackErrors.length > 0) {
+        throw new Error(
+          "Framework switching failed and automatic restoration was incomplete. Recovery files remain at:\n" + backupPath + "\n" + rollbackErrors.join("\n")
+        );
+      }
+      throw new Error(
+        "Framework switching failed. The previous Carbon installation was restored.\n" + (switchError instanceof Error ? switchError.message : String(switchError))
+      );
+    }
+    if (!switchSucceeded) {
+      throw new Error(
+        "Framework switching did not complete."
+      );
+    }
+    if (!preserveData) {
+      try {
+        import_node_fs5.default.rmSync(
+          import_node_path5.default.join(backupPath, "carbon"),
+          {
+            recursive: true,
+            force: true
+          }
+        );
+        for (const file of [
+          "Carbon.targets",
+          "doorstop_config.ini",
+          "winhttp.dll"
+        ]) {
+          import_node_fs5.default.rmSync(
+            import_node_path5.default.join(backupPath, file),
+            { force: true }
+          );
+        }
+      } catch (error) {
+        console.warn(
+          "[RSM Framework] Switch succeeded, but Carbon backup cleanup failed:",
+          error
+        );
+      }
+    }
+    console.log(
+      "[RSM Framework] Switched from Carbon to uMod successfully."
+    );
+    return {
+      success: true,
+      backupPath
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : String(error)
+    };
+  } finally {
+    if (temporaryDirectory) {
+      try {
+        import_node_fs5.default.rmSync(
+          temporaryDirectory,
+          {
+            recursive: true,
+            force: true
+          }
+        );
+      } catch (error) {
+        console.warn(
+          "[RSM Framework] Unable to clean switch workspace:",
+          error
+        );
+      }
+    }
+    if (frameworkLockAcquired) {
+      endFrameworkFileOperation();
+    }
+  }
+}
 async function installCarbon() {
   try {
     const installation = getInstallationStatus();
@@ -2752,6 +4179,12 @@ async function installCarbon() {
         );
       case "vanilla":
         break;
+    }
+    const release = await getCarbonLatestVersion();
+    if (!release.success || !release.version) {
+      throw new Error(
+        release.error ?? "Unable to determine the Carbon release version."
+      );
     }
     const temporaryDirectory = import_node_fs5.default.mkdtempSync(
       import_node_path5.default.join(import_node_os2.default.tmpdir(), "rsm-carbon-")
@@ -2802,6 +4235,10 @@ async function installCarbon() {
       console.log(
         "[RSM Framework] Carbon installation verified."
       );
+      saveCarbonVersionRecord(
+        installation.serverPath,
+        release.version
+      );
       return {
         success: true
       };
@@ -2819,6 +4256,459 @@ async function installCarbon() {
       success: false,
       error: error instanceof Error ? error.message : String(error)
     };
+  }
+}
+function backupUmodInstallation(serverPath) {
+  const backupRoot = import_node_path5.default.join(
+    import_node_path5.default.dirname(serverPath),
+    "RSM-FrameworkBackups"
+  );
+  import_node_fs5.default.mkdirSync(backupRoot, { recursive: true });
+  const backupPath = import_node_fs5.default.mkdtempSync(
+    import_node_path5.default.join(backupRoot, "umod-")
+  );
+  const managedPath = import_node_path5.default.join(
+    serverPath,
+    "RustDedicated_Data",
+    "Managed"
+  );
+  import_node_fs5.default.cpSync(
+    managedPath,
+    import_node_path5.default.join(backupPath, "Managed"),
+    { recursive: true }
+  );
+  const oxidePath = import_node_path5.default.join(serverPath, "oxide");
+  if (isDirectory2(oxidePath)) {
+    import_node_fs5.default.cpSync(
+      oxidePath,
+      import_node_path5.default.join(backupPath, "oxide"),
+      { recursive: true }
+    );
+  }
+  const compilerPath = import_node_path5.default.join(
+    serverPath,
+    "OxideCompiler.exe"
+  );
+  if (isFile2(compilerPath)) {
+    import_node_fs5.default.copyFileSync(
+      compilerPath,
+      import_node_path5.default.join(backupPath, "OxideCompiler.exe")
+    );
+  }
+  return backupPath;
+}
+function restoreUmodInstallation(serverPath, backupPath) {
+  assertServerStoppedForFileEditing();
+  const managedPath = import_node_path5.default.join(
+    serverPath,
+    "RustDedicated_Data",
+    "Managed"
+  );
+  const managedBackup = import_node_path5.default.join(
+    backupPath,
+    "Managed"
+  );
+  if (!isDirectory2(managedBackup)) {
+    throw new Error(
+      "The uMod recovery backup is missing its Managed directory."
+    );
+  }
+  import_node_fs5.default.rmSync(managedPath, {
+    recursive: true,
+    force: true
+  });
+  import_node_fs5.default.cpSync(
+    managedBackup,
+    managedPath,
+    { recursive: true }
+  );
+  const oxidePath = import_node_path5.default.join(serverPath, "oxide");
+  const oxideBackup = import_node_path5.default.join(backupPath, "oxide");
+  if (isDirectory2(oxideBackup)) {
+    import_node_fs5.default.cpSync(
+      oxideBackup,
+      oxidePath,
+      {
+        recursive: true,
+        force: true
+      }
+    );
+  }
+  const compilerBackup = import_node_path5.default.join(
+    backupPath,
+    "OxideCompiler.exe"
+  );
+  if (isFile2(compilerBackup)) {
+    import_node_fs5.default.copyFileSync(
+      compilerBackup,
+      import_node_path5.default.join(serverPath, "OxideCompiler.exe")
+    );
+  }
+}
+async function uninstallUmod() {
+  let locked = false;
+  let backupPath = null;
+  let restorationStarted = false;
+  try {
+    const status = getFrameworkStatus();
+    if (status.framework !== "umod") {
+      throw new Error("uMod/Oxide is not installed.");
+    }
+    beginFrameworkFileOperation();
+    locked = true;
+    const installation = getInstallationStatus();
+    const serverPath = installation.serverPath;
+    backupPath = backupUmodInstallation(serverPath);
+    restorationStarted = true;
+    await restoreVanillaFromUmod(
+      serverPath,
+      installation.steamCMDPath
+    );
+    import_node_fs5.default.rmSync(
+      getUmodManifestPath(serverPath),
+      { force: true }
+    );
+    return {
+      success: true,
+      backupPath
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (restorationStarted && backupPath) {
+      try {
+        restoreUmodInstallation(
+          getInstallationStatus().serverPath,
+          backupPath
+        );
+        return {
+          success: false,
+          error: "uMod uninstall failed. The previous installation was restored.\n\n" + message
+        };
+      } catch (restoreError) {
+        return {
+          success: false,
+          error: `uMod uninstall failed and automatic restoration could not be completed.
+
+Recovery backup: ${backupPath}
+
+` + String(restoreError)
+        };
+      }
+    }
+    return {
+      success: false,
+      error: message
+    };
+  } finally {
+    if (locked) {
+      endFrameworkFileOperation();
+    }
+  }
+}
+async function switchUmodToCarbon(preserveData) {
+  let locked = false;
+  let backupPath = null;
+  let temporaryDirectory = null;
+  let restorationStarted = false;
+  try {
+    const status = getFrameworkStatus();
+    if (status.framework !== "umod") {
+      throw new Error(
+        "uMod/Oxide must be installed before switching to Carbon."
+      );
+    }
+    beginFrameworkFileOperation();
+    locked = true;
+    const installation = getInstallationStatus();
+    const serverPath = installation.serverPath;
+    temporaryDirectory = import_node_fs5.default.mkdtempSync(
+      import_node_path5.default.join(import_node_os2.default.tmpdir(), "rsm-umod-to-carbon-")
+    );
+    const archivePath = import_node_path5.default.join(
+      temporaryDirectory,
+      "Carbon.Windows.Release.zip"
+    );
+    const extractionPath = import_node_path5.default.join(
+      temporaryDirectory,
+      "extracted"
+    );
+    await downloadFrameworkArchive(
+      archivePath,
+      CARBON_RELEASE_API,
+      "Carbon.Windows.Release.zip"
+    );
+    await inspectCarbonArchive(
+      archivePath,
+      extractionPath
+    );
+    backupPath = backupUmodInstallation(serverPath);
+    restorationStarted = true;
+    await restoreVanillaFromUmod(
+      serverPath,
+      installation.steamCMDPath
+    );
+    installCarbonFiles(
+      extractionPath,
+      serverPath
+    );
+    if (preserveData) {
+      const migrations = [
+        ["plugins", "plugins"],
+        ["config", "configs"],
+        ["data", "data"],
+        ["lang", "lang"]
+      ];
+      for (const [sourceName, destinationName] of migrations) {
+        const source = import_node_path5.default.join(
+          backupPath,
+          "oxide",
+          sourceName
+        );
+        if (!isDirectory2(source)) {
+          continue;
+        }
+        const destination = import_node_path5.default.join(
+          serverPath,
+          "carbon",
+          destinationName
+        );
+        import_node_fs5.default.mkdirSync(destination, {
+          recursive: true
+        });
+        import_node_fs5.default.cpSync(source, destination, {
+          recursive: true,
+          force: true
+        });
+      }
+    }
+    if (getFrameworkStatus().framework !== "carbon") {
+      throw new Error(
+        "Carbon installation could not be verified."
+      );
+    }
+    const release = await getCarbonLatestVersion();
+    if (release.success && release.version) {
+      saveCarbonVersionRecord(
+        serverPath,
+        release.version
+      );
+    }
+    import_node_fs5.default.rmSync(
+      getUmodManifestPath(serverPath),
+      { force: true }
+    );
+    if (!preserveData) {
+      import_node_fs5.default.rmSync(
+        import_node_path5.default.join(backupPath, "oxide"),
+        {
+          recursive: true,
+          force: true
+        }
+      );
+    }
+    return {
+      success: true,
+      backupPath
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (restorationStarted && backupPath) {
+      try {
+        const serverPath = getInstallationStatus().serverPath;
+        for (const component of [
+          "carbon",
+          "Carbon.targets",
+          "doorstop_config.ini",
+          "winhttp.dll"
+        ]) {
+          import_node_fs5.default.rmSync(
+            import_node_path5.default.join(serverPath, component),
+            {
+              recursive: true,
+              force: true
+            }
+          );
+        }
+        restoreUmodInstallation(
+          serverPath,
+          backupPath
+        );
+        return {
+          success: false,
+          error: "Framework switching failed. The previous uMod installation was restored.\n\n" + message
+        };
+      } catch (restoreError) {
+        return {
+          success: false,
+          error: `Framework switching failed and restoration was incomplete.
+
+Recovery backup: ${backupPath}
+
+` + String(restoreError)
+        };
+      }
+    }
+    return {
+      success: false,
+      error: message
+    };
+  } finally {
+    if (temporaryDirectory) {
+      import_node_fs5.default.rmSync(temporaryDirectory, {
+        recursive: true,
+        force: true
+      });
+    }
+    if (locked) {
+      endFrameworkFileOperation();
+    }
+  }
+}
+async function updateUmod() {
+  let locked = false;
+  let temporaryDirectory = null;
+  let backupPath = null;
+  let installationStarted = false;
+  try {
+    const status = getFrameworkStatus();
+    if (status.framework !== "umod") {
+      throw new Error("uMod/Oxide is not installed.");
+    }
+    beginFrameworkFileOperation();
+    locked = true;
+    const installation = getInstallationStatus();
+    const serverPath = installation.serverPath;
+    const installed = getUmodInstalledVersion();
+    const latest = await getUmodLatestVersionInfo();
+    if (!installed.success || !installed.version || !latest.success || !latest.version) {
+      throw new Error(
+        installed.error ?? latest.error ?? "Unable to compare uMod versions."
+      );
+    }
+    const comparison = compareFrameworkVersions(
+      installed.version,
+      latest.version
+    );
+    if (comparison >= 0) {
+      throw new Error(
+        comparison === 0 ? "uMod/Oxide is already up to date." : "The installed uMod version is newer than the available release."
+      );
+    }
+    temporaryDirectory = import_node_fs5.default.mkdtempSync(
+      import_node_path5.default.join(import_node_os2.default.tmpdir(), "rsm-umod-update-")
+    );
+    const archivePath = import_node_path5.default.join(
+      temporaryDirectory,
+      "Oxide.Rust.zip"
+    );
+    const extractionPath = import_node_path5.default.join(
+      temporaryDirectory,
+      "extracted"
+    );
+    await downloadFrameworkArchive(
+      archivePath,
+      UMOD_RELEASE_API,
+      "Oxide.Rust.zip"
+    );
+    await inspectUmodArchive(
+      archivePath,
+      extractionPath
+    );
+    const managedFiles = collectUmodManagedFiles(extractionPath);
+    if (managedFiles.length === 0) {
+      throw new Error(
+        "The uMod release contains no managed files."
+      );
+    }
+    backupPath = backupUmodInstallation(serverPath);
+    assertServerStoppedForFileEditing();
+    installationStarted = true;
+    installUmodFiles(
+      extractionPath,
+      serverPath
+    );
+    const sourceManaged = import_node_path5.default.join(
+      extractionPath,
+      "RustDedicated_Data",
+      "Managed"
+    );
+    const destinationManaged = import_node_path5.default.join(
+      serverPath,
+      "RustDedicated_Data",
+      "Managed"
+    );
+    for (const relativePath of managedFiles) {
+      const source = import_node_path5.default.join(
+        sourceManaged,
+        relativePath
+      );
+      const destination = import_node_path5.default.join(
+        destinationManaged,
+        relativePath
+      );
+      const sourceHash = (0, import_node_crypto3.createHash)("sha256").update(import_node_fs5.default.readFileSync(source)).digest("hex");
+      const destinationHash = (0, import_node_crypto3.createHash)("sha256").update(import_node_fs5.default.readFileSync(destination)).digest("hex");
+      if (sourceHash !== destinationHash) {
+        throw new Error(
+          `uMod update verification failed: ${relativePath}`
+        );
+      }
+    }
+    if (getFrameworkStatus().framework !== "umod") {
+      throw new Error(
+        "uMod framework detection failed after updating."
+      );
+    }
+    saveUmodInstallationManifest(
+      serverPath,
+      latest.version,
+      managedFiles
+    );
+    console.log(
+      "[RSM Framework] uMod updated successfully:",
+      latest.version
+    );
+    return { success: true };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (installationStarted && backupPath) {
+      try {
+        restoreUmodInstallation(
+          getInstallationStatus().serverPath,
+          backupPath
+        );
+        return {
+          success: false,
+          error: "uMod update failed. The previous installation was restored.\n\n" + message
+        };
+      } catch (restoreError) {
+        return {
+          success: false,
+          error: `uMod update failed and restoration was incomplete.
+
+Recovery backup: ${backupPath}
+
+` + String(restoreError)
+        };
+      }
+    }
+    return {
+      success: false,
+      error: message
+    };
+  } finally {
+    if (temporaryDirectory) {
+      import_node_fs5.default.rmSync(
+        temporaryDirectory,
+        {
+          recursive: true,
+          force: true
+        }
+      );
+    }
+    if (locked) {
+      endFrameworkFileOperation();
+    }
   }
 }
 async function installUmod() {
@@ -2895,6 +4785,25 @@ async function installUmod() {
       console.log(
         "[RSM Framework] uMod installation verified."
       );
+      try {
+        const managedFiles = collectUmodManagedFiles(extractionPath);
+        const version = await getUmodLatestVersion();
+        saveUmodInstallationManifest(
+          installation.serverPath,
+          version,
+          managedFiles
+        );
+        console.log(
+          "[RSM Framework] uMod installation manifest saved:",
+          managedFiles.length,
+          "managed files."
+        );
+      } catch (error) {
+        console.warn(
+          "[RSM Framework] uMod installed, but its installation manifest could not be saved:",
+          error
+        );
+      }
       return {
         success: true
       };
@@ -2916,8 +4825,47 @@ async function installUmod() {
 }
 function registerFrameworkHandlers() {
   import_electron7.ipcMain.handle(
+    "framework:getUmodInstallationManifest",
+    () => {
+      const installation = getInstallationStatus();
+      return loadUmodInstallationManifest(
+        installation.serverPath
+      );
+    }
+  );
+  import_electron7.ipcMain.handle(
     "framework:getStatus",
     () => getFrameworkStatus()
+  );
+  import_electron7.ipcMain.handle(
+    "framework:getCarbonInstalledVersion",
+    () => {
+      return getCarbonInstalledVersion();
+    }
+  );
+  import_electron7.ipcMain.handle(
+    "framework:getCarbonLatestVersion",
+    async () => {
+      return await getCarbonLatestVersion();
+    }
+  );
+  import_electron7.ipcMain.handle(
+    "framework:previewCarbonUpdate",
+    async () => {
+      return await previewCarbonUpdate();
+    }
+  );
+  import_electron7.ipcMain.handle(
+    "framework:updateCarbon",
+    async () => {
+      return await updateCarbon();
+    }
+  );
+  import_electron7.ipcMain.handle(
+    "framework:uninstallCarbon",
+    async () => {
+      return await uninstallCarbon();
+    }
   );
   import_electron7.ipcMain.handle(
     "framework:installCarbon",
@@ -2926,9 +4874,51 @@ function registerFrameworkHandlers() {
     }
   );
   import_electron7.ipcMain.handle(
+    "framework:switchCarbonToUmod",
+    async (_event, preserveData) => {
+      if (typeof preserveData !== "boolean") {
+        return {
+          success: false,
+          error: "Invalid framework data option."
+        };
+      }
+      return await switchCarbonToUmod(preserveData);
+    }
+  );
+  import_electron7.ipcMain.handle(
+    "framework:getUmodInstalledVersion",
+    () => getUmodInstalledVersion()
+  );
+  import_electron7.ipcMain.handle(
+    "framework:getUmodLatestVersion",
+    async () => await getUmodLatestVersionInfo()
+  );
+  import_electron7.ipcMain.handle(
+    "framework:updateUmod",
+    async () => await updateUmod()
+  );
+  import_electron7.ipcMain.handle(
     "framework:installUmod",
     async () => {
       return await installUmod();
+    }
+  );
+  import_electron7.ipcMain.handle(
+    "framework:uninstallUmod",
+    async () => {
+      return await uninstallUmod();
+    }
+  );
+  import_electron7.ipcMain.handle(
+    "framework:switchUmodToCarbon",
+    async (_event, preserveData) => {
+      if (typeof preserveData !== "boolean") {
+        return {
+          success: false,
+          error: "Invalid framework data option."
+        };
+      }
+      return await switchUmodToCarbon(preserveData);
     }
   );
 }
@@ -2937,7 +4927,7 @@ function registerFrameworkHandlers() {
 var import_node_fs6 = __toESM(require("node:fs"));
 var import_node_path6 = __toESM(require("node:path"));
 var import_electron8 = require("electron");
-var import_node_crypto3 = __toESM(require("node:crypto"));
+var import_node_crypto4 = __toESM(require("node:crypto"));
 var apiServicesPath = null;
 var steamCredentialChangedCallback = null;
 function registerSteamCredentialChangedCallback(callback) {
@@ -3091,7 +5081,7 @@ async function saveProtectedSteamKey(key) {
     import_node_path6.default.dirname(filePath),
     { recursive: true }
   );
-  const temporaryPath = `${filePath}.${process.pid}.${import_node_crypto3.default.randomUUID()}.tmp`;
+  const temporaryPath = `${filePath}.${process.pid}.${import_node_crypto4.default.randomUUID()}.tmp`;
   try {
     import_node_fs6.default.writeFileSync(
       temporaryPath,
@@ -3268,7 +5258,7 @@ async function savePublicApiServicesSettings(request) {
   }
   const credentialPath = getSteamCredentialPath();
   const previousCredential = import_node_fs6.default.existsSync(credentialPath) ? import_node_fs6.default.readFileSync(credentialPath) : null;
-  const removalBackupPath = `${credentialPath}.${import_node_crypto3.default.randomUUID()}.removal`;
+  const removalBackupPath = `${credentialPath}.${import_node_crypto4.default.randomUUID()}.removal`;
   let credentialChanged = false;
   let credentialStagedForRemoval = false;
   try {
@@ -3846,7 +5836,7 @@ async function getSteamPlayersInformation(steamIDs) {
 // backend/serverAdminManager.ts
 var import_node_fs7 = __toESM(require("node:fs"));
 var import_node_path7 = __toESM(require("node:path"));
-var import_node_crypto4 = require("node:crypto");
+var import_node_crypto5 = require("node:crypto");
 var adminOperationInProgress = false;
 var AdminRecoveryRequiredError = class extends Error {
   constructor(message) {
@@ -3868,7 +5858,7 @@ async function runAdminOperation(operation) {
   }
 }
 function calculateRevision(content) {
-  return (0, import_node_crypto4.createHash)("sha256").update(content).digest("hex");
+  return (0, import_node_crypto5.createHash)("sha256").update(content).digest("hex");
 }
 function readUsersCfg() {
   const filePath = getUsersCfgPath();
@@ -5509,7 +7499,7 @@ async function removeServerBan(steamID) {
 
 // electron.ts
 var isDev = !import_electron9.app.isPackaged;
-var consolidatedDataRoot = import_path2.default.join(import_electron9.app.getAppPath(), "app-data", "RustServerManager");
+var consolidatedDataRoot = import_path2.default.join(import_electron9.app.getPath("userData"), "Rust Server Manager");
 var userThemesDir = import_path2.default.join(consolidatedDataRoot, "themes");
 var userApiServicesDirBase = import_path2.default.join(consolidatedDataRoot, "apiServices");
 var userApiServicesPath = import_path2.default.join(userApiServicesDirBase, "apiServices.json");

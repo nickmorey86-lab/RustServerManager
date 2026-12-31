@@ -45,8 +45,8 @@
     width: 100%;
     z-index: 1;
     pointer-events: none;
-    opacity: 0;
-    transform: translateX(100%);
+
+    animation: tabWrapperExit 0.4s ease forwards;
 }
 
 .tab-wrapper.tab-enter {

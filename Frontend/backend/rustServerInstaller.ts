@@ -143,7 +143,7 @@ function isDirectory(directory: string): boolean {
 function runSteamCMD(
     executable: string,
     args: string[],
-    sender: WebContents
+    sender?: WebContents
 ): Promise<void> {
 
     return new Promise((resolve, reject) => {
@@ -174,19 +174,27 @@ function runSteamCMD(
                 /progress:\s*(\d+(?:\.\d+)?)/i
             );
 
-            if (progressMatch) {
-                const percent = Number(progressMatch[1]);
+            if (sender) {
 
-                emit(sender, {
-                    stage: "downloading",
-                    message: text.slice(0, 240),
-                    percent: Math.max(0, Math.min(100, percent))
-                });
-            } else {
-                emit(sender, {
-                    stage: "installing",
-                    message: text.slice(0, 240)
-                });
+                if (progressMatch) {
+
+                    const percent = Number(progressMatch[1]);
+
+                    emit(sender, {
+                        stage: "downloading",
+                        message: text.slice(0, 240),
+                        percent: Math.max(0, Math.min(100, percent))
+                    });
+
+                } else {
+
+                    emit(sender, {
+                        stage: "installing",
+                        message: text.slice(0, 240)
+                    });
+
+                }
+
             }
         }
 
@@ -373,7 +381,6 @@ async function installRustServer(
 
         return { success: true };
 
-        return { success: true };
 
     } catch (error) {
 
@@ -397,6 +404,138 @@ async function installRustServer(
         busy = false;
 
     }
+}
+
+// -------------------------------------------------------
+// VALIDATE EXISTING RUST SERVER
+// -------------------------------------------------------
+
+export async function validateExistingRustServer(
+    steamCMDPath: string,
+    serverPath: string
+): Promise<void> {
+
+    // ---------------------------------------------------
+    // PREVENT CONCURRENT STEAMCMD OPERATIONS
+    // ---------------------------------------------------
+
+    if (busy) {
+
+        throw new Error(
+            "Another Rust installation or validation is already running."
+        );
+
+    }
+
+    busy = true;
+
+    try {
+
+        // ---------------------------------------------------
+        // PLATFORM
+        // ---------------------------------------------------
+
+        if (process.platform !== "win32") {
+
+            throw new Error(
+                "Rust validation currently supports Windows only."
+            );
+
+        }
+
+        // ---------------------------------------------------
+        // VALIDATE PATHS
+        // ---------------------------------------------------
+
+        if (
+            !path.isAbsolute(steamCMDPath) ||
+            !path.isAbsolute(serverPath)
+        ) {
+
+            throw new Error(
+                "The configured SteamCMD or Rust server path is invalid."
+            );
+
+        }
+
+        const steamExecutable = path.join(
+            steamCMDPath,
+            "steamcmd.exe"
+        );
+
+        const rustExecutable = path.join(
+            serverPath,
+            "RustDedicated.exe"
+        );
+
+        if (!isFile(steamExecutable)) {
+
+            throw new Error(
+                "SteamCMD could not be found."
+            );
+
+        }
+
+        if (!isFile(rustExecutable)) {
+
+            throw new Error(
+                "RustDedicated.exe could not be found."
+            );
+
+        }
+
+        // ---------------------------------------------------
+        // RUN STEAMCMD VALIDATION
+        // ---------------------------------------------------
+
+        const args = [
+            "+force_install_dir",
+            path.resolve(serverPath),
+            "+login",
+            "anonymous",
+            "+app_update",
+            RUST_APP_ID,
+            "validate",
+            "+quit"
+        ];
+
+        console.log(
+            "[RSM Rust] Validating existing Rust installation..."
+        );
+
+        await runSteamCMD(
+            steamExecutable,
+            args
+        );
+
+        // ---------------------------------------------------
+        // VERIFY RUST EXECUTABLE
+        // ---------------------------------------------------
+
+        if (!isFile(rustExecutable)) {
+
+            throw new Error(
+                "SteamCMD completed, but RustDedicated.exe is missing."
+            );
+
+        }
+
+        // ---------------------------------------------------
+        // UPDATE INSTALLATION RECORD
+        // ---------------------------------------------------
+
+        markRustServerReady(serverPath);
+
+        console.log(
+            "[RSM Rust] Existing Rust installation validated successfully."
+        );
+
+    } finally {
+
+        busy = false;
+
+    }
+
 }
 
 
