@@ -9,13 +9,18 @@ import { Players } from "./pages/playeradmin/players";
 import { Console } from "./pages/console/console";
 import { Settings } from "./pages/settings/settings";
 import { FrameworkInstaller } from "./pages/frameworkInstaller/frameworkInstaller";
-import { OxideInstaller } from "./pages/oxideinstaller/oxideinstaller";
+import { AutoWipe } from "./pages/autoWipe/autoWipe";
 import { PluginManager } from "./pages/pluginmanager/pluginManager";
 import { ServerInstaller } from "./pages/serverinstaller/serverInstaller";
 import type { Server } from "./types";
 import type { ServerProcessStatus } from "./global";
+import type { FrameworkType } from "./pages/frameworkInstaller/frameworkInstaller";
 
 export default function App() {
+
+  const [installedFramework, setInstalledFramework] =
+    useState<FrameworkType>("vanilla");
+
   const [servers, setServers] = useState<Server[]>([
     {
       id: 1,
@@ -100,6 +105,75 @@ export default function App() {
 
   }, []);
 
+  // -------------------------------------------------------
+  // APPLICATION FRAMEWORK STATUS
+  // -------------------------------------------------------
+
+  useEffect(() => {
+
+    let active = true;
+
+    const refreshFramework = async () => {
+
+      try {
+
+        const status =
+          await window.frameworkManager.getStatus();
+
+        if (active) {
+          setInstalledFramework(status.framework);
+        }
+
+      } catch (error) {
+
+        console.warn(
+          "[RSM] Framework status unavailable:",
+          error
+        );
+
+        if (active) {
+          setInstalledFramework("missing");
+        }
+
+      }
+
+    };
+
+    const handleFrameworkChanged = (event: Event) => {
+
+      const frameworkEvent =
+        event as CustomEvent<{
+          framework: FrameworkType;
+        }>;
+
+      if (active && frameworkEvent.detail) {
+        setInstalledFramework(
+          frameworkEvent.detail.framework
+        );
+      }
+
+    };
+
+    void refreshFramework();
+
+    window.addEventListener(
+      "rsm:framework-changed",
+      handleFrameworkChanged
+    );
+
+    return () => {
+
+      active = false;
+
+      window.removeEventListener(
+        "rsm:framework-changed",
+        handleFrameworkChanged
+      );
+
+    };
+
+  }, []);
+
   async function handleServerAction(
     action: "start" | "stop" | "restart"
   ) {
@@ -170,8 +244,8 @@ export default function App() {
       case "framework":
         return <FrameworkInstaller />;
 
-      case "oxideinstaller":
-        return <OxideInstaller />;
+      case "autowipe":
+        return <AutoWipe />;
 
       case "pluginmanager":
         return <PluginManager />;
@@ -271,6 +345,7 @@ export default function App() {
         activePage={activePage}
         onNavigate={handleNavigate}
         collapsed={sidebarCollapsed}
+        installedFramework={installedFramework}
         onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
       />
 

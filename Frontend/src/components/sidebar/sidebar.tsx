@@ -1,9 +1,11 @@
 import "./sidebar.css";
 import { useTheme } from "../../pages/settings/settingsTabs/themes/themeContext";
+import type { FrameworkType } from "../../pages/frameworkInstaller/frameworkInstaller";
 
 interface SidebarProps {
   collapsed: boolean;
   activePage: string;
+  installedFramework: FrameworkType;
   onNavigate: (page: string) => void;
   onToggleCollapse: () => void;
 }
@@ -19,10 +21,29 @@ function themeVar(name: string) {
 export function Sidebar({
   collapsed,
   activePage,
+  installedFramework,
   onNavigate,
   onToggleCollapse
 }: SidebarProps) {
   const { activeTheme } = useTheme();
+
+  // -------------------------------------------------------
+  // DYNAMIC FRAMEWORK NAVIGATION
+  // -------------------------------------------------------
+
+  const frameworkLabel =
+    installedFramework === "carbon"
+      ? "Carbon"
+      : installedFramework === "umod"
+        ? "uMod/Oxide"
+        : "Framework";
+
+  const frameworkIconKey =
+    installedFramework === "carbon"
+      ? "carbon"
+      : installedFramework === "umod"
+        ? "oxide"
+        : "framework";
 
   // Fallback theme object to avoid crashes before load
   const theme = activeTheme ?? {
@@ -32,8 +53,10 @@ export function Sidebar({
       dashboard: null,
       servers: null,
       players: null,
+      framework: null,
       carbon: null,
       oxide: null,
+      autowipe: null,
       pluginmanager: null,
       serverinstaller: null,
       console: null,
@@ -47,6 +70,8 @@ export function Sidebar({
     players: string | null;
     carbon: string | null;
     oxide: string | null;
+    framework: string | null;
+    autowipe: string | null;
     pluginmanager: string | null;
     serverinstaller: string | null;
     console: string | null;
@@ -138,28 +163,29 @@ export function Sidebar({
           onClick={() => onNavigate("framework")}
         >
           <div className="sidebar-item-inner">
-            <span className="label">Framework</span>
-            {icons.carbon && (
+            <span className="label">{frameworkLabel}</span>
+            {icons[frameworkIconKey] && (
               <img
-                src={themeVar("--theme-icons-carbon")}
+                src={themeVar(`--theme-icons-${frameworkIconKey}`)}
                 className="sidebar-icon"
                 alt=""
               />
             )}
+
           </div>
         </button>
 
 
         <button
           type="button"
-          className={`btn btn-nav ${activePage === "oxide" ? "active" : ""}`}
-          onClick={() => onNavigate("oxide")}
+          className={`btn btn-nav ${activePage === "autowipe" ? "active" : ""}`}
+          onClick={() => onNavigate("autowipe")}
         >
           <div className="sidebar-item-inner">
-            <span className="label">Oxide/Umod Installer</span>
-            {icons.oxide && (
+            <span className="label">Auto Wipe</span>
+            {icons.autowipe && (
               <img
-                src={themeVar("--theme-icons-oxide")}
+                src={themeVar("--theme-icons-autowipe")}
                 className="sidebar-icon"
                 alt=""
               />

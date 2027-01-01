@@ -51,6 +51,8 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
       players: "",
       carbon: "",
       oxide: "",
+      framework: "",
+      autowipe: "",
       serverinstaller: "",
       pluginmanager: "",
       console: "",
@@ -86,6 +88,8 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
     "players.png",
     "carbon.png",
     "oxide.png",
+    "framework.png",
+    "autowipe.png",
     "serverinstaller.png",
     "pluginmanager.png",
     "console.png",
@@ -173,6 +177,8 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
       "settings",
       "carbon",
       "oxide",
+      "framework",
+      "autowipe",
       "serverinstaller",
       "pluginmanager"
     ];
@@ -275,7 +281,9 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
           serverinstaller: initial.icons?.serverinstaller ?? (iconMeta.urlBase ? `${iconMeta.urlBase}/serverinstaller.png` : ""),
           pluginmanager: initial.icons?.pluginmanager ?? (iconMeta.urlBase ? `${iconMeta.urlBase}/pluginmanager.png` : ""),
           console: initial.icons?.console ?? (iconMeta.urlBase ? `${iconMeta.urlBase}/console.png` : ""),
-          settings: initial.icons?.settings ?? (iconMeta.urlBase ? `${iconMeta.urlBase}/settings.png` : "")
+          settings: initial.icons?.settings ?? (iconMeta.urlBase ? `${iconMeta.urlBase}/settings.png` : ""),
+          framework: initial.icons?.framework ?? (iconMeta.urlBase ? `${iconMeta.urlBase}/framework.png` : ""),
+          autowipe: initial.icons?.autowipe ?? (iconMeta.urlBase ? `${iconMeta.urlBase}/autowipe.png` : "")
 
         });
       }
@@ -624,6 +632,8 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
                     players: `/icons/${pack}/players.png`,
                     carbon: `/icons/${pack}/carbon.png`,
                     oxide: `/icons/${pack}/oxide.png`,
+                    framework: `/icons/${pack}/framework.png`,
+                    autowipe: `/icons/${pack}/autowipe.png`,
                     serverinstaller: `/icons/${pack}/serverinstaller.png`,
                     pluginmanager: `/icons/${pack}/pluginmanager.png`,
                     console: `/icons/${pack}/console.png`,
@@ -718,6 +728,66 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
                     setIconUrls(prev => ({ ...prev, oxide: v }));
                     setTheme(prev => ({ ...prev, icons: { ...prev.icons, oxide: v } }));
                     setIconUrlValid(null);
+                  }}
+                />
+              </div>
+
+              <div className="rsm-field">
+                <label>Framework Icon URL</label>
+
+                <input
+                  type="text"
+                  placeholder="https://example.com/icons/framework.png"
+                  value={iconUrls.framework}
+                  onChange={e => {
+
+                    const value = e.target.value.trim();
+
+                    setIconUrls(previous => ({
+                      ...previous,
+                      framework: value
+                    }));
+
+                    setTheme(previous => ({
+                      ...previous,
+                      icons: {
+                        ...previous.icons,
+                        framework: value
+                      }
+                    }));
+
+                    setIconUrlValid(null);
+
+                  }}
+                />
+              </div>
+
+              <div className="rsm-field">
+                <label>Auto Wipe Icon URL</label>
+
+                <input
+                  type="text"
+                  placeholder="https://example.com/icons/autowipe.png"
+                  value={iconUrls.autowipe}
+                  onChange={e => {
+
+                    const value = e.target.value.trim();
+
+                    setIconUrls(previous => ({
+                      ...previous,
+                      autowipe: value
+                    }));
+
+                    setTheme(previous => ({
+                      ...previous,
+                      icons: {
+                        ...previous.icons,
+                        autowipe: value
+                      }
+                    }));
+
+                    setIconUrlValid(null);
+
                   }}
                 />
               </div>
@@ -1243,6 +1313,8 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
                 players: "",
                 carbon: "",
                 oxide: "",
+                framework: "",
+                autowipe: "",
                 serverinstaller: "",
                 pluginmanager: "",
                 console: "",
@@ -1255,6 +1327,11 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
                 finalIcons.players = `/icons/${iconPack}/players.png`;
                 finalIcons.carbon = `/icons/${iconPack}/carbon.png`;
                 finalIcons.oxide = `/icons/${iconPack}/oxide.png`;
+                finalIcons.framework =
+                  `/icons/${iconPack}/framework.png`;
+
+                finalIcons.autowipe =
+                  `/icons/${iconPack}/autowipe.png`;
                 finalIcons.serverinstaller = `/icons/${iconPack}/serverinstaller.png`;
                 finalIcons.pluginmanager = `/icons/${iconPack}/pluginmanager.png`;
                 finalIcons.console = `/icons/${iconPack}/console.png`;
@@ -1265,7 +1342,7 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
                 const fileMap = new Map<string, File>();
                 iconFiles.forEach(f => fileMap.set(f.name, f));
 
-                const required = ["dashboard.png", "servers.png", "players.png", "carbon.png", "oxide.png", "serverinstaller.png", "pluginmanager.png", "console.png", "settings.png"];
+                const required = ["dashboard.png", "servers.png", "players.png", "carbon.png", "oxide.png", "framework.png", "autowipe.png", "serverinstaller.png", "pluginmanager.png", "console.png", "settings.png"];
 
                 for (const name of required) {
                   if (!fileMap.has(name)) {
@@ -1282,6 +1359,8 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
                   players: "",
                   carbon: "",
                   oxide: "",
+                  framework: "",
+                  autowipe: "",
                   serverinstaller: "",
                   pluginmanager: "",
                   console: "",
@@ -1303,6 +1382,8 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
                 finalIcons.players = savedIcons.players;
                 finalIcons.carbon = savedIcons.carbon;
                 finalIcons.oxide = savedIcons.oxide;
+                finalIcons.framework = savedIcons.framework;
+                finalIcons.autowipe = savedIcons.autowipe;
                 finalIcons.serverinstaller = savedIcons.serverinstaller;
                 finalIcons.pluginmanager = savedIcons.pluginmanager;
                 finalIcons.console = savedIcons.console;
@@ -1318,6 +1399,8 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
                   finalIcons.players = iconUrls.players || null;
                   finalIcons.carbon = iconUrls.carbon || null;
                   finalIcons.oxide = iconUrls.oxide || null;
+                  finalIcons.framework = iconUrls.framework || null;
+                  finalIcons.autowipe = iconUrls.autowipe || null;
                   finalIcons.serverinstaller = iconUrls.serverinstaller || null;
                   finalIcons.pluginmanager = iconUrls.pluginmanager || null;
                   finalIcons.console = iconUrls.console || null;
@@ -1329,6 +1412,8 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
                   finalIcons.players = `${base}/players.png`;
                   finalIcons.carbon = `${base}/carbon.png`;
                   finalIcons.oxide = `${base}/oxide.png`;
+                  finalIcons.framework = `${base}/framework.png`;
+                  finalIcons.autowipe = `${base}/autowipe.png`;
                   finalIcons.serverinstaller = `${base}/serverinstaller.png`;
                   finalIcons.pluginmanager = `${base}/pluginmanager.png`;
                   finalIcons.console = `${base}/console.png`;
@@ -1342,6 +1427,8 @@ export function ThemeBuilder({ initial, onSave, onClose }: ThemeBuilderProps) {
                 finalIcons.players = theme.icons.players;
                 finalIcons.carbon = theme.icons.carbon;
                 finalIcons.oxide = theme.icons.oxide;
+                finalIcons.framework = theme.icons.framework;
+                finalIcons.autowipe = theme.icons.autowipe;
                 finalIcons.serverinstaller = theme.icons.serverinstaller;
                 finalIcons.pluginmanager = theme.icons.pluginmanager;
                 finalIcons.console = theme.icons.console;

@@ -118,6 +118,12 @@ export function FrameworkInstaller() {
 
             setFrameworkStatus(status);
 
+            window.dispatchEvent(
+                new CustomEvent("rsm:framework-changed", {
+                    detail: status
+                })
+            );
+
         } catch (error) {
 
             setFrameworkStatus(null);
@@ -217,47 +223,47 @@ export function FrameworkInstaller() {
     };
 
     // -------------------------------------------------------
-// UMOD UNINSTALL COMPLETED
-// -------------------------------------------------------
+    // UMOD UNINSTALL COMPLETED
+    // -------------------------------------------------------
 
-const handleUmodUninstalled = async (
-    backupPath: string
-) => {
+    const handleUmodUninstalled = async (
+        backupPath: string
+    ) => {
 
-    await detectFramework();
+        await detectFramework();
 
-    setFrameworkSaveMessage(
-        "uMod/Oxide was uninstalled successfully.\n\n" +
-        "Your framework backup is located at:\n" +
-        backupPath
-    );
+        setFrameworkSaveMessage(
+            "uMod/Oxide was uninstalled successfully.\n\n" +
+            "Your framework backup is located at:\n" +
+            backupPath
+        );
 
-};
+    };
 
 
-// -------------------------------------------------------
-// UMOD TO CARBON SWITCH COMPLETED
-// -------------------------------------------------------
+    // -------------------------------------------------------
+    // UMOD TO CARBON SWITCH COMPLETED
+    // -------------------------------------------------------
 
-const handleUmodToCarbonSwitched = async (
-    backupPath: string,
-    preservedData: boolean
-) => {
+    const handleUmodToCarbonSwitched = async (
+        backupPath: string,
+        preservedData: boolean
+    ) => {
 
-    await detectFramework();
+        await detectFramework();
 
-    setFrameworkSaveMessage(
-        "Framework switched successfully from uMod/Oxide to Carbon.\n\n" +
-        (
-            preservedData
-                ? "Your Oxide data was preserved and compatible files were transferred.\n\n"
-                : "The old Oxide data was removed as requested.\n\n"
-        ) +
-        "Framework backup location:\n" +
-        backupPath
-    );
+        setFrameworkSaveMessage(
+            "Framework switched successfully from uMod/Oxide to Carbon.\n\n" +
+            (
+                preservedData
+                    ? "Your Oxide data was preserved and compatible files were transferred.\n\n"
+                    : "The old Oxide data was removed as requested.\n\n"
+            ) +
+            "Framework backup location:\n" +
+            backupPath
+        );
 
-};
+    };
 
     // ---------------------------------------------------
     // AVAILABLE NAVIGATION

@@ -384,6 +384,8 @@ function loadThemesFromDisk(): ThemeDefinition[] {
           settings: resolveThemeUrl(id, theme.icons?.settings ?? null),
           carbon: resolveThemeUrl(id, theme.icons?.carbon ?? null),
           oxide: resolveThemeUrl(id, theme.icons?.oxide ?? null),
+          framework: resolveThemeUrl(id, theme.icons?.framework ?? null),
+          autowipe: resolveThemeUrl(id, theme.icons?.autowipe ?? null),
           serverinstaller: resolveThemeUrl(id, theme.icons?.serverinstaller ?? null),
           pluginmanager: resolveThemeUrl(id, theme.icons?.pluginmanager ?? null),
         },
@@ -469,12 +471,14 @@ ipcMain.handle("themes:save", async (_event, theme: ThemeDefinition) => {
     "dashboard",
     "servers",
     "players",
-    "console",
-    "settings",
+    "framework",
     "carbon",
     "oxide",
+    "autowipe",
     "serverinstaller",
     "pluginmanager",
+    "console",
+    "settings",
   ] as const;
   type IconKey = (typeof iconKeys)[number];
 

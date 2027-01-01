@@ -228,6 +228,17 @@ declare global {
 
         frameworkManager: {
 
+            getInstalledPluginCount: () => Promise<
+                | {
+                    success: true;
+                    count: number;
+                }
+                | {
+                    success: false;
+                    error: string;
+                }
+            >;
+
 
             getStatus: () =>
                 Promise<FrameworkStatus>;

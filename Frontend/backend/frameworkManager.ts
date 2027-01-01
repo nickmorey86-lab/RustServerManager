@@ -4445,6 +4445,93 @@ async function installUmod(): Promise<FrameworkInstallResult> {
 }
 
 // -------------------------------------------------------
+// INSTALLED PLUGIN COUNT
+// -------------------------------------------------------
+
+type PluginCountResult =
+    | {
+        success: true;
+        count: number;
+    }
+    | {
+        success: false;
+        error: string;
+    };
+
+
+function getInstalledPluginCount(): PluginCountResult {
+
+    try {
+
+        const status = getFrameworkStatus();
+
+        // Vanilla servers do not use framework plugins.
+
+        if (status.framework === "vanilla") {
+            return {
+                success: true,
+                count: 0
+            };
+        }
+
+        if (
+            status.framework !== "carbon" &&
+            status.framework !== "umod"
+        ) {
+            throw new Error(
+                "A valid framework installation could not be detected."
+            );
+        }
+
+        const pluginPath = path.join(
+            status.serverPath,
+            status.framework === "carbon"
+                ? "carbon"
+                : "oxide",
+            "plugins"
+        );
+
+        if (!fs.existsSync(pluginPath)) {
+            return {
+                success: true,
+                count: 0
+            };
+        }
+
+        if (!isDirectory(pluginPath)) {
+            throw new Error(
+                "The framework plugin location is not a directory."
+            );
+        }
+
+        const count = fs.readdirSync(
+            pluginPath,
+            { withFileTypes: true }
+        ).filter(entry =>
+            entry.isFile() &&
+            entry.name.toLowerCase().endsWith(".cs")
+        ).length;
+
+        return {
+            success: true,
+            count
+        };
+
+    } catch (error) {
+
+        return {
+            success: false,
+            error:
+                error instanceof Error
+                    ? error.message
+                    : String(error)
+        };
+
+    }
+
+}
+
+// -------------------------------------------------------
 // CARBON CONFIGURATION TYPES
 // -------------------------------------------------------
 
@@ -6337,6 +6424,16 @@ function saveCarbonModule(
 // -------------------------------------------------------
 
 export function registerFrameworkHandlers(): void {
+
+    // -------------------------------------------------------
+    // INSTALLED PLUGIN COUNT
+    // -------------------------------------------------------
+
+    ipcMain.handle(
+        "framework:getInstalledPluginCount",
+        (): PluginCountResult =>
+            getInstalledPluginCount()
+    );
 
     // -------------------------------------------------------
     // LOAD UMOD CONFIGURATION

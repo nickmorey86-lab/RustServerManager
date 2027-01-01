@@ -39,8 +39,10 @@ export interface ThemeIcons {
   dashboard: string | null;
   servers: string | null;
   players: string | null;
+  framework: string | null;
   carbon: string | null;
   oxide: string | null;
+  autowipe: string | null;
   serverinstaller: string | null;
   pluginmanager: string | null;
   console: string | null;

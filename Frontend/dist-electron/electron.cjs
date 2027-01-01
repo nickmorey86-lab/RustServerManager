@@ -4823,6 +4823,53 @@ async function installUmod() {
     };
   }
 }
+function getInstalledPluginCount() {
+  try {
+    const status = getFrameworkStatus();
+    if (status.framework === "vanilla") {
+      return {
+        success: true,
+        count: 0
+      };
+    }
+    if (status.framework !== "carbon" && status.framework !== "umod") {
+      throw new Error(
+        "A valid framework installation could not be detected."
+      );
+    }
+    const pluginPath = import_node_path5.default.join(
+      status.serverPath,
+      status.framework === "carbon" ? "carbon" : "oxide",
+      "plugins"
+    );
+    if (!import_node_fs5.default.existsSync(pluginPath)) {
+      return {
+        success: true,
+        count: 0
+      };
+    }
+    if (!isDirectory2(pluginPath)) {
+      throw new Error(
+        "The framework plugin location is not a directory."
+      );
+    }
+    const count = import_node_fs5.default.readdirSync(
+      pluginPath,
+      { withFileTypes: true }
+    ).filter(
+      (entry) => entry.isFile() && entry.name.toLowerCase().endsWith(".cs")
+    ).length;
+    return {
+      success: true,
+      count
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : String(error)
+    };
+  }
+}
 function getCarbonConfigPath() {
   const status = getFrameworkStatus();
   if (status.framework !== "carbon") {
@@ -5750,6 +5797,10 @@ function saveCarbonModule(moduleName, config, revision2) {
   }
 }
 function registerFrameworkHandlers() {
+  import_electron7.ipcMain.handle(
+    "framework:getInstalledPluginCount",
+    () => getInstalledPluginCount()
+  );
   import_electron7.ipcMain.handle(
     "framework:loadUmodConfiguration",
     () => loadUmodConfiguration()
@@ -8678,6 +8729,8 @@ function loadThemesFromDisk() {
           settings: resolveThemeUrl(id, theme.icons?.settings ?? null),
           carbon: resolveThemeUrl(id, theme.icons?.carbon ?? null),
           oxide: resolveThemeUrl(id, theme.icons?.oxide ?? null),
+          framework: resolveThemeUrl(id, theme.icons?.framework ?? null),
+          autowipe: resolveThemeUrl(id, theme.icons?.autowipe ?? null),
           serverinstaller: resolveThemeUrl(id, theme.icons?.serverinstaller ?? null),
           pluginmanager: resolveThemeUrl(id, theme.icons?.pluginmanager ?? null)
         }
@@ -8747,12 +8800,14 @@ import_electron9.ipcMain.handle("themes:save", async (_event, theme) => {
     "dashboard",
     "servers",
     "players",
-    "console",
-    "settings",
+    "framework",
     "carbon",
     "oxide",
+    "autowipe",
     "serverinstaller",
-    "pluginmanager"
+    "pluginmanager",
+    "console",
+    "settings"
   ];
   const finalIcons = Object.fromEntries(
     iconKeys.map((k) => [k, null])

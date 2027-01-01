@@ -119,7 +119,7 @@ function applyThemeToDocument(theme: ThemeDefinition) {
     safeSetCssVar("--success", colors.success ?? "");
 
     console.log("Raw Theme", theme);
-console.log("Raw Theme Colours", theme.colors);
+    console.log("Raw Theme Colours", theme.colors);
 
     // card glow: try to produce a translucent version of accent if not provided
     try {
@@ -235,8 +235,10 @@ console.log("Raw Theme Colours", theme.colors);
   safeSetCssVar("--theme-icons-players", theme.icons?.players ?? "");
   safeSetCssVar("--theme-icons-console", theme.icons?.console ?? "");
   safeSetCssVar("--theme-icons-settings", theme.icons?.settings ?? "");
-  safeSetCssVar("--theme-icons-carbon", theme.icons?.carbon ?? "")
-  safeSetCssVar("--theme-icons-oxide", theme.icons?.oxide ?? "")
+  safeSetCssVar("--theme-icons-framework", theme.icons?.framework ?? "");
+  safeSetCssVar("--theme-icons-carbon", theme.icons?.carbon ?? "");
+  safeSetCssVar("--theme-icons-oxide", theme.icons?.oxide ?? "");
+  safeSetCssVar("--theme-icons-autowipe", theme.icons?.autowipe ?? "");
   safeSetCssVar("--theme-icons-serverinstaller", theme.icons?.serverinstaller ?? "")
   safeSetCssVar("--theme-icons-pluginmanager", theme.icons?.pluginmanager ?? "")
 
@@ -260,7 +262,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       console.warn("applyThemeToDocument failed:", e);
     }
 
-    
+
 
     try {
       if (window.themeAPI?.saveThemeId && theme?.id) {
@@ -273,7 +275,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       console.warn("Failed to persist active theme id:", e);
     }
-    
+
   };
 
   // Load all themes on mount and restore saved active theme id (with fallback)

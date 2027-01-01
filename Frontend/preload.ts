@@ -257,6 +257,11 @@ contextBridge.exposeInMainWorld("WhitelistUser", {
 
 contextBridge.exposeInMainWorld("frameworkManager", {
 
+  getInstalledPluginCount: () =>
+    ipcRenderer.invoke(
+      "framework:getInstalledPluginCount"
+    ),
+
 
   getStatus: () =>
     ipcRenderer.invoke("framework:getStatus"),

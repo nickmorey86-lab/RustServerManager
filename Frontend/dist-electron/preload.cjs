@@ -126,6 +126,9 @@ import_electron.contextBridge.exposeInMainWorld("WhitelistUser", {
   checkPlayers: () => import_electron.ipcRenderer.invoke("WhitelistUser:checkPlayers")
 });
 import_electron.contextBridge.exposeInMainWorld("frameworkManager", {
+  getInstalledPluginCount: () => import_electron.ipcRenderer.invoke(
+    "framework:getInstalledPluginCount"
+  ),
   getStatus: () => import_electron.ipcRenderer.invoke("framework:getStatus"),
   getCarbonInstalledVersion: () => import_electron.ipcRenderer.invoke("framework:getCarbonInstalledVersion"),
   getCarbonLatestVersion: () => import_electron.ipcRenderer.invoke("framework:getCarbonLatestVersion"),
