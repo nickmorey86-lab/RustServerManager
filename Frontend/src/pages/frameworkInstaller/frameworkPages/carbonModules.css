@@ -1,0 +1,157 @@
+/* =========================================================
+   CARBON MODULES
+   ========================================================= */
+
+
+/* ---------------------------------------------------------
+   MODULE GRID
+   --------------------------------------------------------- */
+
+.carbon-modules .carbon-module-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill,
+            minmax(260px, 1fr));
+    gap: 16px;
+}
+
+
+/* ---------------------------------------------------------
+   MODULE CARD
+   --------------------------------------------------------- */
+
+.carbon-modules .carbon-module-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    min-height: 180px;
+    padding: 14px;
+
+    background: var(--panelBg);
+    color: var(--text);
+
+    border: 1px solid var(--panelBorder);
+    border-radius: 8px;
+
+    cursor: pointer;
+
+    font: inherit;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        transform 0.2s ease;
+}
+
+
+/* Enabled modules */
+
+.carbon-modules .carbon-module-enabled {
+    border-top: 3px solid var(--success);
+    opacity: 1;
+}
+
+
+/* Disabled modules */
+
+.carbon-modules .carbon-module-disabled {
+    border-top: 3px solid var(--dangerBg);
+    opacity: 1;
+}
+
+
+/* ---------------------------------------------------------
+   INTERACTION
+   --------------------------------------------------------- */
+
+.carbon-modules .carbon-module-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px var(--panelShadow);
+}
+
+.carbon-modules .carbon-module-card:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+
+
+/* ---------------------------------------------------------
+   NAME
+   --------------------------------------------------------- */
+
+.carbon-modules .carbon-module-name {
+    font-weight: 600;
+    text-align: center;
+}
+
+
+/* ---------------------------------------------------------
+   FUTURE ICON AREA
+   --------------------------------------------------------- */
+
+.carbon-modules .carbon-module-icon-area {
+    flex: 1;
+    width: 100%;
+    min-height: 90px;
+}
+
+
+/* ---------------------------------------------------------
+   STATUS
+   --------------------------------------------------------- */
+
+.carbon-modules .carbon-module-status {
+    font-size: 0.85rem;
+    color: var(--mutedText);
+}
+
+
+/* ---------------------------------------------------------
+   RESPONSIVE
+   --------------------------------------------------------- */
+
+@media (max-width: 600px) {
+
+    .carbon-modules .carbon-module-grid {
+        grid-template-columns: repeat(auto-fill,
+                minmax(140px, 1fr));
+    }
+
+    .carbon-modules .carbon-module-card {
+        min-height: 150px;
+    }
+
+}
+
+/* ---------------------------------------------------------
+   TEXTAREA STYLING
+   --------------------------------------------------------- */
+
+.carbon-module-modal .rsm-field textarea {
+    width: 100%;
+    min-height: 70px;
+
+    box-sizing: border-box;
+
+    background: var(--panelBg);
+    color: var(--text);
+
+    border: 1px solid var(--panelBorder);
+    border-radius: 4px;
+
+    padding: 8px 10px;
+
+    font: inherit;
+
+    resize: vertical;
+}
+
+.carbon-module-modal .rsm-field textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.carbon-module-modal .rsm-field textarea:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

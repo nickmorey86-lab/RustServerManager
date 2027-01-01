@@ -1,0 +1,205 @@
+/* =========================================================
+   CARBON MODULE PANELS
+   ========================================================= */
+
+.carbon-module-modal {
+    gap: 8px;
+    overflow: hidden;
+}
+
+.carbon-module-modal .carbon-module-description {
+    flex-shrink: 0;
+}
+
+.carbon-module-modal .carbon-module-description .rsm-section-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.carbon-module-modal .carbon-module-description .rsm-help-text {
+    margin: 0;
+}
+
+.carbon-module-modal .carbon-module-sections {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    flex: 1;
+    min-height: 0;
+
+    overflow-y: auto;
+}
+
+.carbon-module-modal .carbon-module-sections>.rsm-section {
+    flex-shrink: 0;
+}
+
+.carbon-module-modal .carbon-module-config-section {
+    margin-top: 0;
+}
+
+
+/* ---------------------------------------------------------
+   MODAL CONTENT
+   --------------------------------------------------------- */
+
+
+.carbon-module-modal .carbon-module-checkbox-field {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+}
+
+.carbon-module-modal .carbon-module-checkbox-field .rsm-checkbox-row {
+    margin: 0;
+}
+
+
+/* ---------------------------------------------------------
+   CONFIGURATION SECTIONS
+   --------------------------------------------------------- */
+
+.carbon-module-modal .carbon-module-config-section {
+    margin-top: 14px;
+}
+
+
+/* ---------------------------------------------------------
+   FIELDS
+   --------------------------------------------------------- */
+
+/* ---------------------------------------------------------
+   CONFIGURATION FIELD LAYOUT
+   --------------------------------------------------------- */
+
+.carbon-module-modal .carbon-module-config-fields {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 10px 16px;
+    align-items: start;
+}
+
+.carbon-module-modal .carbon-module-field {
+    min-width: 0;
+}
+
+.carbon-module-modal .carbon-module-field-full {
+    grid-column: span 12;
+}
+
+.carbon-module-modal .carbon-module-field-half {
+    grid-column: span 6;
+}
+
+.carbon-module-modal .carbon-module-field-compact {
+    grid-column: span 3;
+}
+
+
+/* ---------------------------------------------------------
+   TEXTAREAS
+   --------------------------------------------------------- */
+
+.carbon-module-modal textarea {
+    min-height: 90px;
+    resize: vertical;
+}
+
+
+/* ---------------------------------------------------------
+   CHECKBOXES
+   --------------------------------------------------------- */
+
+.carbon-module-modal .rsm-checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+
+/* ---------------------------------------------------------
+   RESPONSIVE
+   --------------------------------------------------------- */
+
+@media (max-width: 700px) {
+
+    .carbon-module-modal .carbon-module-config-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .carbon-module-modal .carbon-module-field-full,
+    .carbon-module-modal .carbon-module-field-half,
+    .carbon-module-modal .carbon-module-field-compact {
+        grid-column: 1;
+    }
+
+}
+
+
+
+/* =========================================================
+   ADMIN EXTENSIONS
+   ========================================================= */
+
+
+/* ---------------------------------------------------------
+   NAME FILTERING
+   --------------------------------------------------------- */
+
+.carbon-module-modal .carbon-admin-name-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 20px;
+    align-items: start;
+}
+
+
+/* ---------------------------------------------------------
+   COMMAND FIELDS
+   --------------------------------------------------------- */
+
+.carbon-module-modal .carbon-admin-command-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+
+/* ---------------------------------------------------------
+   FIELD WIDTHS
+   --------------------------------------------------------- */
+
+.carbon-module-modal .carbon-admin-extensions .rsm-field {
+    min-width: 0;
+}
+
+.carbon-module-modal .carbon-admin-extensions input,
+.carbon-module-modal .carbon-admin-extensions select {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+
+/* ---------------------------------------------------------
+   RESPONSIVE
+   --------------------------------------------------------- */
+
+@media (max-width: 850px) {
+
+    .carbon-module-modal .carbon-admin-name-grid,
+    .carbon-module-modal .carbon-admin-command-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+}
+
+@media (max-width: 600px) {
+
+    .carbon-module-modal .carbon-admin-command-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+}

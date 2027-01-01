@@ -1,0 +1,145 @@
+/* =========================================================
+   CARBON CONFIGURATION
+   Local layout rules only.
+   Global CSS controls panels, typography, colours,
+   buttons and standard form controls.
+   ========================================================= */
+
+
+/* ---------------------------------------------------------
+   TWO-COLUMN LAYOUT
+   --------------------------------------------------------- */
+
+.carbon-configuration .carbon-config-two-column {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 24px;
+    align-items: start;
+}
+
+
+/* ---------------------------------------------------------
+   THREE-COLUMN LAYOUT
+   --------------------------------------------------------- */
+
+.carbon-configuration .carbon-config-three-column {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 24px;
+    align-items: start;
+}
+
+
+/* ---------------------------------------------------------
+   COMPACT NUMERIC FIELDS
+   --------------------------------------------------------- */
+
+.carbon-configuration .carbon-config-compact-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 240px));
+    gap: 14px 24px;
+    align-items: start;
+}
+
+
+/* ---------------------------------------------------------
+   FIELD WIDTHS
+   --------------------------------------------------------- */
+
+.carbon-configuration .rsm-field {
+    min-width: 0;
+}
+
+.carbon-configuration .rsm-field input:not([type="checkbox"]),
+.carbon-configuration .rsm-field textarea {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+
+/* ---------------------------------------------------------
+   CHECKBOX GROUPS
+   --------------------------------------------------------- */
+
+.carbon-configuration .carbon-config-checkboxes {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.carbon-configuration .carbon-config-checkboxes .rsm-checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: fit-content;
+    margin: 0;
+    cursor: pointer;
+}
+
+/* ---------------------------------------------------------
+   PREFIX ENTRIES
+   --------------------------------------------------------- */
+
+.carbon-configuration .carbon-config-prefix+.carbon-config-prefix {
+    margin-top: 20px;
+}
+
+
+/* ---------------------------------------------------------
+   RESPONSIVE
+   --------------------------------------------------------- */
+
+@media (max-width: 900px) {
+
+    .carbon-configuration .carbon-config-three-column {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+}
+
+@media (max-width: 600px) {
+
+    .carbon-configuration .carbon-config-two-column,
+    .carbon-configuration .carbon-config-three-column,
+    .carbon-configuration .carbon-config-compact-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .carbon-configuration .carbon-config-checkboxes {
+        gap: 10px 18px;
+    }
+
+}
+
+/* ---------------------------------------------------------
+   TEXTAREAS
+   --------------------------------------------------------- */
+
+.carbon-configuration .rsm-field textarea {
+    width: 100%;
+    box-sizing: border-box;
+
+    background: var(--input-bg);
+    color: var(--text-primary);
+    border: 1px solid var(--input-border);
+
+    border-radius: var(--radius-sm, 4px);
+
+    padding: 8px 10px;
+
+    font: inherit;
+
+    resize: vertical;
+}
+
+.carbon-configuration .rsm-field textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.carbon-configuration .rsm-field textarea:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

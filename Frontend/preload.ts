@@ -314,6 +314,44 @@ contextBridge.exposeInMainWorld("frameworkManager", {
   updateUmod: () =>
     ipcRenderer.invoke("framework:updateUmod"),
 
+  loadCarbonConfiguration: () =>
+    ipcRenderer.invoke(
+      "framework:loadCarbonConfiguration"
+    ),
+
+
+  saveCarbonConfiguration: (
+    config: Record<string, unknown>,
+    revision: string
+  ) =>
+    ipcRenderer.invoke(
+      "framework:saveCarbonConfiguration",
+      config,
+      revision
+    ),
+
+  listCarbonModules: () =>
+    ipcRenderer.invoke(
+      "framework:listCarbonModules"
+    ),
+
+  loadCarbonModule: (moduleName: string) =>
+    ipcRenderer.invoke(
+      "framework:loadCarbonModule",
+      moduleName
+    ),
+
+  saveCarbonModule: (
+    moduleName: string,
+    config: Record<string, unknown>,
+    revision: string
+  ) =>
+    ipcRenderer.invoke(
+      "framework:saveCarbonModule",
+      moduleName,
+      config,
+      revision
+    ),
 
 });
 

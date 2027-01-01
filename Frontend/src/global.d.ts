@@ -344,6 +344,86 @@ declare global {
                 | { success: false; error: string }
             >;
 
+            loadCarbonConfiguration: () => Promise<
+                | {
+                    success: true;
+                    available: true;
+                    config: Record<string, unknown>;
+                    revision: string;
+                }
+                | {
+                    success: true;
+                    available: false;
+                    message: string;
+                }
+                | {
+                    success: false;
+                    error: string;
+                }
+            >;
+
+
+            saveCarbonConfiguration: (
+                config: Record<string, unknown>,
+                revision: string
+            ) => Promise<
+                | {
+                    success: true;
+                    revision: string;
+                }
+                | {
+                    success: false;
+                    error: string;
+                }
+            >;
+
+            listCarbonModules: () => Promise<
+                | {
+                    success: true;
+                    modules: {
+                        name: string;
+                        enabled: boolean;
+                    }[];
+                }
+                | {
+                    success: false;
+                    error: string;
+                }
+            >;
+
+            loadCarbonModule: (
+                moduleName: string
+            ) => Promise<
+                | {
+                    success: true;
+                    config: {
+                        Enabled: boolean;
+                        Config: Record<string, unknown>;
+                        Version: string | null;
+                    };
+                    revision: string;
+                }
+                | {
+                    success: false;
+                    error: string;
+                }
+            >;
+
+            saveCarbonModule: (
+                moduleName: string,
+                config: Record<string, unknown>,
+                revision: string
+            ) => Promise<
+                | {
+                    success: true;
+                    revision: string;
+                }
+                | {
+                    success: false;
+                    error: string;
+                }
+            >;
+
 
         };
 

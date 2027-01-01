@@ -4445,10 +4445,1363 @@ async function installUmod(): Promise<FrameworkInstallResult> {
 }
 
 // -------------------------------------------------------
+// CARBON CONFIGURATION TYPES
+// -------------------------------------------------------
+
+type CarbonConfigValue =
+    | string
+    | number
+    | boolean
+    | null
+    | CarbonConfigValue[]
+    | { [key: string]: CarbonConfigValue };
+
+type CarbonConfigObject = {
+    [key: string]: CarbonConfigValue;
+};
+
+type CarbonConfigLoadResult =
+    | {
+        success: true;
+        available: true;
+        config: CarbonConfigObject;
+        revision: string;
+    }
+    | {
+        success: true;
+        available: false;
+        message: string;
+    }
+    | {
+        success: false;
+        error: string;
+    };
+
+type CarbonConfigSaveResult =
+    | {
+        success: true;
+        revision: string;
+    }
+    | {
+        success: false;
+        error: string;
+    };
+
+
+// -------------------------------------------------------
+// CARBON CONFIGURATION PATH
+// -------------------------------------------------------
+
+function getCarbonConfigPath(): string {
+
+    const status = getFrameworkStatus();
+
+    if (status.framework !== "carbon") {
+        throw new Error(
+            "Carbon must be installed to access its configuration."
+        );
+    }
+
+    return path.join(
+        status.serverPath,
+        "carbon",
+        "config.json"
+    );
+
+}
+
+
+// -------------------------------------------------------
+// CONFIGURATION REVISION
+// -------------------------------------------------------
+
+function getCarbonConfigRevision(content: string): string {
+
+    return createHash("sha256")
+        .update(content)
+        .digest("hex");
+
+}
+
+
+// -------------------------------------------------------
+// VALIDATE CONFIGURATION VALUE
+// -------------------------------------------------------
+
+function validateCarbonConfigValue(
+    value: CarbonConfigValue,
+    original: CarbonConfigValue,
+    fieldPath: string
+): void {
+
+    if (original === null) {
+
+        if (
+            value !== null &&
+            typeof value !== "string"
+        ) {
+            throw new Error(
+                `${fieldPath} must be text or empty.`
+            );
+        }
+
+        return;
+    }
+
+    if (typeof original === "boolean") {
+
+        if (typeof value !== "boolean") {
+            throw new Error(
+                `${fieldPath} must be enabled or disabled.`
+            );
+        }
+
+        return;
+    }
+
+    if (typeof original === "number") {
+
+        if (
+            typeof value !== "number" ||
+            !Number.isFinite(value)
+        ) {
+            throw new Error(
+                `${fieldPath} must contain a valid number.`
+            );
+        }
+
+        return;
+    }
+
+    if (typeof original === "string") {
+
+        if (typeof value !== "string") {
+            throw new Error(
+                `${fieldPath} must contain text.`
+            );
+        }
+
+        // Carbon permits some deliberately empty strings.
+
+        const optionalFields = new Set([
+            "Debugging.ScriptDebuggingOrigin"
+        ]);
+
+        if (
+            !optionalFields.has(fieldPath) &&
+            value.trim().length === 0
+        ) {
+            throw new Error(
+                `${fieldPath} cannot be empty.`
+            );
+        }
+
+        return;
+    }
+
+    if (Array.isArray(original)) {
+
+        if (!Array.isArray(value)) {
+            throw new Error(
+                `${fieldPath} must be a list.`
+            );
+        }
+
+        for (let index = 0; index < value.length; index++) {
+
+            const template =
+                original[index] ?? original[0];
+
+            if (template !== undefined) {
+
+                validateCarbonConfigValue(
+                    value[index],
+                    template,
+                    `${fieldPath}[${index}]`
+                );
+
+            }
+
+        }
+
+        return;
+    }
+
+    if (
+        typeof original === "object" &&
+        original !== null
+    ) {
+
+        if (
+            typeof value !== "object" ||
+            value === null ||
+            Array.isArray(value)
+        ) {
+            throw new Error(
+                `${fieldPath} must be an object.`
+            );
+        }
+
+        for (const [key, originalValue] of Object.entries(original)) {
+
+            if (!(key in value)) {
+                throw new Error(
+                    `${fieldPath}.${key} is missing.`
+                );
+            }
+
+            validateCarbonConfigValue(
+                value[key],
+                originalValue,
+                fieldPath ? `${fieldPath}.${key}` : key
+            );
+
+        }
+
+    }
+
+}
+
+
+// -------------------------------------------------------
+// LOAD CARBON CONFIGURATION
+// -------------------------------------------------------
+
+function loadCarbonConfiguration(): CarbonConfigLoadResult {
+
+    try {
+
+        const configPath = getCarbonConfigPath();
+
+        if (!isFile(configPath)) {
+
+            return {
+                success: true,
+                available: false,
+                message:
+                    "Carbon has not generated its configuration file yet. " +
+                    "Start your Rust server and allow Carbon to complete " +
+                    "its first startup, then stop the server and return here."
+            };
+
+        }
+
+        const content = fs.readFileSync(
+            configPath,
+            "utf8"
+        );
+
+        const config = JSON.parse(content) as CarbonConfigObject;
+
+        if (
+            typeof config !== "object" ||
+            config === null ||
+            Array.isArray(config)
+        ) {
+            throw new Error(
+                "Carbon configuration must contain a JSON object."
+            );
+        }
+
+        return {
+            success: true,
+            available: true,
+            config,
+            revision: getCarbonConfigRevision(content)
+        };
+
+    } catch (error) {
+
+        return {
+            success: false,
+            error:
+                error instanceof Error
+                    ? error.message
+                    : String(error)
+        };
+
+    }
+
+}
+
+
+// -------------------------------------------------------
+// SAVE CARBON CONFIGURATION
+// -------------------------------------------------------
+
+function saveCarbonConfiguration(
+    config: CarbonConfigObject,
+    revision: string
+): CarbonConfigSaveResult {
+
+    try {
+
+        assertServerStoppedForFileEditing();
+
+        const configPath = getCarbonConfigPath();
+
+        if (!isFile(configPath)) {
+            throw new Error(
+                "Carbon configuration does not exist yet."
+            );
+        }
+
+        if (
+            typeof revision !== "string" ||
+            !/^[a-f0-9]{64}$/.test(revision)
+        ) {
+            throw new Error(
+                "Invalid configuration revision."
+            );
+        }
+
+        if (
+            typeof config !== "object" ||
+            config === null ||
+            Array.isArray(config)
+        ) {
+            throw new Error(
+                "Invalid Carbon configuration."
+            );
+        }
+
+        const currentContent = fs.readFileSync(
+            configPath,
+            "utf8"
+        );
+
+        const currentRevision =
+            getCarbonConfigRevision(currentContent);
+
+        if (currentRevision !== revision) {
+            throw new Error(
+                "Carbon configuration has changed since this page " +
+                "was loaded. Reload the page before saving."
+            );
+        }
+
+        const currentConfig =
+            JSON.parse(currentContent) as CarbonConfigObject;
+
+        validateCarbonConfigValue(
+            config,
+            currentConfig,
+            ""
+        );
+
+        // Preserve properties not present in the submitted form.
+
+        function mergeConfig(
+            original: CarbonConfigObject,
+            updated: CarbonConfigObject
+        ): CarbonConfigObject {
+
+            const result: CarbonConfigObject = {
+                ...original
+            };
+
+            for (const [key, value] of Object.entries(updated)) {
+
+                if (!(key in original)) {
+                    continue;
+                }
+
+                const originalValue = original[key];
+
+                if (
+                    originalValue !== null &&
+                    !Array.isArray(originalValue) &&
+                    typeof originalValue === "object" &&
+                    value !== null &&
+                    !Array.isArray(value) &&
+                    typeof value === "object"
+                ) {
+
+                    result[key] = mergeConfig(
+                        originalValue,
+                        value
+                    );
+
+                } else {
+
+                    result[key] = value;
+
+                }
+
+            }
+
+            return result;
+
+        }
+
+        const mergedConfig = mergeConfig(
+            currentConfig,
+            config
+        );
+
+        const updatedContent =
+            JSON.stringify(mergedConfig, null, 2) + "\n";
+
+        const temporaryPath =
+            configPath + ".rsm-tmp";
+
+        try {
+
+            fs.writeFileSync(
+                temporaryPath,
+                updatedContent,
+                {
+                    encoding: "utf8",
+                    flag: "wx"
+                }
+            );
+
+            // Recheck before replacing the live file.
+
+            assertServerStoppedForFileEditing();
+
+            if (
+                getCarbonConfigRevision(
+                    fs.readFileSync(configPath, "utf8")
+                ) !== revision
+            ) {
+                throw new Error(
+                    "Carbon configuration changed during saving."
+                );
+            }
+
+            fs.renameSync(
+                temporaryPath,
+                configPath
+            );
+
+        } finally {
+
+            if (isFile(temporaryPath)) {
+                fs.rmSync(temporaryPath, { force: true });
+            }
+
+        }
+
+        return {
+            success: true,
+            revision: getCarbonConfigRevision(updatedContent)
+        };
+
+    } catch (error) {
+
+        return {
+            success: false,
+            error:
+                error instanceof Error
+                    ? error.message
+                    : String(error)
+        };
+
+    }
+
+}
+
+// -------------------------------------------------------
+// CARBON MODULES
+// -------------------------------------------------------
+
+const CARBON_MODULE_NAMES = [
+    "Admin",
+    "AdminExtensions",
+    "AutoWipe",
+    "ColorPicker",
+    "DatePicker",
+    "File",
+    "GatherManager",
+    "Hammer",
+    "ImageDatabase",
+    "Modal",
+    "SelectiveEAC",
+    "StackManager",
+    "Vanish",
+    "Whitelist"
+] as const;
+
+type CarbonModuleName =
+    typeof CARBON_MODULE_NAMES[number];
+
+interface CarbonModuleConfig {
+    Enabled: boolean;
+    Config: Record<string, unknown>;
+    Version: string | null;
+    [key: string]: unknown;
+}
+
+type CarbonModuleLoadResult =
+    | {
+        success: true;
+        modules: {
+            name: CarbonModuleName;
+            enabled: boolean;
+        }[];
+    }
+    | {
+        success: false;
+        error: string;
+    };
+
+type CarbonModuleConfigResult =
+    | {
+        success: true;
+        config: CarbonModuleConfig;
+        revision: string;
+    }
+    | {
+        success: false;
+        error: string;
+    };
+
+type CarbonModuleSaveResult =
+    | {
+        success: true;
+        revision: string;
+    }
+    | {
+        success: false;
+        error: string;
+    };
+
+
+// -------------------------------------------------------
+// MODULE CONFIGURATION PATH
+// -------------------------------------------------------
+
+function getCarbonModuleConfigPath(
+    moduleName: string
+): string {
+
+    if (
+        !CARBON_MODULE_NAMES.includes(
+            moduleName as CarbonModuleName
+        )
+    ) {
+        throw new Error(
+            "Unknown Carbon module."
+        );
+    }
+
+    const status = getFrameworkStatus();
+
+    if (status.framework !== "carbon") {
+        throw new Error(
+            "Carbon is not installed."
+        );
+    }
+
+    return path.join(
+        status.serverPath,
+        "carbon",
+        "modules",
+        moduleName,
+        "config.json"
+    );
+
+}
+
+
+// -------------------------------------------------------
+// READ MODULE CONFIGURATION
+// -------------------------------------------------------
+
+function readCarbonModuleConfig(
+    moduleName: string
+): {
+    config: CarbonModuleConfig;
+    revision: string;
+} {
+
+    const filePath =
+        getCarbonModuleConfigPath(moduleName);
+
+    if (!isFile(filePath)) {
+        throw new Error(
+            `${moduleName} configuration is not available. ` +
+            "Start the Rust server to allow Carbon to " +
+            "generate its module files."
+        );
+    }
+
+    const content = fs.readFileSync(
+        filePath,
+        "utf8"
+    );
+
+    const config = JSON.parse(content) as CarbonModuleConfig;
+
+    if (
+        !config ||
+        typeof config !== "object" ||
+        Array.isArray(config) ||
+        typeof config.Enabled !== "boolean" ||
+        !config.Config ||
+        typeof config.Config !== "object" ||
+        Array.isArray(config.Config)
+    ) {
+        throw new Error(
+            `Invalid configuration for ${moduleName}.`
+        );
+    }
+
+    return {
+        config,
+        revision: createHash("sha256")
+            .update(content)
+            .digest("hex")
+    };
+
+}
+
+
+// -------------------------------------------------------
+// LIST CARBON MODULES
+// -------------------------------------------------------
+
+function listCarbonModules(): CarbonModuleLoadResult {
+
+    try {
+
+        const modules = CARBON_MODULE_NAMES.map(name => {
+
+            const result = readCarbonModuleConfig(name);
+
+            return {
+                name,
+                enabled: result.config.Enabled
+            };
+
+        });
+
+        return {
+            success: true,
+            modules
+        };
+
+    } catch (error) {
+
+        return {
+            success: false,
+            error:
+                error instanceof Error
+                    ? error.message
+                    : String(error)
+        };
+
+    }
+
+}
+
+
+// -------------------------------------------------------
+// LOAD INDIVIDUAL MODULE
+// -------------------------------------------------------
+
+function loadCarbonModule(
+    moduleName: string
+): CarbonModuleConfigResult {
+
+    try {
+
+        return {
+            success: true,
+            ...readCarbonModuleConfig(moduleName)
+        };
+
+    } catch (error) {
+
+        return {
+            success: false,
+            error:
+                error instanceof Error
+                    ? error.message
+                    : String(error)
+        };
+
+    }
+
+}
+
+// -------------------------------------------------------
+// VALIDATE CARBON MODULE CONFIGURATION
+// -------------------------------------------------------
+
+function validateCarbonModuleValue(
+    original: unknown,
+    updated: unknown,
+    fieldPath: string
+): void {
+
+    // ---------------------------------------------------
+    // NULL VALUES
+    // ---------------------------------------------------
+
+    if (original === null) {
+
+        if (updated !== null) {
+            throw new Error(
+                `${fieldPath} must remain null until its ` +
+                "configuration format is established."
+            );
+        }
+
+        return;
+    }
+
+    // ---------------------------------------------------
+    // BOOLEANS
+    // ---------------------------------------------------
+
+    if (typeof original === "boolean") {
+
+        if (typeof updated !== "boolean") {
+            throw new Error(
+                `${fieldPath} must be enabled or disabled.`
+            );
+        }
+
+        return;
+    }
+
+    // ---------------------------------------------------
+    // NUMBERS
+    // ---------------------------------------------------
+
+    if (typeof original === "number") {
+
+        if (
+            typeof updated !== "number" ||
+            !Number.isFinite(updated)
+        ) {
+            throw new Error(
+                `${fieldPath} must contain a valid number.`
+            );
+        }
+
+        return;
+    }
+
+    // ---------------------------------------------------
+    // STRINGS
+    // ---------------------------------------------------
+
+    if (typeof original === "string") {
+
+        if (typeof updated !== "string") {
+            throw new Error(
+                `${fieldPath} must contain text.`
+            );
+        }
+
+        return;
+    }
+
+    // ---------------------------------------------------
+    // ARRAYS
+    // ---------------------------------------------------
+
+    if (Array.isArray(original)) {
+
+        if (!Array.isArray(updated)) {
+            throw new Error(
+                `${fieldPath} must remain a list.`
+            );
+        }
+
+        for (let index = 0; index < updated.length; index++) {
+
+            const template =
+                original[index] ?? original[0];
+
+            if (template !== undefined) {
+
+                validateCarbonModuleValue(
+                    template,
+                    updated[index],
+                    `${fieldPath}[${index}]`
+                );
+
+            }
+
+        }
+
+        return;
+    }
+
+    // ---------------------------------------------------
+    // OBJECTS
+    // ---------------------------------------------------
+
+    if (
+        typeof original === "object" &&
+        original !== null
+    ) {
+
+        if (
+            typeof updated !== "object" ||
+            updated === null ||
+            Array.isArray(updated)
+        ) {
+            throw new Error(
+                `${fieldPath} must remain an object.`
+            );
+        }
+
+        const originalObject =
+            original as Record<string, unknown>;
+
+        const updatedObject =
+            updated as Record<string, unknown>;
+
+        for (const [key, originalValue] of Object.entries(
+            originalObject
+        )) {
+
+            if (!Object.prototype.hasOwnProperty.call(
+                updatedObject,
+                key
+            )) {
+                throw new Error(
+                    `${fieldPath}.${key} is missing.`
+                );
+            }
+
+            validateCarbonModuleValue(
+                originalValue,
+                updatedObject[key],
+                `${fieldPath}.${key}`
+            );
+
+        }
+
+    }
+
+}
+
+// -------------------------------------------------------
+// MODULE-SPECIFIC VALIDATION
+// -------------------------------------------------------
+
+function validateCarbonModuleSettings(
+    moduleName: string,
+    config: CarbonModuleConfig
+): void {
+
+    const settings = config.Config;
+
+    // ---------------------------------------------------
+    // REQUIRED TEXT
+    // ---------------------------------------------------
+
+    function requireText(
+        value: unknown,
+        fieldName: string
+    ): void {
+
+        if (
+            typeof value !== "string" ||
+            value.trim().length === 0
+        ) {
+            throw new Error(
+                `${fieldName} cannot be empty.`
+            );
+        }
+
+    }
+
+    // ---------------------------------------------------
+    // NON-NEGATIVE NUMBERS
+    // ---------------------------------------------------
+
+    function requireNonNegative(
+        value: unknown,
+        fieldName: string
+    ): void {
+
+        if (
+            typeof value !== "number" ||
+            !Number.isFinite(value) ||
+            value < 0
+        ) {
+            throw new Error(
+                `${fieldName} must be zero or greater.`
+            );
+        }
+
+    }
+
+    // ---------------------------------------------------
+    // AUTH LEVELS
+    // ---------------------------------------------------
+
+    if (moduleName === "Admin") {
+
+        const minimum = settings.MinimumAuthLevel;
+        const maximum = settings.MaximumAuthLevel;
+
+        if (
+            !Number.isInteger(minimum) ||
+            !Number.isInteger(maximum) ||
+            (minimum as number) > (maximum as number)
+        ) {
+            throw new Error(
+                "Admin authorisation levels must be whole " +
+                "numbers, and Minimum Auth Level cannot " +
+                "exceed Maximum Auth Level."
+            );
+        }
+
+    }
+
+    if (moduleName === "Hammer") {
+
+        const level = settings.MinimumAuthLevel;
+
+        if (
+            !Number.isInteger(level) ||
+            (level as number) < 0
+        ) {
+            throw new Error(
+                "Hammer Minimum Auth Level must be a " +
+                "non-negative whole number."
+            );
+        }
+
+    }
+
+    // ---------------------------------------------------
+    // ADMIN EXTENSIONS
+    // ---------------------------------------------------
+
+    if (moduleName === "AdminExtensions") {
+
+        const filter = settings.NameFilter as
+            Record<string, unknown>;
+
+        const mode =
+            filter["Mode (0=None 1=Kick 2=Rename)"];
+
+        if (
+            mode !== 0 &&
+            mode !== 1 &&
+            mode !== 2
+        ) {
+            throw new Error(
+                "Name Filter Mode must be Disabled, Kick or Rename."
+            );
+        }
+
+        for (const [name, value] of Object.entries(settings)) {
+
+            if (
+                name === "NameFilter" ||
+                typeof value !== "object" ||
+                value === null ||
+                Array.isArray(value)
+            ) {
+                continue;
+            }
+
+            const command =
+                value as Record<string, unknown>;
+
+            requireText(
+                command.Command,
+                `${name} Command`
+            );
+
+            requireText(
+                command.Permission,
+                `${name} Permission`
+            );
+
+        }
+
+        requireText(
+            filter.BypassPermission,
+            "Name Filter Bypass Permission"
+        );
+
+    }
+
+    // ---------------------------------------------------
+    // GATHER MANAGER
+    // ---------------------------------------------------
+
+    if (moduleName === "GatherManager") {
+
+        for (const groupName of [
+            "Quarry",
+            "Excavator",
+            "Pickup",
+            "Gather"
+        ]) {
+
+            const group = settings[groupName] as
+                Record<string, unknown>;
+
+            for (const [item, multiplier] of Object.entries(group)) {
+
+                requireNonNegative(
+                    multiplier,
+                    `${groupName}.${item}`
+                );
+
+            }
+
+        }
+
+    }
+
+    // ---------------------------------------------------
+    // STACK MANAGER
+    // ---------------------------------------------------
+
+    if (moduleName === "StackManager") {
+
+        requireNonNegative(
+            settings.GlobalMultiplier,
+            "Global Multiplier"
+        );
+
+        requireNonNegative(
+            settings.GlobalItemsMultiplier,
+            "Global Items Multiplier"
+        );
+
+        for (const groupName of [
+            "Categories",
+            "Items"
+        ]) {
+
+            const group = settings[groupName] as
+                Record<string, unknown>;
+
+            for (const [item, multiplier] of Object.entries(group)) {
+
+                requireNonNegative(
+                    multiplier,
+                    `${groupName}.${item}`
+                );
+
+            }
+
+        }
+
+        const blacklist = settings.Blacklist as string[];
+
+        for (const item of blacklist) {
+
+            requireText(
+                item,
+                "Stacking Blacklist Entry"
+            );
+
+        }
+
+    }
+
+    // ---------------------------------------------------
+    // IMAGE DATABASE
+    // ---------------------------------------------------
+
+    if (moduleName === "ImageDatabase") {
+
+        const timeout = settings.TimeoutPerUrl;
+
+        if (
+            typeof timeout !== "number" ||
+            !Number.isFinite(timeout) ||
+            timeout <= 0
+        ) {
+            throw new Error(
+                "Image Database Timeout Per URL must be greater than zero."
+            );
+        }
+
+    }
+
+    // ---------------------------------------------------
+    // PERMISSION SETTINGS
+    // ---------------------------------------------------
+
+    if (moduleName === "Whitelist") {
+
+        requireText(
+            settings.BypassPermission,
+            "Whitelist Bypass Permission"
+        );
+
+        requireText(
+            settings.BypassGroup,
+            "Whitelist Bypass Group"
+        );
+
+    }
+
+    if (moduleName === "SelectiveEAC") {
+
+        requireText(
+            settings.UsePermission,
+            "Selective EAC Permission"
+        );
+
+        requireText(
+            settings.UseGroup,
+            "Selective EAC Group"
+        );
+
+    }
+
+    // ---------------------------------------------------
+    // VANISH
+    // ---------------------------------------------------
+
+    if (moduleName === "Vanish") {
+
+        requireText(
+            settings.VanishPermission,
+            "Vanish Permission"
+        );
+
+        requireText(
+            settings.VanishCommand,
+            "Vanish Command"
+        );
+
+        const anchor =
+            settings["InvisibleTextAnchor [Anchor]"];
+
+        if (
+            !Number.isInteger(anchor) ||
+            (anchor as number) < 0 ||
+            (anchor as number) > 8
+        ) {
+            throw new Error(
+                "Vanish Text Anchor must be a whole number from 0 to 8."
+            );
+        }
+
+        for (const key of [
+            "InvisibleTextAnchorX",
+            "InvisibleTextAnchorY",
+            "InvisibleIconMinAnchor",
+            "InvisibleIconMaxAnchor",
+            "InvisibleIconMinOffset",
+            "InvisibleIconMaxOffset"
+        ]) {
+
+            const values = settings[key];
+
+            if (
+                !Array.isArray(values) ||
+                values.length !== 2 ||
+                !values.every(
+                    value =>
+                        typeof value === "number" &&
+                        Number.isFinite(value)
+                )
+            ) {
+                throw new Error(
+                    `${key} must contain exactly two valid numbers.`
+                );
+            }
+
+        }
+
+    }
+
+}
+
+// -------------------------------------------------------
+// SAVE MODULE CONFIGURATION
+// -------------------------------------------------------
+
+function saveCarbonModule(
+    moduleName: string,
+    config: CarbonModuleConfig,
+    revision: string
+): CarbonModuleSaveResult {
+
+    try {
+
+        assertServerStoppedForFileEditing();
+
+        const filePath =
+            getCarbonModuleConfigPath(moduleName);
+
+        const current =
+            readCarbonModuleConfig(moduleName);
+
+        if (
+            typeof revision !== "string" ||
+            current.revision !== revision
+        ) {
+            throw new Error(
+                "The module configuration has changed. " +
+                "Reopen the module before saving."
+            );
+        }
+
+        if (
+            !config ||
+            typeof config !== "object" ||
+            Array.isArray(config) ||
+            typeof config.Enabled !== "boolean" ||
+            !config.Config ||
+            typeof config.Config !== "object" ||
+            Array.isArray(config.Config)
+        ) {
+            throw new Error(
+                "Invalid module configuration."
+            );
+        }
+
+        // Preserve the module version and any
+        // additional properties in the existing file.
+
+        // -------------------------------------------------------
+        // VALIDATE SUBMITTED CONFIGURATION
+        // -------------------------------------------------------
+
+        validateCarbonModuleValue(
+            current.config.Config,
+            config.Config,
+            `${moduleName}.Config`
+        );
+
+
+        // -------------------------------------------------------
+        // PRESERVE EXISTING MODULE METADATA
+        // -------------------------------------------------------
+
+        const updated: CarbonModuleConfig = {
+            ...current.config,
+            Enabled: config.Enabled,
+            Config: {
+                ...current.config.Config,
+                ...config.Config
+            }
+        };
+
+
+        // -------------------------------------------------------
+        // VALIDATE MODULE-SPECIFIC SETTINGS
+        // -------------------------------------------------------
+
+        validateCarbonModuleSettings(
+            moduleName,
+            updated
+        );
+
+        const content =
+            JSON.stringify(updated, null, 2) + "\n";
+
+        const temporaryPath =
+            filePath + ".rsm-tmp";
+
+        try {
+
+            fs.writeFileSync(
+                temporaryPath,
+                content,
+                {
+                    encoding: "utf8",
+                    flag: "wx"
+                }
+            );
+
+            assertServerStoppedForFileEditing();
+
+            if (
+                readCarbonModuleConfig(moduleName).revision !==
+                revision
+            ) {
+                throw new Error(
+                    "Module configuration changed during saving."
+                );
+            }
+
+            fs.renameSync(
+                temporaryPath,
+                filePath
+            );
+
+        } finally {
+
+            if (isFile(temporaryPath)) {
+                fs.rmSync(
+                    temporaryPath,
+                    { force: true }
+                );
+            }
+
+        }
+
+        return {
+            success: true,
+            revision: createHash("sha256")
+                .update(content)
+                .digest("hex")
+        };
+
+    } catch (error) {
+
+        return {
+            success: false,
+            error:
+                error instanceof Error
+                    ? error.message
+                    : String(error)
+        };
+
+    }
+
+}
+
+// -------------------------------------------------------
 // IPC HANDLERS
 // -------------------------------------------------------
 
 export function registerFrameworkHandlers(): void {
+
+    // -------------------------------------------------------
+    // LOAD CARBON CONFIGURATION
+    // -------------------------------------------------------
+
+    ipcMain.handle(
+        "framework:loadCarbonConfiguration",
+        (): CarbonConfigLoadResult => {
+
+            return loadCarbonConfiguration();
+
+        }
+    );
+
+
+    // -------------------------------------------------------
+    // SAVE CARBON CONFIGURATION
+    // -------------------------------------------------------
+
+    ipcMain.handle(
+        "framework:saveCarbonConfiguration",
+        (
+            _event,
+            config: CarbonConfigObject,
+            revision: string
+        ): CarbonConfigSaveResult => {
+
+            return saveCarbonConfiguration(
+                config,
+                revision
+            );
+
+        }
+    );
 
     // -------------------------------------------------------
     // UMOD INSTALLATION MANIFEST
@@ -4660,6 +6013,40 @@ export function registerFrameworkHandlers(): void {
             return await switchUmodToCarbon(preserveData);
 
         }
+    );
+
+    // -------------------------------------------------------
+    // CARBON MODULES
+    // -------------------------------------------------------
+
+    ipcMain.handle(
+        "framework:listCarbonModules",
+        (): CarbonModuleLoadResult =>
+            listCarbonModules()
+    );
+
+    ipcMain.handle(
+        "framework:loadCarbonModule",
+        (
+            _event,
+            moduleName: string
+        ): CarbonModuleConfigResult =>
+            loadCarbonModule(moduleName)
+    );
+
+    ipcMain.handle(
+        "framework:saveCarbonModule",
+        (
+            _event,
+            moduleName: string,
+            config: CarbonModuleConfig,
+            revision: string
+        ): CarbonModuleSaveResult =>
+            saveCarbonModule(
+                moduleName,
+                config,
+                revision
+            )
     );
 
 
