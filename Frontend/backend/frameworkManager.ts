@@ -4903,6 +4903,575 @@ function saveCarbonConfiguration(
 }
 
 // -------------------------------------------------------
+// UMOD / OXIDE CONFIGURATION
+// -------------------------------------------------------
+
+type UmodConfigValue =
+    | string
+    | number
+    | boolean
+    | null
+    | UmodConfigValue[]
+    | { [key: string]: UmodConfigValue };
+
+type UmodConfigObject = {
+    [key: string]: UmodConfigValue;
+};
+
+type UmodConfigLoadResult =
+    | {
+        success: true;
+        available: true;
+        config: UmodConfigObject;
+        revision: string;
+    }
+    | {
+        success: true;
+        available: false;
+        message: string;
+    }
+    | {
+        success: false;
+        error: string;
+    };
+
+type UmodConfigSaveResult =
+    | {
+        success: true;
+        revision: string;
+    }
+    | {
+        success: false;
+        error: string;
+    };
+
+
+// -------------------------------------------------------
+// CONFIGURATION PATH
+// -------------------------------------------------------
+
+function getUmodConfigPath(): string {
+
+    const status = getFrameworkStatus();
+
+    if (status.framework !== "umod") {
+        throw new Error(
+            "uMod/Oxide must be installed to access its configuration."
+        );
+    }
+
+    return path.join(
+        status.serverPath,
+        "oxide",
+        "oxide.config.json"
+    );
+
+}
+
+
+// -------------------------------------------------------
+// CONFIGURATION REVISION
+// -------------------------------------------------------
+
+function getUmodConfigRevision(content: string): string {
+
+    return createHash("sha256")
+        .update(content)
+        .digest("hex");
+
+}
+
+
+// -------------------------------------------------------
+// VALIDATE CONFIGURATION STRUCTURE
+// -------------------------------------------------------
+
+function validateUmodConfigValue(
+    updated: UmodConfigValue,
+    original: UmodConfigValue,
+    fieldPath: string
+): void {
+
+    if (original === null) {
+
+        if (updated !== null && typeof updated !== "string") {
+            throw new Error(
+                `${fieldPath} must contain text or null.`
+            );
+        }
+
+        return;
+    }
+
+    if (typeof original === "boolean") {
+
+        if (typeof updated !== "boolean") {
+            throw new Error(
+                `${fieldPath} must be enabled or disabled.`
+            );
+        }
+
+        return;
+    }
+
+    if (typeof original === "number") {
+
+        if (
+            typeof updated !== "number" ||
+            !Number.isFinite(updated)
+        ) {
+            throw new Error(
+                `${fieldPath} must contain a valid number.`
+            );
+        }
+
+        return;
+    }
+
+    if (typeof original === "string") {
+
+        if (typeof updated !== "string") {
+            throw new Error(
+                `${fieldPath} must contain text.`
+            );
+        }
+
+        return;
+    }
+
+    if (Array.isArray(original)) {
+
+        if (!Array.isArray(updated)) {
+            throw new Error(
+                `${fieldPath} must remain a list.`
+            );
+        }
+
+        for (let index = 0; index < updated.length; index++) {
+
+            const template =
+                original[index] ?? original[0];
+
+            if (template !== undefined) {
+
+                validateUmodConfigValue(
+                    updated[index],
+                    template,
+                    `${fieldPath}[${index}]`
+                );
+
+            } else if (typeof updated[index] !== "string") {
+
+                throw new Error(
+                    `${fieldPath}[${index}] must contain text.`
+                );
+
+            }
+
+        }
+
+        return;
+    }
+
+    if (
+        typeof original === "object" &&
+        original !== null
+    ) {
+
+        if (
+            typeof updated !== "object" ||
+            updated === null ||
+            Array.isArray(updated)
+        ) {
+            throw new Error(
+                `${fieldPath} must remain an object.`
+            );
+        }
+
+        for (const [key, value] of Object.entries(original)) {
+
+            if (!Object.prototype.hasOwnProperty.call(updated, key)) {
+                throw new Error(
+                    `${fieldPath}.${key} is missing.`
+                );
+            }
+
+            validateUmodConfigValue(
+                updated[key],
+                value,
+                fieldPath ? `${fieldPath}.${key}` : key
+            );
+
+        }
+
+    }
+
+}
+
+
+// -------------------------------------------------------
+// VALIDATE UMOD SETTINGS
+// -------------------------------------------------------
+
+function validateUmodSettings(
+    config: UmodConfigObject
+): void {
+
+    const options = config.Options as UmodConfigObject;
+    const commands = config.Commands as UmodConfigObject;
+    const compiler = config["Plugin Compiler"] as UmodConfigObject;
+    const rcon = config.OxideRcon as UmodConfigObject;
+
+    function requiredText(
+        value: unknown,
+        label: string
+    ): void {
+
+        if (
+            typeof value !== "string" ||
+            value.trim().length === 0
+        ) {
+            throw new Error(
+                `${label} cannot be empty.`
+            );
+        }
+
+    }
+
+    const groups = options.DefaultGroups as UmodConfigObject;
+
+    requiredText(
+        groups.Players,
+        "Default Players Group"
+    );
+
+    requiredText(
+        groups.Administrators,
+        "Default Administrators Group"
+    );
+
+    requiredText(
+        options.WebRequestIP,
+        "Web Request IP"
+    );
+
+    const prefixes =
+        commands["Chat command prefixes"];
+
+    if (
+        !Array.isArray(prefixes) ||
+        prefixes.length === 0 ||
+        !prefixes.every(
+            prefix =>
+                typeof prefix === "string" &&
+                prefix.trim().length > 0
+        )
+    ) {
+        throw new Error(
+            "At least one valid chat command prefix is required."
+        );
+    }
+
+    const idleSeconds =
+        compiler["Seconds before idle"];
+
+    if (
+        !Number.isInteger(idleSeconds) ||
+        (idleSeconds as number) <= 0
+    ) {
+        throw new Error(
+            "Compiler idle timeout must be a positive whole number."
+        );
+    }
+
+    for (const key of [
+        "Preprocessor directives",
+        "Ignored Publicizer References"
+    ]) {
+
+        const values = compiler[key];
+
+        if (
+            !Array.isArray(values) ||
+            !values.every(
+                value => typeof value === "string"
+            )
+        ) {
+            throw new Error(
+                `${key} must contain a list of text values.`
+            );
+        }
+
+    }
+
+    const port = rcon.Port;
+
+    if (
+        !Number.isInteger(port) ||
+        (port as number) < 1 ||
+        (port as number) > 65535
+    ) {
+        throw new Error(
+            "Oxide RCON port must be between 1 and 65535."
+        );
+    }
+
+    if (rcon.Enabled === true) {
+
+        requiredText(
+            rcon.Password,
+            "Oxide RCON Password"
+        );
+
+    }
+
+}
+
+
+// -------------------------------------------------------
+// LOAD UMOD CONFIGURATION
+// -------------------------------------------------------
+
+function loadUmodConfiguration(): UmodConfigLoadResult {
+
+    try {
+
+        const configPath = getUmodConfigPath();
+
+        if (!isFile(configPath)) {
+
+            return {
+                success: true,
+                available: false,
+                message:
+                    "Oxide has not generated its configuration file yet. " +
+                    "Start your Rust server with uMod/Oxide installed, " +
+                    "allow the framework to initialise, then stop the " +
+                    "server before returning to this page."
+            };
+
+        }
+
+        const content = fs.readFileSync(
+            configPath,
+            "utf8"
+        );
+
+        const config =
+            JSON.parse(content) as UmodConfigObject;
+
+        if (
+            !config ||
+            typeof config !== "object" ||
+            Array.isArray(config)
+        ) {
+            throw new Error(
+                "Oxide configuration must contain a JSON object."
+            );
+        }
+
+        return {
+            success: true,
+            available: true,
+            config,
+            revision: getUmodConfigRevision(content)
+        };
+
+    } catch (error) {
+
+        return {
+            success: false,
+            error:
+                error instanceof Error
+                    ? error.message
+                    : String(error)
+        };
+
+    }
+
+}
+
+
+// -------------------------------------------------------
+// SAVE UMOD CONFIGURATION
+// -------------------------------------------------------
+
+function saveUmodConfiguration(
+    config: UmodConfigObject,
+    revision: string
+): UmodConfigSaveResult {
+
+    try {
+
+        assertServerStoppedForFileEditing();
+
+        const configPath = getUmodConfigPath();
+
+        if (!isFile(configPath)) {
+            throw new Error(
+                "Oxide configuration does not exist yet."
+            );
+        }
+
+        if (
+            typeof revision !== "string" ||
+            !/^[a-f0-9]{64}$/.test(revision)
+        ) {
+            throw new Error(
+                "Invalid configuration revision."
+            );
+        }
+
+        if (
+            !config ||
+            typeof config !== "object" ||
+            Array.isArray(config)
+        ) {
+            throw new Error(
+                "Invalid Oxide configuration."
+            );
+        }
+
+        const currentContent = fs.readFileSync(
+            configPath,
+            "utf8"
+        );
+
+        if (
+            getUmodConfigRevision(currentContent) !== revision
+        ) {
+            throw new Error(
+                "Oxide configuration has changed since this page " +
+                "was loaded. Reload the page before saving."
+            );
+        }
+
+        const original =
+            JSON.parse(currentContent) as UmodConfigObject;
+
+        validateUmodConfigValue(
+            config,
+            original,
+            ""
+        );
+
+        validateUmodSettings(config);
+
+        // Preserve original properties and nested values.
+
+        function mergeConfig(
+            existing: UmodConfigObject,
+            updated: UmodConfigObject
+        ): UmodConfigObject {
+
+            const result: UmodConfigObject = {
+                ...existing
+            };
+
+            for (const [key, value] of Object.entries(updated)) {
+
+                if (!(key in existing)) {
+                    continue;
+                }
+
+                const oldValue = existing[key];
+
+                if (
+                    oldValue !== null &&
+                    typeof oldValue === "object" &&
+                    !Array.isArray(oldValue) &&
+                    value !== null &&
+                    typeof value === "object" &&
+                    !Array.isArray(value)
+                ) {
+
+                    result[key] = mergeConfig(
+                        oldValue,
+                        value
+                    );
+
+                } else {
+
+                    result[key] = value;
+
+                }
+
+            }
+
+            return result;
+
+        }
+
+        const merged = mergeConfig(
+            original,
+            config
+        );
+
+        const updatedContent =
+            JSON.stringify(merged, null, 2) + "\n";
+
+        const temporaryPath =
+            configPath + ".rsm-tmp";
+
+        try {
+
+            fs.writeFileSync(
+                temporaryPath,
+                updatedContent,
+                {
+                    encoding: "utf8",
+                    flag: "wx"
+                }
+            );
+
+            assertServerStoppedForFileEditing();
+
+            if (
+                getUmodConfigRevision(
+                    fs.readFileSync(configPath, "utf8")
+                ) !== revision
+            ) {
+                throw new Error(
+                    "Oxide configuration changed during saving."
+                );
+            }
+
+            fs.renameSync(
+                temporaryPath,
+                configPath
+            );
+
+        } finally {
+
+            if (isFile(temporaryPath)) {
+                fs.rmSync(
+                    temporaryPath,
+                    { force: true }
+                );
+            }
+
+        }
+
+        return {
+            success: true,
+            revision: getUmodConfigRevision(updatedContent)
+        };
+
+    } catch (error) {
+
+        return {
+            success: false,
+            error:
+                error instanceof Error
+                    ? error.message
+                    : String(error)
+        };
+
+    }
+
+}
+
+// -------------------------------------------------------
 // CARBON MODULES
 // -------------------------------------------------------
 
@@ -5768,6 +6337,34 @@ function saveCarbonModule(
 // -------------------------------------------------------
 
 export function registerFrameworkHandlers(): void {
+
+    // -------------------------------------------------------
+    // LOAD UMOD CONFIGURATION
+    // -------------------------------------------------------
+
+    ipcMain.handle(
+        "framework:loadUmodConfiguration",
+        (): UmodConfigLoadResult =>
+            loadUmodConfiguration()
+    );
+
+
+    // -------------------------------------------------------
+    // SAVE UMOD CONFIGURATION
+    // -------------------------------------------------------
+
+    ipcMain.handle(
+        "framework:saveUmodConfiguration",
+        (
+            _event,
+            config: UmodConfigObject,
+            revision: string
+        ): UmodConfigSaveResult =>
+            saveUmodConfiguration(
+                config,
+                revision
+            )
+    );
 
     // -------------------------------------------------------
     // LOAD CARBON CONFIGURATION

@@ -149,6 +149,14 @@ import_electron.contextBridge.exposeInMainWorld("frameworkManager", {
   getUmodInstalledVersion: () => import_electron.ipcRenderer.invoke("framework:getUmodInstalledVersion"),
   getUmodLatestVersion: () => import_electron.ipcRenderer.invoke("framework:getUmodLatestVersion"),
   updateUmod: () => import_electron.ipcRenderer.invoke("framework:updateUmod"),
+  loadUmodConfiguration: () => import_electron.ipcRenderer.invoke(
+    "framework:loadUmodConfiguration"
+  ),
+  saveUmodConfiguration: (config, revision) => import_electron.ipcRenderer.invoke(
+    "framework:saveUmodConfiguration",
+    config,
+    revision
+  ),
   loadCarbonConfiguration: () => import_electron.ipcRenderer.invoke(
     "framework:loadCarbonConfiguration"
   ),

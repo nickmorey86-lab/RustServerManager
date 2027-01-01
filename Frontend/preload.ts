@@ -314,6 +314,22 @@ contextBridge.exposeInMainWorld("frameworkManager", {
   updateUmod: () =>
     ipcRenderer.invoke("framework:updateUmod"),
 
+  loadUmodConfiguration: () =>
+    ipcRenderer.invoke(
+      "framework:loadUmodConfiguration"
+    ),
+
+
+  saveUmodConfiguration: (
+    config: Record<string, unknown>,
+    revision: string
+  ) =>
+    ipcRenderer.invoke(
+      "framework:saveUmodConfiguration",
+      config,
+      revision
+    ),
+
   loadCarbonConfiguration: () =>
     ipcRenderer.invoke(
       "framework:loadCarbonConfiguration"

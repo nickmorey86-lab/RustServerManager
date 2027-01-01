@@ -5049,6 +5049,296 @@ function saveCarbonConfiguration(config, revision2) {
     };
   }
 }
+function getUmodConfigPath() {
+  const status = getFrameworkStatus();
+  if (status.framework !== "umod") {
+    throw new Error(
+      "uMod/Oxide must be installed to access its configuration."
+    );
+  }
+  return import_node_path5.default.join(
+    status.serverPath,
+    "oxide",
+    "oxide.config.json"
+  );
+}
+function getUmodConfigRevision(content) {
+  return (0, import_node_crypto3.createHash)("sha256").update(content).digest("hex");
+}
+function validateUmodConfigValue(updated, original, fieldPath) {
+  if (original === null) {
+    if (updated !== null && typeof updated !== "string") {
+      throw new Error(
+        `${fieldPath} must contain text or null.`
+      );
+    }
+    return;
+  }
+  if (typeof original === "boolean") {
+    if (typeof updated !== "boolean") {
+      throw new Error(
+        `${fieldPath} must be enabled or disabled.`
+      );
+    }
+    return;
+  }
+  if (typeof original === "number") {
+    if (typeof updated !== "number" || !Number.isFinite(updated)) {
+      throw new Error(
+        `${fieldPath} must contain a valid number.`
+      );
+    }
+    return;
+  }
+  if (typeof original === "string") {
+    if (typeof updated !== "string") {
+      throw new Error(
+        `${fieldPath} must contain text.`
+      );
+    }
+    return;
+  }
+  if (Array.isArray(original)) {
+    if (!Array.isArray(updated)) {
+      throw new Error(
+        `${fieldPath} must remain a list.`
+      );
+    }
+    for (let index = 0; index < updated.length; index++) {
+      const template = original[index] ?? original[0];
+      if (template !== void 0) {
+        validateUmodConfigValue(
+          updated[index],
+          template,
+          `${fieldPath}[${index}]`
+        );
+      } else if (typeof updated[index] !== "string") {
+        throw new Error(
+          `${fieldPath}[${index}] must contain text.`
+        );
+      }
+    }
+    return;
+  }
+  if (typeof original === "object" && original !== null) {
+    if (typeof updated !== "object" || updated === null || Array.isArray(updated)) {
+      throw new Error(
+        `${fieldPath} must remain an object.`
+      );
+    }
+    for (const [key, value] of Object.entries(original)) {
+      if (!Object.prototype.hasOwnProperty.call(updated, key)) {
+        throw new Error(
+          `${fieldPath}.${key} is missing.`
+        );
+      }
+      validateUmodConfigValue(
+        updated[key],
+        value,
+        fieldPath ? `${fieldPath}.${key}` : key
+      );
+    }
+  }
+}
+function validateUmodSettings(config) {
+  const options = config.Options;
+  const commands = config.Commands;
+  const compiler = config["Plugin Compiler"];
+  const rcon = config.OxideRcon;
+  function requiredText(value, label) {
+    if (typeof value !== "string" || value.trim().length === 0) {
+      throw new Error(
+        `${label} cannot be empty.`
+      );
+    }
+  }
+  const groups = options.DefaultGroups;
+  requiredText(
+    groups.Players,
+    "Default Players Group"
+  );
+  requiredText(
+    groups.Administrators,
+    "Default Administrators Group"
+  );
+  requiredText(
+    options.WebRequestIP,
+    "Web Request IP"
+  );
+  const prefixes = commands["Chat command prefixes"];
+  if (!Array.isArray(prefixes) || prefixes.length === 0 || !prefixes.every(
+    (prefix) => typeof prefix === "string" && prefix.trim().length > 0
+  )) {
+    throw new Error(
+      "At least one valid chat command prefix is required."
+    );
+  }
+  const idleSeconds = compiler["Seconds before idle"];
+  if (!Number.isInteger(idleSeconds) || idleSeconds <= 0) {
+    throw new Error(
+      "Compiler idle timeout must be a positive whole number."
+    );
+  }
+  for (const key of [
+    "Preprocessor directives",
+    "Ignored Publicizer References"
+  ]) {
+    const values = compiler[key];
+    if (!Array.isArray(values) || !values.every(
+      (value) => typeof value === "string"
+    )) {
+      throw new Error(
+        `${key} must contain a list of text values.`
+      );
+    }
+  }
+  const port = rcon.Port;
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(
+      "Oxide RCON port must be between 1 and 65535."
+    );
+  }
+  if (rcon.Enabled === true) {
+    requiredText(
+      rcon.Password,
+      "Oxide RCON Password"
+    );
+  }
+}
+function loadUmodConfiguration() {
+  try {
+    const configPath = getUmodConfigPath();
+    if (!isFile2(configPath)) {
+      return {
+        success: true,
+        available: false,
+        message: "Oxide has not generated its configuration file yet. Start your Rust server with uMod/Oxide installed, allow the framework to initialise, then stop the server before returning to this page."
+      };
+    }
+    const content = import_node_fs5.default.readFileSync(
+      configPath,
+      "utf8"
+    );
+    const config = JSON.parse(content);
+    if (!config || typeof config !== "object" || Array.isArray(config)) {
+      throw new Error(
+        "Oxide configuration must contain a JSON object."
+      );
+    }
+    return {
+      success: true,
+      available: true,
+      config,
+      revision: getUmodConfigRevision(content)
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : String(error)
+    };
+  }
+}
+function saveUmodConfiguration(config, revision2) {
+  try {
+    let mergeConfig = function(existing, updated) {
+      const result = {
+        ...existing
+      };
+      for (const [key, value] of Object.entries(updated)) {
+        if (!(key in existing)) {
+          continue;
+        }
+        const oldValue = existing[key];
+        if (oldValue !== null && typeof oldValue === "object" && !Array.isArray(oldValue) && value !== null && typeof value === "object" && !Array.isArray(value)) {
+          result[key] = mergeConfig(
+            oldValue,
+            value
+          );
+        } else {
+          result[key] = value;
+        }
+      }
+      return result;
+    };
+    assertServerStoppedForFileEditing();
+    const configPath = getUmodConfigPath();
+    if (!isFile2(configPath)) {
+      throw new Error(
+        "Oxide configuration does not exist yet."
+      );
+    }
+    if (typeof revision2 !== "string" || !/^[a-f0-9]{64}$/.test(revision2)) {
+      throw new Error(
+        "Invalid configuration revision."
+      );
+    }
+    if (!config || typeof config !== "object" || Array.isArray(config)) {
+      throw new Error(
+        "Invalid Oxide configuration."
+      );
+    }
+    const currentContent = import_node_fs5.default.readFileSync(
+      configPath,
+      "utf8"
+    );
+    if (getUmodConfigRevision(currentContent) !== revision2) {
+      throw new Error(
+        "Oxide configuration has changed since this page was loaded. Reload the page before saving."
+      );
+    }
+    const original = JSON.parse(currentContent);
+    validateUmodConfigValue(
+      config,
+      original,
+      ""
+    );
+    validateUmodSettings(config);
+    const merged = mergeConfig(
+      original,
+      config
+    );
+    const updatedContent = JSON.stringify(merged, null, 2) + "\n";
+    const temporaryPath = configPath + ".rsm-tmp";
+    try {
+      import_node_fs5.default.writeFileSync(
+        temporaryPath,
+        updatedContent,
+        {
+          encoding: "utf8",
+          flag: "wx"
+        }
+      );
+      assertServerStoppedForFileEditing();
+      if (getUmodConfigRevision(
+        import_node_fs5.default.readFileSync(configPath, "utf8")
+      ) !== revision2) {
+        throw new Error(
+          "Oxide configuration changed during saving."
+        );
+      }
+      import_node_fs5.default.renameSync(
+        temporaryPath,
+        configPath
+      );
+    } finally {
+      if (isFile2(temporaryPath)) {
+        import_node_fs5.default.rmSync(
+          temporaryPath,
+          { force: true }
+        );
+      }
+    }
+    return {
+      success: true,
+      revision: getUmodConfigRevision(updatedContent)
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : String(error)
+    };
+  }
+}
 var CARBON_MODULE_NAMES = [
   "Admin",
   "AdminExtensions",
@@ -5460,6 +5750,17 @@ function saveCarbonModule(moduleName, config, revision2) {
   }
 }
 function registerFrameworkHandlers() {
+  import_electron7.ipcMain.handle(
+    "framework:loadUmodConfiguration",
+    () => loadUmodConfiguration()
+  );
+  import_electron7.ipcMain.handle(
+    "framework:saveUmodConfiguration",
+    (_event, config, revision2) => saveUmodConfiguration(
+      config,
+      revision2
+    )
+  );
   import_electron7.ipcMain.handle(
     "framework:loadCarbonConfiguration",
     () => {

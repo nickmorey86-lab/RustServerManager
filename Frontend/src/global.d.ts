@@ -344,6 +344,39 @@ declare global {
                 | { success: false; error: string }
             >;
 
+            loadUmodConfiguration: () => Promise<
+                | {
+                    success: true;
+                    available: true;
+                    config: Record<string, unknown>;
+                    revision: string;
+                }
+                | {
+                    success: true;
+                    available: false;
+                    message: string;
+                }
+                | {
+                    success: false;
+                    error: string;
+                }
+            >;
+
+
+            saveUmodConfiguration: (
+                config: Record<string, unknown>,
+                revision: string
+            ) => Promise<
+                | {
+                    success: true;
+                    revision: string;
+                }
+                | {
+                    success: false;
+                    error: string;
+                }
+            >;
+
             loadCarbonConfiguration: () => Promise<
                 | {
                     success: true;
