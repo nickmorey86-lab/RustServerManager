@@ -1,6 +1,10 @@
 // preload.ts
 var import_electron = require("electron");
 import_electron.contextBridge.exposeInMainWorld("themeAPI", {
+  setActiveIcon: (themeId) => import_electron.ipcRenderer.invoke(
+    "themes:setActiveIcon",
+    themeId
+  ),
   save: (theme) => import_electron.ipcRenderer.invoke("themes:save", theme),
   delete: (themeId) => import_electron.ipcRenderer.invoke("themes:delete", themeId),
   saveIcon: (themeId, filename, buffer) => import_electron.ipcRenderer.invoke("theme:saveIcon", { themeId, filename, buffer }),

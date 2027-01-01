@@ -3,6 +3,11 @@ import type { ThemeDefinition } from "./src/pages/settings/settingsTabs/themes/t
 type AntiChatSpamRule = Record<string, unknown>;
 
 contextBridge.exposeInMainWorld("themeAPI", {
+  setActiveIcon: (themeId: string): Promise<boolean> =>
+    ipcRenderer.invoke(
+      "themes:setActiveIcon",
+      themeId
+    ),
   save: (theme: ThemeDefinition) => ipcRenderer.invoke("themes:save", theme),
   delete: (themeId: string) => ipcRenderer.invoke("themes:delete", themeId),
   saveIcon: (themeId: string, filename: string, buffer: Buffer) =>

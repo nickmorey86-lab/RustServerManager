@@ -256,6 +256,23 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const setActiveThemeAndApply = (theme: ThemeDefinition) => {
     setActiveTheme(theme);
 
+    // Update the Windows taskbar and system tray icons.
+
+    if (theme.id) {
+
+      void window.themeAPI.setActiveIcon(theme.id).catch(
+        error => {
+
+          console.warn(
+            "Failed to update application icon:",
+            error
+          );
+
+        }
+      );
+
+    }
+
     try {
       applyThemeToDocument(theme);
     } catch (e) {
@@ -324,6 +341,22 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
         if (active) {
           setActiveTheme(active);
+          // Restore the selected theme's application icon.
+
+          if (active.id) {
+
+            void window.themeAPI.setActiveIcon(active.id).catch(
+              error => {
+
+                console.warn(
+                  "Failed to restore application icon:",
+                  error
+                );
+
+              }
+            );
+
+          }
           try {
             applyThemeToDocument(active);
           } catch (e) {

@@ -220,6 +220,7 @@ declare global {
 
 
         themeAPI: {
+            setActiveIcon: (themeId: string) => Promise<boolean>;
             save: (theme: ThemeDefinition) => Promise<boolean>;
             saveIcon: (themeId: string, filename: string, buffer: Buffer) => Promise<string>;
             saveLogo: (themeId: string, filename: string, buffer: Buffer) => Promise<string>;

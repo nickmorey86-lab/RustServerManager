@@ -80,6 +80,22 @@ export interface SaveApiServicesRequest {
 let apiServicesPath: string | null = null;
 
 // -------------------------------------------------------
+// MANAGER SETTINGS CHANGE NOTIFICATION
+// -------------------------------------------------------
+
+let managerSettingsChangedCallback:
+    ((settings: ApiServicesSettings["manager"]) => void) | null = null;
+
+
+export function registerManagerSettingsChangedCallback(
+    callback: (settings: ApiServicesSettings["manager"]) => void
+): void {
+
+    managerSettingsChangedCallback = callback;
+
+}
+
+// -------------------------------------------------------
 // STEAM CREDENTIAL CHANGE NOTIFICATION
 // -------------------------------------------------------
 
@@ -1027,6 +1043,15 @@ export async function savePublicApiServicesSettings(
         notifySteamCredentialChanged();
 
     }
+
+    // ---------------------------------------------------
+    // APPLY MANAGER SETTINGS
+    // ---------------------------------------------------
+
+    managerSettingsChangedCallback?.(
+        safeSettings.manager
+    );
+
 }
 
 

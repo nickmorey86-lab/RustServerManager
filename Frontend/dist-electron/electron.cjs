@@ -794,6 +794,7 @@ var import_node_net = __toESM(require("node:net"));
 var import_node_crypto2 = require("node:crypto");
 var IDENTITY = "server1";
 var DEFAULTS = {
+  customVariables: [],
   serverName: "",
   serverTags: [],
   serverDescription: "",
@@ -828,6 +829,25 @@ var CFG_KEYS = {
   maxPlayers: "server.maxplayers",
   favListendpoint: "server.favoritesEndpoint"
 };
+var RESERVED_CFG_KEYS = /* @__PURE__ */ new Set([
+  ...Object.values(CFG_KEYS).map((key) => key.toLowerCase()),
+  "server.identity",
+  "server.ip",
+  "server.port",
+  "server.queryport",
+  "server.level",
+  "server.levelurl",
+  "server.worldsize",
+  "server.seed",
+  "server.gamemode",
+  "rcon.ip",
+  "rcon.port",
+  "rcon.password",
+  "rcon.web",
+  "app.ip",
+  "app.port",
+  "app.publicip"
+]);
 function locations() {
   const status = getInstallationStatus();
   if (!status.configured || !status.rustInstalled) {
@@ -868,12 +888,29 @@ function parseCfg(text) {
   }
   return parsed;
 }
-function updateCfg(text, serv) {
+function updateCfg(text, serv, originalCustomVariables) {
   const updates = /* @__PURE__ */ new Map();
   for (const [field, key] of Object.entries(CFG_KEYS)) {
     const raw = serv[field];
     const value = Array.isArray(raw) ? raw.join(",") : String(raw);
     updates.set(key.toLowerCase(), value.trim() ? `${key} ${JSON.stringify(value)}` : "");
+  }
+  for (const variable of serv.customVariables) {
+    updates.set(
+      variable.name.toLowerCase(),
+      `${variable.name} ${JSON.stringify(variable.value)}`
+    );
+  }
+  const submittedNames = new Set(
+    serv.customVariables.map(
+      (variable) => variable.name.toLowerCase()
+    )
+  );
+  for (const variable of originalCustomVariables) {
+    const name = variable.name.toLowerCase();
+    if (!submittedNames.has(name)) {
+      updates.set(name, "");
+    }
   }
   const seen = /* @__PURE__ */ new Set();
   const result = [];
@@ -919,6 +956,53 @@ function startupFields(serv) {
     showNativeConsole: serv.showNativeConsole
   };
 }
+function validateCustomVariables(variables) {
+  if (!Array.isArray(variables)) {
+    throw new Error(
+      "Custom server variables must be a list."
+    );
+  }
+  const seen = /* @__PURE__ */ new Set();
+  return variables.map((variable, index) => {
+    if (!variable || typeof variable.name !== "string" || typeof variable.value !== "string") {
+      throw new Error(
+        `Custom variable ${index + 1} is invalid.`
+      );
+    }
+    const name = variable.name.trim().toLowerCase();
+    const value = variable.value.trim();
+    if (!/^[a-z][a-z0-9_.]*$/.test(name)) {
+      throw new Error(
+        `Invalid variable name: ${variable.name}`
+      );
+    }
+    if (RESERVED_CFG_KEYS.has(name)) {
+      throw new Error(
+        `${name} is already managed by RSM.`
+      );
+    }
+    if (seen.has(name)) {
+      throw new Error(
+        `Duplicate custom variable: ${name}`
+      );
+    }
+    if (!value) {
+      throw new Error(
+        `${name} requires a value.`
+      );
+    }
+    if (/[\r\n\0]/.test(value)) {
+      throw new Error(
+        `${name} contains invalid characters.`
+      );
+    }
+    seen.add(name);
+    return {
+      name,
+      value
+    };
+  });
+}
 function validate(input) {
   if (!input || typeof input !== "object") {
     throw new Error("Invalid server configuration.");
@@ -926,7 +1010,10 @@ function validate(input) {
   const errors = [];
   const s = {
     ...input,
-    serverTags: Array.isArray(input.serverTags) ? [...input.serverTags] : []
+    serverTags: Array.isArray(input.serverTags) ? [...input.serverTags] : [],
+    customVariables: validateCustomVariables(
+      input.customVariables
+    )
   };
   const textFields = [
     "serverName",
@@ -1145,9 +1232,20 @@ function loadConfig() {
   const launchText = readOptional(launchPath);
   const cfg = parseCfg(cfgText);
   const launch = parseLaunch(launchText);
+  const customVariables = [];
+  for (const [name, value] of cfg.entries()) {
+    if (RESERVED_CFG_KEYS.has(name)) {
+      continue;
+    }
+    customVariables.push({
+      name,
+      value
+    });
+  }
   const serv = {
     ...DEFAULTS,
     ...launch?.values,
+    customVariables,
     showNativeConsole: typeof launch?.values.showNativeConsole === "boolean" ? launch.values.showNativeConsole : false
   };
   for (const [field, key] of Object.entries(CFG_KEYS)) {
@@ -1199,7 +1297,21 @@ function saveConfig(input, expectedRevision) {
   }
   if (!secret) throw new Error("Set an RCON password before saving.");
   const launch = { identity: IDENTITY, values: startupFields(serv), secret };
-  const nextCfg = updateCfg(oldCfg, serv);
+  const existingVariables = [];
+  for (const [name, value] of parseCfg(oldCfg)) {
+    if (RESERVED_CFG_KEYS.has(name)) {
+      continue;
+    }
+    existingVariables.push({
+      name,
+      value
+    });
+  }
+  const nextCfg = updateCfg(
+    oldCfg,
+    serv,
+    existingVariables
+  );
   const nextLaunch = JSON.stringify(launch, null, 2) + "\n";
   try {
     writeAtomically(cfgPath, nextCfg);
@@ -5948,6 +6060,10 @@ var import_node_path6 = __toESM(require("node:path"));
 var import_electron8 = require("electron");
 var import_node_crypto4 = __toESM(require("node:crypto"));
 var apiServicesPath = null;
+var managerSettingsChangedCallback = null;
+function registerManagerSettingsChangedCallback(callback) {
+  managerSettingsChangedCallback = callback;
+}
 var steamCredentialChangedCallback = null;
 function registerSteamCredentialChangedCallback(callback) {
   steamCredentialChangedCallback = callback;
@@ -6356,6 +6472,9 @@ async function savePublicApiServicesSettings(request) {
   if (replacementKey !== null || credential.action === "remove") {
     notifySteamCredentialChanged();
   }
+  managerSettingsChangedCallback?.(
+    safeSettings.manager
+  );
 }
 function inspectSteamCredentialRecovery() {
   const credentialPath = getSteamCredentialPath();
@@ -9526,6 +9645,183 @@ import_electron9.ipcMain.handle("serverMessages:save", async (_event, settings) 
   }
 });
 var mainWindow = null;
+var tray = null;
+var trayEnabled = true;
+var trayTitle = "Rust Server Manager";
+var quittingAllowed = false;
+var activeThemeIcon = import_electron9.nativeImage.createEmpty();
+var activeThemeIdPath = import_path2.default.join(
+  consolidatedDataRoot,
+  "activeTheme.json"
+);
+function loadSavedActiveThemeId() {
+  try {
+    if (!import_fs2.default.existsSync(activeThemeIdPath)) {
+      return null;
+    }
+    const saved = JSON.parse(
+      import_fs2.default.readFileSync(activeThemeIdPath, "utf8")
+    );
+    return typeof saved.id === "string" ? saved.id : null;
+  } catch (error) {
+    console.warn(
+      "[RSM] Unable to load active theme ID:",
+      error
+    );
+    return null;
+  }
+}
+function resolveActiveThemeLogo(themeId) {
+  const theme = loadThemesFromDisk().find(
+    (item) => item.id === themeId
+  );
+  if (!theme?.logo) {
+    return null;
+  }
+  const logo = theme.logo;
+  if (logo.startsWith("http://") || logo.startsWith("https://")) {
+    return null;
+  }
+  let filePath;
+  if (logo.startsWith("theme://")) {
+    const prefix = `theme://${themeId}/`;
+    if (!logo.startsWith(prefix)) {
+      return null;
+    }
+    filePath = import_path2.default.join(
+      userThemesDir,
+      themeId,
+      decodeURIComponent(logo.slice(prefix.length))
+    );
+  } else if (logo.startsWith("file://")) {
+    filePath = (0, import_url.fileURLToPath)(logo);
+  } else {
+    filePath = import_path2.default.join(
+      userThemesDir,
+      themeId,
+      logo.replace(/^\/+/, "")
+    );
+  }
+  const themeRoot = import_path2.default.resolve(
+    userThemesDir,
+    themeId
+  );
+  const resolvedPath = import_path2.default.resolve(filePath);
+  if (!resolvedPath.startsWith(themeRoot + import_path2.default.sep)) {
+    return null;
+  }
+  if (!import_fs2.default.existsSync(resolvedPath)) {
+    return null;
+  }
+  return resolvedPath;
+}
+async function applyActiveThemeIcon(themeId) {
+  const logoPath = resolveActiveThemeLogo(themeId);
+  let icon = logoPath ? import_electron9.nativeImage.createFromPath(logoPath) : import_electron9.nativeImage.createEmpty();
+  if (icon.isEmpty()) {
+    icon = await import_electron9.app.getFileIcon(
+      process.execPath,
+      { size: "large" }
+    );
+  }
+  activeThemeIcon = icon;
+  if (tray) {
+    tray.setImage(
+      activeThemeIcon.resize({
+        width: 32,
+        height: 32
+      })
+    );
+  }
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.setIcon(activeThemeIcon);
+  }
+}
+import_electron9.ipcMain.handle(
+  "themes:setActiveIcon",
+  async (_event, themeId) => {
+    if (typeof themeId !== "string" || !themeId.trim()) {
+      throw new Error(
+        "A valid theme ID is required."
+      );
+    }
+    const exists = loadThemesFromDisk().some(
+      (theme) => theme.id === themeId
+    );
+    if (!exists) {
+      throw new Error(
+        "The selected theme does not exist."
+      );
+    }
+    await applyActiveThemeIcon(themeId);
+    import_fs2.default.writeFileSync(
+      activeThemeIdPath,
+      JSON.stringify({ id: themeId }, null, 2),
+      "utf8"
+    );
+    return true;
+  }
+);
+function restoreMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    return;
+  }
+  mainWindow.show();
+  if (mainWindow.isMinimized()) {
+    mainWindow.restore();
+  }
+  mainWindow.focus();
+}
+async function applyTraySettings(settings) {
+  trayEnabled = settings.trayEnabled;
+  trayTitle = settings.trayTitle.trim() || "Rust Server Manager";
+  if (!trayEnabled) {
+    if (tray) {
+      tray.destroy();
+      tray = null;
+    }
+    restoreMainWindow();
+    return;
+  }
+  if (!tray) {
+    const icon = activeThemeIcon.isEmpty() ? await import_electron9.app.getFileIcon(
+      process.execPath,
+      { size: "small" }
+    ) : activeThemeIcon.resize({
+      width: 32,
+      height: 32
+    });
+    if (!trayEnabled || quittingAllowed) {
+      return;
+    }
+    tray = new import_electron9.Tray(icon);
+    tray.on("double-click", () => {
+      restoreMainWindow();
+    });
+    tray.on("click", () => {
+      restoreMainWindow();
+    });
+  }
+  tray.setToolTip(trayTitle);
+  tray.setContextMenu(
+    import_electron9.Menu.buildFromTemplate([
+      {
+        label: "Open RSM",
+        click: restoreMainWindow
+      },
+      {
+        type: "separator"
+      },
+      {
+        label: "Exit RSM",
+        click: () => {
+          restoreMainWindow();
+          import_electron9.app.quit();
+        }
+      }
+    ])
+  );
+}
 function createWindow() {
   mainWindow = new import_electron9.BrowserWindow({
     width: 1280,
@@ -9540,12 +9836,43 @@ function createWindow() {
   });
   if (isDev) mainWindow.loadURL("http://localhost:5173/");
   else mainWindow.loadFile(import_path2.default.join(__dirname, "../dist/index.html"));
+  mainWindow.on("close", (event) => {
+    if (quittingAllowed) {
+      return;
+    }
+    if (trayEnabled) {
+      event.preventDefault();
+      mainWindow?.hide();
+      return;
+    }
+    const status = getServerProcessStatus();
+    if (status.state === "starting" || status.state === "running" || status.state === "stopping" || status.state === "restarting") {
+      event.preventDefault();
+      import_electron9.dialog.showMessageBoxSync({
+        type: "warning",
+        title: "Rust Server Manager",
+        message: "A Rust server process is still active.",
+        detail: "Stop the Rust server gracefully before exiting RSM.",
+        buttons: ["OK"]
+      });
+    }
+  });
   mainWindow.on("closed", () => {
     mainWindow = null;
   });
 }
 import_electron9.app.whenReady().then(() => {
   configureApiServicesStorage(userApiServicesPath);
+  try {
+    const savedSettings = loadApiServicesFromDisk();
+    trayEnabled = savedSettings.manager.trayEnabled;
+    trayTitle = savedSettings.manager.trayTitle;
+  } catch (error) {
+    console.error(
+      "[RSM] Unable to load tray settings:",
+      error
+    );
+  }
   registerSteamCredentialChangedCallback(
     invalidateSteamPlayerCache
   );
@@ -9561,6 +9888,35 @@ import_electron9.app.whenReady().then(() => {
   registerServerProcessHandlers();
   registerServerConsoleHandlers();
   createWindow();
+  const savedThemeId = loadSavedActiveThemeId();
+  if (savedThemeId) {
+    void applyActiveThemeIcon(savedThemeId).catch(
+      (error) => {
+        console.error(
+          "[RSM] Failed to restore theme icon:",
+          error
+        );
+      }
+    );
+  }
+  void applyTraySettings({
+    trayEnabled,
+    trayTitle
+  }).catch((error) => {
+    console.error(
+      "[RSM] Failed to initialise system tray:",
+      error
+    );
+    trayEnabled = false;
+  });
+  registerManagerSettingsChangedCallback((settings) => {
+    void applyTraySettings(settings).catch((error) => {
+      console.error(
+        "[RSM] Failed to update tray settings:",
+        error
+      );
+    });
+  });
   startWhitelistMonitor(
     loadWhitelistMonitorSettings
   );
@@ -9585,8 +9941,13 @@ import_electron9.app.on("before-quit", (event) => {
     });
     return;
   }
+  quittingAllowed = true;
   stopWhitelistMonitor();
   stopPlayerHistoryCollector();
+  if (tray) {
+    tray.destroy();
+    tray = null;
+  }
 });
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {

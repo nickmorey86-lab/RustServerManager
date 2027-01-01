@@ -1,4 +1,3 @@
-// electron.ts
 import {
   app,
   BrowserWindow,
@@ -6,12 +5,15 @@ import {
   protocol,
   dialog,
   shell,
+  Tray,
+  Menu,
+  nativeImage,
 } from "electron";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import type { ThemeDefinition } from "./src/pages/settings/settingsTabs/themes/themeTypes";
-import { pathToFileURL } from "url";
+import { pathToFileURL, fileURLToPath } from "url";
 import { registerInstallationHandlers, getInstallationStatus } from "./backend/installationManager";
 import { registerSteamCMDHandlers } from "./backend/steamCMDInstaller";
 import { registerRustServerHandlers } from "./backend/rustServerInstaller";
@@ -27,6 +29,8 @@ import {
   loadPublicApiServicesSettings,
   savePublicApiServicesSettings,
   registerSteamCredentialChangedCallback,
+  loadApiServicesFromDisk,
+  registerManagerSettingsChangedCallback,
   type SaveApiServicesRequest
 } from "./backend/apiServicesManager";
 import {
@@ -1706,6 +1710,328 @@ ipcMain.handle("serverMessages:save", async (_event, settings: ServerMessage[]) 
 // -------------------------------------------------------
 let mainWindow: BrowserWindow | null = null;
 
+// -------------------------------------------------------
+// SYSTEM TRAY
+// -------------------------------------------------------
+
+let tray: Tray | null = null;
+
+let trayEnabled = true;
+let trayTitle = "Rust Server Manager";
+
+let quittingAllowed = false;
+
+// -------------------------------------------------------
+// ACTIVE THEME APPLICATION ICON
+// -------------------------------------------------------
+
+let activeThemeIcon = nativeImage.createEmpty();
+
+const activeThemeIdPath = path.join(
+  consolidatedDataRoot,
+  "activeTheme.json"
+);
+
+
+// -------------------------------------------------------
+// LOAD SAVED ACTIVE THEME
+// -------------------------------------------------------
+
+function loadSavedActiveThemeId(): string | null {
+
+  try {
+
+    if (!fs.existsSync(activeThemeIdPath)) {
+      return null;
+    }
+
+    const saved = JSON.parse(
+      fs.readFileSync(activeThemeIdPath, "utf8")
+    );
+
+    return typeof saved.id === "string"
+      ? saved.id
+      : null;
+
+  } catch (error) {
+
+    console.warn(
+      "[RSM] Unable to load active theme ID:",
+      error
+    );
+
+    return null;
+  }
+}
+
+
+// -------------------------------------------------------
+// RESOLVE THEME LOGO
+// -------------------------------------------------------
+
+function resolveActiveThemeLogo(
+  themeId: string
+): string | null {
+
+  const theme = loadThemesFromDisk().find(
+    item => item.id === themeId
+  );
+
+  if (!theme?.logo) {
+    return null;
+  }
+
+  const logo = theme.logo;
+
+  // Only use locally stored theme assets.
+  // Remote URLs are not loaded by Electron's main process.
+
+  if (logo.startsWith("http://") ||
+    logo.startsWith("https://")) {
+    return null;
+  }
+
+  let filePath: string;
+
+  if (logo.startsWith("theme://")) {
+
+    const prefix = `theme://${themeId}/`;
+
+    if (!logo.startsWith(prefix)) {
+      return null;
+    }
+
+    filePath = path.join(
+      userThemesDir,
+      themeId,
+      decodeURIComponent(logo.slice(prefix.length))
+    );
+
+  } else if (logo.startsWith("file://")) {
+
+    filePath = fileURLToPath(logo);
+
+  } else {
+
+    filePath = path.join(
+      userThemesDir,
+      themeId,
+      logo.replace(/^\/+/, "")
+    );
+
+  }
+
+  // Prevent paths escaping the theme's own directory.
+
+  const themeRoot = path.resolve(
+    userThemesDir,
+    themeId
+  );
+
+  const resolvedPath = path.resolve(filePath);
+
+  if (!resolvedPath.startsWith(themeRoot + path.sep)) {
+    return null;
+  }
+
+  if (!fs.existsSync(resolvedPath)) {
+    return null;
+  }
+
+  return resolvedPath;
+}
+
+
+// -------------------------------------------------------
+// APPLY THEME ICON
+// -------------------------------------------------------
+
+async function applyActiveThemeIcon(
+  themeId: string
+): Promise<void> {
+
+  const logoPath = resolveActiveThemeLogo(themeId);
+
+  let icon = logoPath
+    ? nativeImage.createFromPath(logoPath)
+    : nativeImage.createEmpty();
+
+  if (icon.isEmpty()) {
+
+    icon = await app.getFileIcon(
+      process.execPath,
+      { size: "large" }
+    );
+
+  }
+
+  activeThemeIcon = icon;
+
+  // Update system tray.
+
+  if (tray) {
+    tray.setImage(
+      activeThemeIcon.resize({
+        width: 32,
+        height: 32
+      })
+    );
+  }
+
+  // Update application window.
+
+  if (mainWindow && !mainWindow.isDestroyed()) {
+
+    mainWindow.setIcon(activeThemeIcon);
+
+  }
+
+}
+
+
+// -------------------------------------------------------
+// CHANGE ACTIVE THEME
+// -------------------------------------------------------
+
+ipcMain.handle(
+  "themes:setActiveIcon",
+  async (_event, themeId: string) => {
+
+    if (
+      typeof themeId !== "string" ||
+      !themeId.trim()
+    ) {
+      throw new Error(
+        "A valid theme ID is required."
+      );
+    }
+
+    const exists = loadThemesFromDisk().some(
+      theme => theme.id === themeId
+    );
+
+    if (!exists) {
+      throw new Error(
+        "The selected theme does not exist."
+      );
+    }
+
+    await applyActiveThemeIcon(themeId);
+
+    fs.writeFileSync(
+      activeThemeIdPath,
+      JSON.stringify({ id: themeId }, null, 2),
+      "utf8"
+    );
+
+    return true;
+  }
+);
+
+
+// -------------------------------------------------------
+// RESTORE APPLICATION
+// -------------------------------------------------------
+
+function restoreMainWindow(): void {
+
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    return;
+  }
+
+  mainWindow.show();
+
+  if (mainWindow.isMinimized()) {
+    mainWindow.restore();
+  }
+
+  mainWindow.focus();
+
+}
+
+
+// -------------------------------------------------------
+// CREATE OR UPDATE TRAY
+// -------------------------------------------------------
+
+async function applyTraySettings(settings: {
+  trayEnabled: boolean;
+  trayTitle: string;
+}): Promise<void> {
+
+  trayEnabled = settings.trayEnabled;
+
+  trayTitle =
+    settings.trayTitle.trim() ||
+    "Rust Server Manager";
+
+  if (!trayEnabled) {
+
+    if (tray) {
+      tray.destroy();
+      tray = null;
+    }
+
+    // Never leave RSM inaccessible after disabling the tray.
+    restoreMainWindow();
+
+    return;
+  }
+
+  if (!tray) {
+
+    // Use the application's executable icon.
+    // A dedicated RSM .ico can replace this later.
+    const icon = activeThemeIcon.isEmpty()
+      ? await app.getFileIcon(
+        process.execPath,
+        { size: "small" }
+      )
+      : activeThemeIcon.resize({
+        width: 32,
+        height: 32
+      });
+
+    // Settings may have changed while the icon was loading.
+    if (!trayEnabled || quittingAllowed) {
+      return;
+    }
+
+    tray = new Tray(icon);
+
+    tray.on("double-click", () => {
+      restoreMainWindow();
+    });
+
+    tray.on("click", () => {
+      restoreMainWindow();
+    });
+
+  }
+
+  tray.setToolTip(trayTitle);
+
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      {
+        label: "Open RSM",
+        click: restoreMainWindow
+      },
+      {
+        type: "separator"
+      },
+      {
+        label: "Exit RSM",
+        click: () => {
+          restoreMainWindow();
+          app.quit();
+        }
+      }
+    ])
+  );
+
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1280,
@@ -1722,6 +2048,50 @@ function createWindow() {
   if (isDev) mainWindow.loadURL("http://localhost:5173/");
   else mainWindow.loadFile(path.join(__dirname, "../dist/index.html"));
 
+  // -------------------------------------------------------
+  // WINDOW CLOSE BEHAVIOUR
+  // -------------------------------------------------------
+
+  mainWindow.on("close", event => {
+
+    if (quittingAllowed) {
+      return;
+    }
+
+    // Tray enabled: hide instead of closing.
+    if (trayEnabled) {
+
+      event.preventDefault();
+      mainWindow?.hide();
+
+      return;
+    }
+
+    // Tray disabled: preserve server-running protection.
+    const status = getServerProcessStatus();
+
+    if (
+      status.state === "starting" ||
+      status.state === "running" ||
+      status.state === "stopping" ||
+      status.state === "restarting"
+    ) {
+
+      event.preventDefault();
+
+      dialog.showMessageBoxSync({
+        type: "warning",
+        title: "Rust Server Manager",
+        message: "A Rust server process is still active.",
+        detail:
+          "Stop the Rust server gracefully before exiting RSM.",
+        buttons: ["OK"]
+      });
+
+    }
+
+  });
+
   mainWindow.on("closed", () => {
     mainWindow = null;
   });
@@ -1729,6 +2099,25 @@ function createWindow() {
 
 app.whenReady().then(() => {
   configureApiServicesStorage(userApiServicesPath);
+  // -------------------------------------------------------
+  // INITIALISE TRAY PREFERENCES
+  // -------------------------------------------------------
+
+  try {
+
+    const savedSettings = loadApiServicesFromDisk();
+
+    trayEnabled = savedSettings.manager.trayEnabled;
+    trayTitle = savedSettings.manager.trayTitle;
+
+  } catch (error) {
+
+    console.error(
+      "[RSM] Unable to load tray settings:",
+      error
+    );
+
+  }
   registerSteamCredentialChangedCallback(
     invalidateSteamPlayerCache
   );
@@ -1744,6 +2133,62 @@ app.whenReady().then(() => {
   registerServerProcessHandlers();
   registerServerConsoleHandlers();
   createWindow();
+
+  // -------------------------------------------------------
+  // RESTORE ACTIVE THEME ICON
+  // -------------------------------------------------------
+
+  const savedThemeId = loadSavedActiveThemeId();
+
+  if (savedThemeId) {
+
+    void applyActiveThemeIcon(savedThemeId).catch(
+      error => {
+
+        console.error(
+          "[RSM] Failed to restore theme icon:",
+          error
+        );
+
+      }
+    );
+
+  }
+
+  // -------------------------------------------------------
+  // CREATE INITIAL TRAY
+  // -------------------------------------------------------
+
+  void applyTraySettings({
+    trayEnabled,
+    trayTitle
+  }).catch(error => {
+
+    console.error(
+      "[RSM] Failed to initialise system tray:",
+      error
+    );
+
+    trayEnabled = false;
+
+  });
+
+  // -------------------------------------------------------
+  // APPLY TRAY SETTINGS AFTER SAVE
+  // -------------------------------------------------------
+
+  registerManagerSettingsChangedCallback(settings => {
+
+    void applyTraySettings(settings).catch(error => {
+
+      console.error(
+        "[RSM] Failed to update tray settings:",
+        error
+      );
+
+    });
+
+  });
 
   // ---------------------------------------------------
   // START READ-ONLY WHITELIST MONITORING
@@ -1795,7 +2240,12 @@ app.on("before-quit", event => {
 
   }
 
+  quittingAllowed = true;
   stopWhitelistMonitor();
   stopPlayerHistoryCollector();
+  if (tray) {
+    tray.destroy();
+    tray = null;
+  }
 });
 
