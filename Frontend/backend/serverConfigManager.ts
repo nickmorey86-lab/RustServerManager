@@ -7,7 +7,17 @@ import net from "node:net";
 import { createHash } from "node:crypto";
 import { getInstallationStatus } from "./installationManager";
 
+// -------------------------------------------------------
+// CUSTOM SERVER VARIABLES
+// -------------------------------------------------------
+
+export interface CustomServerVariable {
+    name: string;
+    value: string;
+}
+
 export interface ServerInfoConfig {
+    customVariables: CustomServerVariable[];
     serverName: string;
     serverTags: string[];
     serverDescription: string;
@@ -44,7 +54,7 @@ interface LaunchRecord {
 
 const IDENTITY = "server1"; // Stable for the first managed server. Never derive from display name.
 const DEFAULTS: ServerInfoConfig = {
-    serverName: "", serverTags: [], serverDescription: "", serverURL: "",
+    customVariables: [], serverName: "", serverTags: [], serverDescription: "", serverURL: "",
     serverBannerURL: "", rustPlusLogo: "", serverMap: "Procedural Map",
     customMapURL: "", mapSize: 4000, mapSeed: 1234, maxPlayers: 50,
     gameMode: "", serverIP: "0.0.0.0", rconIP: "127.0.0.1", appIP: "",
@@ -64,6 +74,33 @@ const CFG_KEYS = {
     favListendpoint: "server.favoritesEndpoint"
 } as const;
 type CfgField = keyof typeof CFG_KEYS;
+
+// -------------------------------------------------------
+// RSM-MANAGED CONFIGURATION KEYS
+// -------------------------------------------------------
+
+const RESERVED_CFG_KEYS = new Set<string>([
+    ...Object.values(CFG_KEYS).map(key => key.toLowerCase()),
+
+    "server.identity",
+    "server.ip",
+    "server.port",
+    "server.queryport",
+    "server.level",
+    "server.levelurl",
+    "server.worldsize",
+    "server.seed",
+    "server.gamemode",
+
+    "rcon.ip",
+    "rcon.port",
+    "rcon.password",
+    "rcon.web",
+
+    "app.ip",
+    "app.port",
+    "app.publicip"
+]);
 
 function locations() {
     const status = getInstallationStatus();
@@ -93,12 +130,48 @@ function parseCfg(text: string): Map<string, string> {
     }
     return parsed;
 }
-function updateCfg(text: string, serv: ServerInfoConfig): string {
+function updateCfg(
+    text: string,
+    serv: ServerInfoConfig,
+    originalCustomVariables: CustomServerVariable[]
+): string {
     const updates = new Map<string, string>();
     for (const [field, key] of Object.entries(CFG_KEYS)) {
         const raw = serv[field as CfgField];
         const value = Array.isArray(raw) ? raw.join(",") : String(raw);
         updates.set(key.toLowerCase(), value.trim() ? `${key} ${JSON.stringify(value)}` : "");
+    }
+    // -------------------------------------------------------
+    // CUSTOM SERVER VARIABLE UPDATES
+    // -------------------------------------------------------
+
+    for (const variable of serv.customVariables) {
+
+        updates.set(
+            variable.name.toLowerCase(),
+            `${variable.name} ${JSON.stringify(variable.value)}`
+        );
+
+    }
+
+    // -------------------------------------------------------
+    // REMOVE DELETED CUSTOM VARIABLES
+    // -------------------------------------------------------
+
+    const submittedNames = new Set(
+        serv.customVariables.map(
+            variable => variable.name.toLowerCase()
+        )
+    );
+
+    for (const variable of originalCustomVariables) {
+
+        const name = variable.name.toLowerCase();
+
+        if (!submittedNames.has(name)) {
+            updates.set(name, "");
+        }
+
     }
     const seen = new Set<string>();
     const result: string[] = [];
@@ -148,6 +221,77 @@ function startupFields(serv: ServerInfoConfig): LaunchRecord["values"] {
     };
 }
 
+// -------------------------------------------------------
+// VALIDATE CUSTOM SERVER VARIABLES
+// -------------------------------------------------------
+
+function validateCustomVariables(
+    variables: CustomServerVariable[]
+): CustomServerVariable[] {
+
+    if (!Array.isArray(variables)) {
+        throw new Error(
+            "Custom server variables must be a list."
+        );
+    }
+
+    const seen = new Set<string>();
+
+    return variables.map((variable, index) => {
+
+        if (
+            !variable ||
+            typeof variable.name !== "string" ||
+            typeof variable.value !== "string"
+        ) {
+            throw new Error(
+                `Custom variable ${index + 1} is invalid.`
+            );
+        }
+
+        const name = variable.name.trim().toLowerCase();
+        const value = variable.value.trim();
+
+        if (!/^[a-z][a-z0-9_.]*$/.test(name)) {
+            throw new Error(
+                `Invalid variable name: ${variable.name}`
+            );
+        }
+
+        if (RESERVED_CFG_KEYS.has(name)) {
+            throw new Error(
+                `${name} is already managed by RSM.`
+            );
+        }
+
+        if (seen.has(name)) {
+            throw new Error(
+                `Duplicate custom variable: ${name}`
+            );
+        }
+
+        if (!value) {
+            throw new Error(
+                `${name} requires a value.`
+            );
+        }
+
+        if (/[\r\n\0]/.test(value)) {
+            throw new Error(
+                `${name} contains invalid characters.`
+            );
+        }
+
+        seen.add(name);
+
+        return {
+            name,
+            value
+        };
+
+    });
+}
+
 function validate(input: ServerInfoConfig): ServerInfoConfig {
 
     if (!input || typeof input !== "object") {
@@ -158,9 +302,14 @@ function validate(input: ServerInfoConfig): ServerInfoConfig {
 
     const s: ServerInfoConfig = {
         ...input,
+
         serverTags: Array.isArray(input.serverTags)
             ? [...input.serverTags]
-            : []
+            : [],
+
+        customVariables: validateCustomVariables(
+            input.customVariables
+        )
     };
 
     const textFields: (keyof ServerInfoConfig)[] = [
@@ -501,9 +650,27 @@ function loadConfig() {
     const launchText = readOptional(launchPath);
     const cfg = parseCfg(cfgText);
     const launch = parseLaunch(launchText);
+    const customVariables: CustomServerVariable[] = [];
+
+    for (const [name, value] of cfg.entries()) {
+
+        if (RESERVED_CFG_KEYS.has(name)) {
+            continue;
+        }
+
+        customVariables.push({
+            name,
+            value
+        });
+
+    }
+
     const serv: ServerInfoConfig = {
         ...DEFAULTS,
         ...launch?.values,
+
+        customVariables,
+
         showNativeConsole:
             typeof launch?.values.showNativeConsole === "boolean"
                 ? launch.values.showNativeConsole
@@ -558,7 +725,26 @@ function saveConfig(input: ServerInfoConfig, expectedRevision: string) {
     }
     if (!secret) throw new Error("Set an RCON password before saving.");
     const launch: LaunchRecord = { identity: IDENTITY, values: startupFields(serv), secret };
-    const nextCfg = updateCfg(oldCfg, serv);
+    const existingVariables: CustomServerVariable[] = [];
+
+    for (const [name, value] of parseCfg(oldCfg)) {
+
+        if (RESERVED_CFG_KEYS.has(name)) {
+            continue;
+        }
+
+        existingVariables.push({
+            name,
+            value
+        });
+
+    }
+
+    const nextCfg = updateCfg(
+        oldCfg,
+        serv,
+        existingVariables
+    );
     const nextLaunch = JSON.stringify(launch, null, 2) + "\n";
     // Both files are individual atomic writes. On a second-file failure we attempt rollback.
     try {

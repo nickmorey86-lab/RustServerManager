@@ -18,7 +18,13 @@ interface ServerInfoProps {
   showError: (message: string) => void;
   showSave: (message: string) => void;
 }
+
+interface CustomServerVariable {
+  name: string;
+  value: string;
+}
 interface ServerConfig {
+  customVariables: CustomServerVariable[];
   serverName: string; serverTags: string[]; serverDescription: string;
   serverURL: string; serverBannerURL: string; rustPlusLogo: string;
   serverMap: string; customMapURL: string; mapSize: number; mapSeed: number;
@@ -29,6 +35,7 @@ interface ServerConfig {
   showNativeConsole: boolean;
 }
 const INITIAL: ServerConfig = {
+  customVariables: [],
   serverName: "", serverTags: [], serverDescription: "", serverURL: "",
   serverBannerURL: "", rustPlusLogo: "", serverMap: "Procedural Map",
   customMapURL: "", mapSize: 4000, mapSeed: 1234, maxPlayers: 50,
@@ -79,6 +86,72 @@ export function ServerInfo({
   };
   const setNumber = (key: keyof ServerConfig, value: string) => {
     setServ(previous => ({ ...previous, [key]: value === "" ? 0 : Number(value) }));
+  };
+
+  // -------------------------------------------------------
+  // ADD CUSTOM VARIABLE
+  // -------------------------------------------------------
+
+  const addCustomVariable = () => {
+
+    setServ(previous => ({
+      ...previous,
+
+      customVariables: [
+        ...previous.customVariables,
+        {
+          name: "",
+          value: ""
+        }
+      ]
+    }));
+
+  };
+
+
+  // -------------------------------------------------------
+  // UPDATE CUSTOM VARIABLE
+  // -------------------------------------------------------
+
+  const updateCustomVariable = (
+    index: number,
+    field: keyof CustomServerVariable,
+    value: string
+  ) => {
+
+    setServ(previous => ({
+      ...previous,
+
+      customVariables: previous.customVariables.map(
+        (variable, variableIndex) =>
+
+          variableIndex === index
+            ? {
+              ...variable,
+              [field]: value
+            }
+            : variable
+      )
+    }));
+
+  };
+
+
+  // -------------------------------------------------------
+  // REMOVE CUSTOM VARIABLE
+  // -------------------------------------------------------
+
+  const removeCustomVariable = (index: number) => {
+
+    setServ(previous => ({
+      ...previous,
+
+      customVariables: previous.customVariables.filter(
+        (_, variableIndex) =>
+          variableIndex !== index
+      )
+    }));
+
   };
 
   async function handleSave() {
@@ -425,6 +498,131 @@ export function ServerInfo({
             <input type="text" value={serv.favListendpoint} onChange={e => setText("favListendpoint", e.target.value)} placeholder="play.example.com" />
           </div>
         </section>
+
+        {/* -----------------------------------------
+    CUSTOM SERVER VARIABLES
+----------------------------------------- */}
+
+        <section className="rsm-section">
+
+          <div className="rsm-section-header">
+            Custom Server Variables
+          </div>
+
+          <div className="rsm-section-body">
+
+            <p className="rsm-help-text">
+              Add additional Rust server configuration variables.
+              These settings are saved to server.cfg and applied
+              when the Rust server starts.
+            </p>
+
+            {serv.customVariables.length === 0 && (
+
+              <p className="rsm-help-text">
+                No custom server variables configured.
+              </p>
+
+            )}
+
+            {serv.customVariables.length > 0 && (
+
+              <table className="rsm-table">
+
+                <thead>
+                  <tr>
+                    <th>Variable</th>
+                    <th>Value</th>
+                    <th className="cent">Actions</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+
+                  {serv.customVariables.map(
+                    (variable, index) => (
+
+                      <tr key={index}>
+
+                        <td>
+
+                          <input
+                            type="text"
+                            value={variable.name}
+                            placeholder="decay.scale"
+                            disabled={loading || saving}
+                            onChange={event =>
+                              updateCustomVariable(
+                                index,
+                                "name",
+                                event.target.value
+                              )
+                            }
+                          />
+
+                        </td>
+
+                        <td>
+
+                          <input
+                            type="text"
+                            value={variable.value}
+                            placeholder="0.5"
+                            disabled={loading || saving}
+                            onChange={event =>
+                              updateCustomVariable(
+                                index,
+                                "value",
+                                event.target.value
+                              )
+                            }
+                          />
+
+                        </td>
+
+                        <td className="cent">
+
+                          <button
+                            type="button"
+                            className="btn btn-del"
+                            disabled={loading || saving}
+                            onClick={() =>
+                              removeCustomVariable(index)
+                            }
+                          >
+                            Remove
+                          </button>
+
+                        </td>
+
+                      </tr>
+
+                    )
+                  )}
+
+                </tbody>
+
+              </table>
+
+            )}
+
+            <div className="rsm-topper">
+
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={loading || saving}
+                onClick={addCustomVariable}
+              >
+                Add Variable
+              </button>
+
+            </div>
+
+          </div>
+
+        </section>
+
         <section className="rsm-footer"><div className="rsm-inline">
           <button type="button" className="btn btn-primary" onClick={handleSave} disabled={loading || saving}>
             {saving ? "Saving..." : "Save"}

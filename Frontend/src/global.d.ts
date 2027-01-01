@@ -27,6 +27,10 @@ interface InstallationStatus {
 }
 
 interface ServerInfoIPCConfig {
+    customVariables: {
+        name: string;
+        value: string;
+    }[];
     serverName: string;
     serverTags: string[];
     serverDescription: string;
